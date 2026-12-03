@@ -114,7 +114,13 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 
 /* Suggest modal (Update 47). Modal preferred over a separate page so
    the visitor stays where they were. Backdrop click / ✕ / Esc closes. */
+/* Update 68: .modal.hidden must beat .modal — both are single-class
+   selectors, and .modal (display:flex) comes AFTER .hidden (display:none)
+   in this file, so the later rule won and the modal showed on every page
+   load even with the hidden class. This two-class rule outranks it, so
+   the modal stays shut until the Suggest button opens it. */
 .modal{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px 16px}
+.modal.hidden{display:none}
 .modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.55)}
 .modal-box{position:relative;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);max-width:520px;width:100%;max-height:82vh;overflow:auto;padding:20px 22px;box-sizing:border-box}
 .modal-box h2{margin:0 0 12px;font-size:20px}
