@@ -1,0 +1,130 @@
+# SmallTube — Big-creator reference map
+
+Checked **2026-12-03**. Counts are approximate (YouTube rounds them) and move
+daily — treat them as approximate, not exact. Sources are in
+`big_creators.json` per creator.
+
+**Rule:** every small channel's `similar_to` in `channels.json` is assigned
+**only** from this map, in the channel's exact sub-genre. Sub-genres are
+specific, not broad: `podcast-interview` (Joe Rogan — long-form interviews
+with famous actors, MMA people, business/culture figures) and
+`podcast-stand-up` (Kill Tony — live stand-up, bucket-pull comics, roast /
+panel) are **different sub-genres and are never tied together**. The same
+applies everywhere: true crime vs drama vs police/bodycam vs prank vs vlog
+are separate, each with its own reference creators.
+
+## Food review / Kids
+- **food-review** — Best Ever Food Review Show (~12.2M, street-food trips / reviews), Mark Wiens (~11.6M), BeardMeatsFood (~6.9M, restaurant eating challenges / reviews). Review / eating, NOT how-to cooking — do not use the cooking-weeknight-budget / cooking-bbq-griddle references here.
+- **kids** — Cocomelon - Nursery Rhymes (~203M), Vlad and Niki (~151M), Kids Diana Show (~138M), Like Nastya (~133M). Family-friendly / made-for-kids only. See README "Kids content" for the made-for-kids / COPPA / ads rules: no kids-specific data collection, extra care before any ads on kids pages.
+
+**Update (research merge, 2026-12-03):** food-review (4 channels), kids (4)
+and vlog (4) now have verified channels — see the per-sub-genre table in
+`VERIFICATION.md`. The map below now has **65 keys**; the new keys added in
+the merge are listed in the "New keys (research merge)" section at the end.
+
+## Prank
+- **prank-public** — NELK (~8.4M), Just For Laughs Gags (~14.2M), VitalyzdTv (~10.1M)
+- **prank-bushman** — Texas BUSHMAN (~560K), Juanillo Bushman (~249K). No multi-million dedicated Bushman channel exists.
+- **prank-challenge** — FaZe Rug (~30.1M, overnight challenges), Airrack (~19.7M, sneak-in endurance), Stokes Twins (~151M)
+
+## Podcast
+- **podcast-comedy-conversational** — Bad Friends (~2.51M), Good Mythical MORE (~4.46M)
+- **podcast-comedy-interview** — Theo Von (~4.83M), Bert Kreischer (~1.52M)
+- **podcast-interview** — Joe Rogan (~21.2M), Figuring Out with Raj Shamani (~23M), The Diary of a CEO (~22M)
+- **podcast-stand-up** — Kill Tony (~2.82M), The 85 South Comedy Show (~2.9M)
+- **podcast-gaming-pokemon** — MandJTV (~2.71M, topic), Kinda Funny Games (~312K, format)
+- **podcast-music-interview-collector** — Drink Champs (~586K, format only; hip-hop, not collector). No large collector-focused music-interview channel exists.
+- **podcast-sports-nfl-team-fan** — Cowboys Report by Chat Sports (~248K), Cheesehead TV (~140K), Locked On Cowboys (~23.8K). Team-fan podcasts are per-team and small; do not map to generic NFL shows. Locked On Packers was removed from this key in the merge — it is now a listed SmallTube channel itself (37.7K), so it cannot be a "big creator" reference.
+
+## True crime / police
+- **true-crime-interrogation** — JCS - Criminal Psychology (~5.64M), Dr Insanity (~6.3M)
+- **true-crime-missing-persons** — Kendall Rae (~4.1M), Bailey Sarian (~8M), Danelle Hallan (~712K)
+- **true-crime-behavioural-analysis** — Dr. Todd Grande (~1.7M), OUTLORE with Eleanor Neale (~2.85M)
+- **true-crime-long-form-investigation** — MrBallen (~11.4M), Rotten Mango (~6.98M)
+- **true-crime-long-form-legal** — Rotten Mango (~6.98M), Coffeehouse Crime (~2.21M)
+- **true-crime-contemporary-reporting** — True Crime News (~5.57M), Law&Crime Network (~7.75M)
+- **police-bodycam** — EXPLORE WITH US (~7.6M), Dr Insanity (~6.3M), **Midwest Safety (~5.03M, verified — best reference for narrated bodycam/dashcam pursuit stories)**
+
+## Cooking / Science / History / DIY
+- **cooking-weeknight-budget** — Joshua Weissman (~10.8M), Andy Cooks (~6.4M)
+- **cooking-bbq-griddle** — Smokin' & Grillin with AB (~3.84M), BBQ Pit Boys (~2.23M)
+- **science-space-physics** — PBS Space Time (~3.54M), Everyday Astronaut (~2.0M). Do not use Veritasium / Kurzgesagt here — broad science, not space/physics.
+- **history-medieval-castles** — Shadiversity (~1.6M), Kings and Generals (~4.23M)
+- **history-ww2-relic-hunting** — WWII METAL DETECTING (~611K), Metal Detecting WWII Battlegrounds (~609K)
+- **diy-cabin-builds** — My Self Reliance (~2.21M), Erik Grankvist (~1.68M)
+
+## Gaming / Travel / Music
+- **gaming-indie-reviews** — Splattercatgaming (~994K), Northernlion (~1.39M)
+- **gaming-variety-retro** — Cinemassacre (~4.05M), LGR (~1.82M)
+- **gaming-fortnite** — Ninja (~23.5M), SypherPK (~10.6M)
+- **travel-europe-city-guides** — Rick Steves' Europe (~2.09M), Wolters World (~1.2M)
+- **travel-malta-guides** — Dabble and Travel (~647K, general travel with Malta guides). Thin lane: Alex in Malta (~150K) is itself the largest Malta-only guide channel found.
+- **music-celtic-relaxation** — Celtic Thunder (~661K). Thin lane: do not substitute general relaxation channels (Soothing Relaxation ~12.1M) — they are not Celtic.
+
+## New keys (research merge, 2026-12-03)
+
+All verified 2026-12-03; counts approximate. Sources in `big_creators.json`.
+
+### Comedy / vlog
+- **stand-up-comedy** — Gabriel Iglesias (~8.59M), Dry Bar Comedy (~3.09M), Comedy Central Stand-Up (~2.83M)
+- **comedy-sketch** — Saturday Night Live (~17.6M, TV-show clip channel, not YouTube-native), Key & Peele (~7.39M), Studio C (~3.5M)
+- **vlog** — Casey Neistat (~12.7M), Vlog Creations (~6.02M, primarily prank — Ross Smith, public pranks with granny), SteveWillDoIt (~1.82M, new channel; original 4M+ channel deleted Aug 2022, returned late 2025; stunt/challenge/gambling-heavy, daily vlogs live on @SteveWillDoItExtra ~298K)
+
+### Podcast (true crime)
+- **podcast-true-crime** — Crime Junkie (~710K, @crimejunkie — not @crimejunkiepodcast), Morbid (~137,708, @morbidpodcast — Choppity claims 680K, but Socialpruf/SocialCounts/PitchCentric agree ~137K; use 137,708), My Favorite Murder (~9,852, low-confidence — Mixerno 9,852 vs PitchCentric ~41K; huge on audio, small on YouTube), Sword and Scale (~410K, @swordandscaletv — not @swordandscale, Instagram)
+
+### Documentary / drama
+- **documentary** — DW Documentary (~6.54M), Real Stories (~6.77M), Free Documentary (~5.85M)
+- **drama** — Dhar Mann Studios (~27.8M), DramatizeMe (~3.19M), Totally Studios (~960K)
+- **true-crime-documentary** — MrBallen (~11.4M), Bailey Sarian (~8M), Kendall Rae (~4.1M) — reused from the existing keys with their sources
+
+### Education / sports / music / DIY / tech / gaming (broad keys)
+- **education** — TED (~27.8M), TED-Ed (~22.9M), CrashCourse (~17.2M), Khan Academy (~9.4M)
+- **sports** — WWE (~114M), Dude Perfect (~62.9M), NBA (~24.7M), ESPN (~14.6M)
+- **music** — T-Series (~315M), BLACKPINK (~101M), Justin Bieber (~79.3M), Taylor Swift (~63.4M) — broad pop key; chill-curation and indie-artist lanes have their own keys below
+- **diy-home** — Home RenoVision DIY (~4.35M), Mr. Kate (~3.7M), This Old House (~2.34M)
+- **tech-ai-education** (Update 67) — Two Minute Papers (~1.85M, vidIQ 2026-12-03), Matt Wolfe (~1.04M), AI Explained (~461K). Human-made AI education only — real people teaching how AI works, AI tools, AI news and tutorials. AI slop is rejected in this lane, as everywhere else.
+- **tech-electronics-maker** (Update 67) — ElectroBOOM (~8.7M), GreatScott! (~2.1M). Electronics/maker channels (PCB design, test gear, RF, microcontrollers, home-lab builds), distinct from gadget-review tech-gadgets.
+- **tech-gadgets** — Unbox Therapy (~25.6M), Mrwhosetheboss (~23M), MKBHD (~21.4M), Linus Tech Tips (~16.9M)
+- **gaming** — PewDiePie (~109M), MrBeast Gaming (~63.1M), Markiplier (~39M) — broad key; fortnite / indie-reviews / variety-retro lanes have their own keys above
+
+### Beauty / fitness / finance / cars / pets / film / news / art / challenges
+- **beauty-fashion** — James Charles (~23.6M), Jeffree Star (~15.5M), NikkieTutorials (~15.4M), Michelle Phan (~8.5M, vidIQ 2026-11-12)
+- **fitness-health** — Chloe Ting (~26.1M), ATHLEAN-X (~14.3M), MadFit (~11.7M), Pamela Reif (~10.8M, vidIQ 2026-11-30), Jeff Nippard (~8.8M, TrendReport 2026-12-01), Yoga With Adriene (~13.7M, vidIQ 2026-11-18)
+- **finance-business** — Mark Tilbury (~9.51M), Graham Stephan (~5.18M), The Ramsey Show Highlights (~4.6M), Andrei Jikh (~3.43M, vidIQ 2026-12-01), Humphrey Yang (~2.1M, TrendReport 2026-11-30)
+- **cars** — Supercar Blondie (~22.4M), ChrisFix (~11.3M), carwow (~11.1M), Top Gear (~9.6M)
+- **pets-animals** — That Little Puff (~38.6M), ViralHog (~30.1M), The Dodo (~18.9M), Dean Schneider (~11.3M); plus We Love Animals (~7.01M, @We_Love_Animals — NOT "Love Animals" @LoveAnimalsUK, 52,100 subs, a different small channel) and The Pet Collective (~9.59M)
+- **film-tv-animation** — Corridor Digital (~10.1M), CinemaSins (~9.1M), ScreenRant (~8.4M), Screen Junkies (~6.8M); plus CineFix (~3.71M)
+- **news** — BBC News (~20.3M), CNN (~20.1M), ABC News (~20M)
+- **art-design** — Art for Kids Hub (~10.7M), Jazza (~6.7M), Proko (~4.4M). Anna McNulty (~16.2M) is a gymnast/flexibility creator, NOT art — never use her as an art-design reference.
+- **challenges-entertainment** — MrBeast (~529M), Stokes Twins (~151M), Alejo Igoa (~127M), Dude Perfect (~62.9M); plus Fukra Insaan (~13.6M)
+
+### Travel / cooking / music (specific lanes)
+- **travel-vlog** — Kara and Nate (~4.56M), Lost LeBlanc (~2.29M), Drew Binsky (~7.58M)
+- **travel-walking-tours** — Prowalk Tours (~768K), 4K Urban Life (~359K), World Wanderings: 4K Walking Tours (~261K)
+- **cooking-home-recipes** — Gordon Ramsay (~22M), Jamie Oliver (~6.23M), Binging with Babish (~10.5M, @BingingwithBabish — the brand is "Babish Culinary Universe")
+- **cooking-outdoor-fire** — Guga Foods (~5.94M), HowToBBQRight (~1.99M), Meat Church BBQ (~1.23M)
+- **music-chill-curation** — MrSuicideSheep (~12.7M), Chill Nation (~10.7M), NoCopyrightSounds (~34.4M). "The Vibe Guide" could not be verified — do not use it.
+- **music-indie-artist** — AJR (~4.24M), Bon Iver (~690K), Jeremy Zucker (~2.7M)
+- **music-production** — Andrew Huang (~2.37M), In The Mix (~1.2M)
+
+### Sports (specific lanes) / science / history
+- **sports-track-field** — World Athletics (~2.54M), Olympics (~16.7M)
+- **sports-basketball-1v1** — House of Highlights (~17.7M), Ballislife (~4.4M)
+- **science-marine-biology** — BlueWorldTV (~1.3M), White Shark Ocean (~652K), Ocean Ramsey (~334K). MBARI and Shark Week could not be verified via YouTube search in this pass — do not use them until verified.
+- **history-ancient-civilisations** — Fall of Civilizations (~1.53M), Invicta (~1.67M, @InvictaHistory — NOT @InvictaMetal, a metal band)
+- **history-general** — Simple History (~5.12M), OverSimplified (~9.7M, @oversimplified, per TrendReport Nov 28, 2026)
+
+### Additions to existing keys (merge, 2026-12-03)
+- **prank-public** — + Nickxar (~1.13M), ThatWasEpic (~8.41M)
+- **cooking-bbq-griddle** — + Guga Foods (~5.94M), HowToBBQRight (~1.99M), Meat Church BBQ (~1.23M)
+- **kids** — + Super Simple Songs - Kids Songs (~47.4M), Little Baby Bum - Nursery Rhymes & Kids Songs (~41.6M)
+- **food-review** — + The Food Ranger (~5.93M)
+- **cross-lane copies (same verified entry listed in two keys where the lanes overlap):** Joshua Weissman + Andy Cooks also in cooking-home-recipes; Binging with Babish + Jamie Oliver also in cooking-weeknight-budget; Kara and Nate also in travel-europe-city-guides and travel-walking-tours; Drew Binsky + Lost LeBlanc + Wolters World also in travel-walking-tours; Wolters World also in travel-vlog; Kings and Generals also in history-ancient-civilisations and history-general; OverSimplified + Simple History also in history-ancient-civilisations; MrSuicideSheep + Chill Nation + NoCopyrightSounds also in music-indie-artist; ESPN also in sports-track-field; NBA also in sports-basketball-1v1; Just For Laughs Gags + Nickxar also in prank-bushman; Binging with Babish also in cooking-outdoor-fire.
+
+## How to add a new channel (matching rule)
+1. Watch/read the channel and decide its **one specific sub-genre** from the list above (add a new sub-genre to this file only if you first research its big creators the same way).
+2. Pick its `similar_to` **only** from that sub-genre's list in this file.
+3. Write a 2–3 sentence `why_similar` in your own words saying **what** is similar (format, tone, topics, guests) — not just the genre name.
+4. Write a short original `blurb` and a `watch_first` recommendation.
+5. Verify its subscriber count (< 500,000) and its RSS feed, and record both in `channels.json` / `VERIFICATION.md`.

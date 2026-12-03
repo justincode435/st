@@ -1,0 +1,1342 @@
+/**
+ * SmallTube — server
+ * Node + Express. No YouTube Data API key needed.
+ *
+ * How updates work (hybrid, all internal — no separate RSS service):
+ *  1. WebSub push (Google hub, pubsubhubbub.appspot.com): YouTube pings us
+ *     at POST /api/websub when a subscribed channel uploads / edits a video.
+ *     Near-instant, zero polling. Subscriptions are renewed every 3 days.
+ *  2. RSS polling as a backstop: every 60 minutes the server fetches every
+ *     channel's RSS feed (staggered 1 second apart), so anything a push
+ *     missed is still caught. Results are cached in memory — the site NEVER
+ *     fetches RSS on a page view.
+ *
+ * Persistence (Update 26 + 31): votes, durations and the video cache live
+ * in Postgres when DATABASE_URL is set and reachable (Neon free tier
+ * recommended — see README "Database"). Without it, everything still
+ * works from local JSON files + in-memory cache; data just won't survive
+ * a redeploy/restart on Render. The database is a reminder, never a gate.
+ *
+ * Future accounts (Update 32): the votes table has a nullable user_id
+ * column from the start (NULL in v1 — no accounts, no login UI).
+ *
+ * Embedded-video revenue: videos are embedded with YouTube's official
+ * iframe player. Any ads shown in an embedded video pay YouTube and the
+ * video owner, NOT the SmallTube site owner.
+ */
+const express = require('express');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const Parser = require('rss-parser');
+const store = require('./store'); // Postgres persistence (Update 26) + local-file fallback
+const { sleep, videoIdFromLink, thumbFor, descFor, parseISO8601Duration, rawDescFor, isShortVideo } = require('./util');
+
+const app = express();
+app.set('trust proxy', true); // so req.ip is the real visitor IP behind Render's proxy
+const PORT = process.env.PORT || 3000;
+const WEB_SUB_SECRET = process.env.WEB_SUB_SECRET || '';
+const HUB_URL = 'https://pubsubhubbub.appspot.com/subscribe';
+const POLL_INTERVAL_MS = 60 * 60 * 1000; // 60 minutes
+const STAGGER_MS = 1000; // 1 second between channel fetches
+const RENEW_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
+// Cooldown (Update 67): once a channel's fetch finds a NEW video, that
+// channel is skipped by the RSS sweep for the next 6 hours — most
+// creators upload at most daily/weekly, so re-checking a minute later is
+// wasted requests. The next sweep after the cooldown still fetches the
+// channel, so back-to-back uploads are still caught, just up to 6 hours
+// later. WebSub push notifications are NOT cooled down: a push only fires
+// when YouTube says something new, and its fetch is what (re)starts the
+// cooldown. Only a fetch that already knew the channel counts: the very
+// first fetch (startup, or a newly added channel) just populates its last
+// 15 videos and does NOT start a cooldown, so a restart never silences
+// the backstop sweep for 6 hours. In-memory only — a restart clears
+// cooldowns, which is fine: the next sweep just checks everything once.
+const COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 hours
+const cooldownUntil = new Map(); // channel_id -> epoch ms when the cooldown ends
+
+// ---------- SmallTube ratings (own rating, NOT YouTube's) ----------
+// There is NO official public YouTube % liked: YouTube removed public
+// dislike counts in Dec 2021, the API no longer returns them, and RSS
+// gives no likes/views at all. So SmallTube keeps its OWN thumbs up/down
+// rating per video and per channel. See README "Ratings" for the full
+// rules and anti-gaming mitigations.
+const RATINGS_FILE = process.env.RATINGS_FILE || path.join(__dirname, 'ratings.json');
+const MIN_VOTES_TO_SHOW = parseInt(process.env.MIN_VOTES_TO_SHOW || '10', 10); // % shown only at/above this
+const MAX_VOTES_PER_IP_PER_DAY = parseInt(process.env.MAX_VOTES_PER_IP_PER_DAY || '20', 10); // max total votes per IP per day
+const IP_CHANGE_COOLDOWN_MS = parseInt(process.env.RATINGS_CHANGE_COOLDOWN_MS || '3600000', 10); // 1h per IP per item after a vote change
+const SPIKE_THRESHOLD = parseInt(process.env.RATINGS_SPIKE_THRESHOLD || '20', 10); // votes on one item within 1 hour
+const RATING_SALT = WEB_SUB_SECRET || 'smalltube-v1';
+
+// ---------- Durations (Update 20 + 21) ----------
+// RSS gives no duration. Two sources, both optional and best-effort:
+//  PRIMARY: YouTube Data API key (YOUTUBE_API_KEY env) — videos.list
+//           part=contentDetails, batched 50 IDs per call, 1 quota unit
+//           per call. No key set = this path is skipped, site unaffected.
+//  FALLBACK: parse the watch page's ytInitialPlayerResponse lengthSeconds.
+//           Bounded (newest 30 missing videos per poll, 2s apart), cached,
+//           failures tolerated — never blocks the feed.
+// Durations are cached per video ID in durations.json (local mode) and in
+// the Postgres durations table when connected (Update 26) so they persist
+// across restarts / redeploys. A new video shows immediately with NO badge;
+// the badge appears in place once the background fetch succeeds. Never
+// invented, never 0:00.
+const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || '';
+// Test override for the YouTube API base URL (Update 63 test only —
+// defaults to the real API; a test can point it at a local mock).
+const YT_API_BASE = (process.env.YOUTUBE_API_BASE || 'https://www.googleapis.com/youtube/v3').replace(/\/+$/, '');
+
+// ---------- Suggestions (Update 47 + 48) ----------
+// The header "Suggest" button collects channel suggestions + general
+// feedback. LIST-ONLY in v1: they are stored (Postgres when connected,
+// suggestions.json fallback otherwise) and read in the private admin
+// list at /admin/suggestions. Suggested channels are NEVER auto-added.
+// Admin access: a simple password from the ADMIN_PASSWORD env var (set
+// in Render > Environment). If ADMIN_PASSWORD is unset, the admin page
+// is DISABLED entirely — there is no default/guessable password.
+// Notification presence (Update 48): RESEND_API_KEY / DISCORD_WEBHOOK_URL
+// are only CHECKED for presence here (to drive the banner reminder).
+// Nothing is sent in v1 — see the TODO in notifyNewSuggestion().
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+const NOTIFY_RESEND = !!process.env.RESEND_API_KEY;
+const NOTIFY_DISCORD = !!process.env.DISCORD_WEBHOOK_URL;
+const MAX_SUGGESTIONS_PER_IP_PER_HOUR = 5;
+const suggestRate = new Map(); // ipHash -> [epochMs of accepted suggestions]
+const adminSessions = new Map(); // token -> expiryMs (24h)
+const DURATIONS_FILE = process.env.DURATIONS_FILE || path.join(__dirname, 'durations.json');
+const FALLBACK_MAX_PER_POLL = parseInt(process.env.DURATION_FALLBACK_MAX_PER_POLL || '30', 10);
+const FALLBACK_STAGGER_MS = 2000;
+const DURATION_FALLBACK_ENABLED = process.env.DURATION_FALLBACK_ENABLED !== '0';
+
+const parser = new Parser({
+  customFields: { item: [['media:thumbnail', 'thumbnail', { keepArray: false }], ['media:group', 'mediaGroup']] },
+  timeout: 20000,
+});
+
+const channelsPath = path.join(__dirname, 'channels.json');
+function loadChannelsFile() {
+  try {
+    const data = JSON.parse(fs.readFileSync(channelsPath, 'utf8'));
+    return data.channels || [];
+  } catch (e) {
+    console.warn('[channels] could not read channels.json:', e.message);
+    return channels;
+  }
+}
+let channels = loadChannelsFile();
+let byId = new Map(channels.map((c) => [c.channel_id, c]));
+
+// ---------- Graduated channels (Update 63, final rule) ----------
+// A channel added UNDER 500K that later grows OVER 500K is NOT removed
+// and gets NO separate alumni page. It is marked graduated (one-way) and
+// gets a "Graduated" badge on cards / channel / watch pages, a Graduated
+// filter, and its videos move to the VERY END of the main feed (after
+// all non-graduated videos, newest-first within the graduated section).
+// It stays searchable and its channel/watch pages stay visitable.
+// Channels over 500K at ADD time are still rejected outright —
+// graduation only applies to channels that grew past it while listed.
+// Data lives on the channel entry in channels.json: graduated (bool) +
+// graduated_at ("YYYY-MM") + subscribers (latest known count).
+const GRAD_THRESHOLD = 500000;
+const isGraduated = (c) => !!c && c.graduated === true;
+const graduatedLabel = (c) => {
+  if (!isGraduated(c)) return '';
+  const at = String(c.graduated_at || '');
+  const m = at.match(/^(\d{4})-(\d{2})$/);
+  if (!m) return 'Graduated';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `Graduated ${months[Number(m[2]) - 1] || ''} ${m[1]}`.trim();
+};
+function persistChannelsFile() {
+  // Rewrite channels.json with the current in-memory channel list
+  // (graduation flips). The file watcher reloads it; the in-memory list
+  // is already updated by the caller, so a reload is a no-op.
+  try {
+    const data = JSON.parse(fs.readFileSync(channelsPath, 'utf8'));
+    data.channels = channels;
+    fs.writeFileSync(channelsPath + '.tmp', JSON.stringify(data, null, 1));
+    fs.renameSync(channelsPath + '.tmp', channelsPath);
+  } catch (e) { console.warn('[graduated] could not persist channels.json:', e.message); }
+}
+
+// Database mode (Update 26 + 31): 'postgres' when DATABASE_URL is set and
+// the server can connect, otherwise 'local-files'. Never gates anything:
+// the site works end-to-end in both modes.
+let dbMode = 'local-files';
+let dbOk = false;
+let dbError = null;
+const dbConfigured = !!process.env.DATABASE_URL;
+
+// In-memory cache: videoId -> video object. Never persisted to disk
+// (Render free tier loses disk on restart; the cache rebuilds on boot).
+let videos = new Map();
+let channelStatus = new Map(); // channel_id -> { lastFetched, lastOk, lastError, count }
+let lastPollAt = null;
+let lastPollOk = 0;
+let websubEvents = 0;
+
+// ---------- Ratings storage ----------
+// In-memory shape (same in both modes):
+// { version: 1,
+//   items: { "video:ID": { up, down, voters: { "<ipHash>": { vote: "up"|"down", changes: 0, cookieHash, uaHash } }, ipLastChange: { "<ipHash>": epochMs } },
+//            "channel:ID": { ... } },
+//   ipDay: { "2026-12-03": { "<ipHash>": count } },   // per-IP daily vote cap
+//   meta: { spikes: [ { time, key, votesLastHour } ],  // vote-spike log for Justin to review
+//           admin: { "video:ID": { frozen: false, reset: false, note: "" } } } }
+// Raw IPs are NEVER stored — only SHA-256 hashes. No accounts, no logins.
+// In Postgres mode this state is ALSO written to the votes / ip_day /
+// ip_last_change / meta tables (store.persistRatingState). The votes table
+// has a nullable user_id column (NULL in v1) so anonymous votes can later
+// be linked to accounts without a schema rebuild (Update 32).
+let ratings = { version: 1, items: {}, ipDay: {}, meta: { spikes: [], admin: {} } };
+const spikeTimes = new Map(); // key -> [epoch ms of recent votes] (in-memory only)
+
+function applyAdminResets() {
+  // Admin reset: Justin can set meta.admin["video:ID"].reset = true in
+  // ratings.json (or the meta table) to wipe that item's votes (e.g. after
+  // spotting abuse). Applied once on boot, then the flag is cleared.
+  let didReset = false;
+  for (const [key, adm] of Object.entries(ratings.meta.admin)) {
+    if (adm && adm.reset) {
+      delete ratings.items[key];
+      ratings.meta.admin[key].reset = false;
+      didReset = true;
+      console.log(`[ratings] admin reset applied: votes cleared for ${key}`);
+    }
+  }
+  return didReset;
+}
+function loadRatings() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(RATINGS_FILE, 'utf8'));
+    if (raw && typeof raw === 'object' && raw.items) {
+      ratings = { version: 1, items: raw.items || {}, ipDay: raw.ipDay || {}, meta: raw.meta || { spikes: [], admin: {} } };
+      ratings.meta.spikes = ratings.meta.spikes || [];
+      ratings.meta.admin = ratings.meta.admin || {};
+      console.log(`[ratings] loaded ${Object.keys(ratings.items).length} rated items from ${RATINGS_FILE}`);
+    }
+  } catch (e) {
+    if (e.code !== 'ENOENT') console.warn('[ratings] could not load ratings file, starting empty:', e.message);
+  }
+  if (applyAdminResets()) saveRatings();
+  pruneIpDay();
+}
+async function saveRatings(changedKey) {
+  // Local-file write (always — the file is the local-dev store and a
+  // backup) + Postgres write-through when connected. Callers await this
+  // so a vote is durable before the response returns.
+  try {
+    const tmp = RATINGS_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(ratings, null, 2));
+    fs.renameSync(tmp, RATINGS_FILE);
+  } catch (e) { console.warn('[ratings] could not save ratings file:', e.message); }
+  try { await store.persistRatingState(ratings, changedKey); } catch (e) { console.warn('[ratings] Postgres write-through failed:', e.message); }
+}
+function pruneIpDay() {
+  const today = new Date().toISOString().slice(0, 10);
+  const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  for (const d of Object.keys(ratings.ipDay)) if (d !== today && d !== y) delete ratings.ipDay[d];
+}
+function hashOf(str) { return crypto.createHash('sha256').update(RATING_SALT + '|' + str).digest('hex'); }
+// Voter identity (Update 14): the IP hash is the main gate — one counted
+// vote per IP per item. Cookie + user-agent hashes are the second check.
+function voterIdentity(req) {
+  return {
+    ipHash: hashOf(`ip|${req.ip}`),
+    cookieHash: hashOf(`cookie|${req.voterCookie}`),
+    uaHash: hashOf(`ua|${req.headers['user-agent'] || ''}`),
+  };
+}
+function userVoteFor(item, ident) {
+  if (!item || !item.voters) return null;
+  const e = item.voters[ident.ipHash];
+  if (!e) return null;
+  // Only the same browser (same cookie) sees its own vote as "mine".
+  return e.cookieHash === ident.cookieHash ? e.vote : null;
+}
+function parseCookies(header) {
+  const out = {};
+  for (const part of String(header || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+function wilsonScore(up, down) {
+  // Wilson score lower bound (95% confidence). Ranks a 200-vote 92% above
+  // a 2-vote 100%, so a handful of early votes can't top the chart.
+  const n = up + down;
+  if (n === 0) return 0;
+  const z = 1.96, phat = up / n, denom = 1 + (z * z) / n;
+  const centre = phat + (z * z) / (2 * n);
+  const delta = z * Math.sqrt((phat * (1 - phat) + (z * z) / (4 * n)) / n);
+  return (centre - delta) / denom;
+}
+function ratingSummary(key, userVote) {
+  const it = ratings.items[key] || { up: 0, down: 0 };
+  const total = it.up + it.down;
+  const frozen = !!(ratings.meta.admin[key] && ratings.meta.admin[key].frozen);
+  return {
+    key, up: it.up, down: it.down, total,
+    // % liked is only shown once an item has enough votes to mean anything.
+    pct: total >= MIN_VOTES_TO_SHOW ? Math.round((100 * it.up) / total) : null,
+    display: total >= MIN_VOTES_TO_SHOW,
+    wilson: wilsonScore(it.up, it.down),
+    userVote: userVote || null,
+    frozen,
+  };
+}
+function recordSpike(key) {
+  const now = Date.now();
+  const arr = (spikeTimes.get(key) || []).filter((t) => now - t < 3600000);
+  arr.push(now);
+  spikeTimes.set(key, arr);
+  if (arr.length >= SPIKE_THRESHOLD) {
+    const last = ratings.meta.spikes.filter((sp) => sp.key === key).pop();
+    if (!last || now - new Date(last.time).getTime() > 3600000) {
+      const entry = { time: new Date(now).toISOString(), key, votesLastHour: arr.length };
+      ratings.meta.spikes.push(entry);
+      if (ratings.meta.spikes.length > 100) ratings.meta.spikes = ratings.meta.spikes.slice(-100);
+      console.warn(`[ratings] SPIKE: ${arr.length} votes in the last hour on ${key} — review meta.spikes in ratings.json; freeze/reset via meta.admin if it looks like abuse`);
+    }
+  }
+}
+loadRatings();
+
+// ---------- Duration cache ----------
+let durations = { version: 1, durations: {} }; // videoId -> { seconds, source, fetchedAt, failures, lastTriedAt }
+function loadDurations() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(DURATIONS_FILE, 'utf8'));
+    if (raw && typeof raw === 'object' && raw.durations) durations = raw;
+    console.log(`[duration] loaded ${Object.keys(durations.durations).length} cached durations from ${DURATIONS_FILE}`);
+  } catch (e) {
+    if (e.code !== 'ENOENT') console.warn('[duration] could not load durations file, starting empty:', e.message);
+  }
+}
+async function saveDurations() {
+  try {
+    const tmp = DURATIONS_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(durations, null, 2));
+    fs.renameSync(tmp, DURATIONS_FILE);
+  } catch (e) { console.warn('[duration] could not save durations file:', e.message); }
+  try { await store.persistDurations(durations.durations); } catch (e) { console.warn('[duration] Postgres write-through failed:', e.message); }
+}
+function durationBackoffMs(failures) {
+  // Retry on the next polling cycle, with backoff: 1h, 2h, 4h ... capped at 24h.
+  return Math.min(60 * Math.pow(2, Math.min(failures || 0, 5)), 1440) * 60 * 1000;
+}
+function durationDue(videoId) {
+  const d = durations.durations[videoId];
+  if (!d || !d.seconds || d.seconds <= 0) {
+    if (!d) return true;
+    return Date.now() - new Date(d.lastTriedAt || 0).getTime() >= durationBackoffMs(d.failures || 0);
+  }
+  return false;
+}
+function storeDuration(videoId, seconds, source) {
+  if (!seconds || seconds <= 0) return false;
+  durations.durations[videoId] = { seconds, source, fetchedAt: new Date().toISOString(), failures: 0, lastTriedAt: new Date().toISOString() };
+  const v = videos.get(videoId);
+  if (v) { v.durationSeconds = seconds; v.durationSource = source; }
+  return true;
+}
+function markDurationFailed(videoId) {
+  const d = durations.durations[videoId] || { seconds: null, source: null, fetchedAt: null, failures: 0 };
+  d.failures = (d.failures || 0) + 1;
+  d.lastTriedAt = new Date().toISOString();
+  durations.durations[videoId] = d;
+}
+async function fetchDurationsApi(ids) {
+  // Batched, 50 IDs per call. Returns the IDs still missing afterwards.
+  const missing = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const batch = ids.slice(i, i + 50);
+    try {
+      // Uses YT_API_BASE so the endpoint is overridable in tests
+      // (default is the real Google API). Same base as the
+      // graduation subscriber check.
+      const url = `${YT_API_BASE}/videos?part=contentDetails&id=${batch.join(',')}&key=${YOUTUBE_API_KEY}`;
+      const res = await fetch(url);
+      if (!res.ok) { console.warn(`[duration] API videos.list HTTP ${res.status} — will fall back to page parse for this batch`); missing.push(...batch); continue; }
+      const data = await res.json();
+      const got = new Set();
+      for (const item of data.items || []) {
+        const sec = parseISO8601Duration(item.contentDetails && item.contentDetails.duration);
+        if (sec && sec > 0) { storeDuration(item.id, sec, 'api'); got.add(item.id); }
+      }
+      for (const id of batch) if (!got.has(id)) missing.push(id);
+    } catch (e) {
+      console.warn('[duration] API fetch failed:', e.message);
+      missing.push(...batch);
+    }
+    await sleep(200);
+  }
+  return missing;
+}
+async function fetchDurationsFallback(ids) {
+  // Bounded, slow, failure-tolerated watch-page parse. Only the newest
+  // missing videos, 2s apart, so YouTube is never hammered.
+  const todo = ids.slice(0, FALLBACK_MAX_PER_POLL);
+  for (const id of todo) {
+    try {
+      const res = await fetch(`https://www.youtube.com/watch?v=${id}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36', 'Accept-Language': 'en-US,en;q=0.9' },
+      });
+      if (!res.ok) { markDurationFailed(id); continue; }
+      const html = await res.text();
+      const m = html.match(/"lengthSeconds":"?(\d+)"?/);
+      const sec = m ? parseInt(m[1], 10) : null;
+      if (sec && sec > 0) storeDuration(id, sec, 'page');
+      else markDurationFailed(id);
+    } catch (e) {
+      markDurationFailed(id);
+    }
+    await sleep(FALLBACK_STAGGER_MS);
+  }
+  if (ids.length > todo.length) console.log(`[duration] fallback capped at ${todo.length} videos this cycle (${ids.length - todo.length} still missing, retried next cycle)`);
+}
+function attachCachedDurations() {
+  // Durations persist in durations.json across restarts, but video objects
+  // are rebuilt on every poll — so re-attach cached durations each cycle.
+  // Without this, a restart would lose every badge until a re-fetch.
+  for (const [id, d] of Object.entries(durations.durations)) {
+    const v = videos.get(id);
+    if (v && d && d.seconds && d.seconds > 0) { v.durationSeconds = d.seconds; v.durationSource = d.source; }
+  }
+}
+async function fetchDurations(reason) {
+  // Runs in the background AFTER a poll — never delays the feed. New
+  // videos appear immediately without a badge; badges appear in place
+  // once these fetches succeed (frontend re-checks /api/durations).
+  attachCachedDurations();
+  const missing = sortedVideos().filter((v) => durationDue(v.videoId)).map((v) => v.videoId);
+  if (!missing.length) return;
+  console.log(`[duration] ${reason}: ${missing.length} videos need durations`);
+  let stillMissing = missing;
+  if (YOUTUBE_API_KEY) {
+    stillMissing = await fetchDurationsApi(missing);
+    console.log(`[duration] API path done, ${missing.length - stillMissing.length} durations found, ${stillMissing.length} still missing`);
+  } else if (reason === 'startup') {
+    console.log('[duration] no YOUTUBE_API_KEY set — API path skipped (duration badges will use the page-parse fallback only)');
+  }
+  if (stillMissing.length && DURATION_FALLBACK_ENABLED) {
+    await fetchDurationsFallback(stillMissing);
+  }
+  await saveDurations();
+  console.log(`[duration] done: ${Object.keys(durations.durations).filter((id) => durations.durations[id].seconds).length} durations cached`);
+}
+loadDurations();
+
+async function fetchChannel(ch, { attempt = 1 } = {}) {
+  const url = ch.rss_url;
+  // Did we already know this channel (a previous fetch, ok or failed)?
+  // Only then does finding a new video start the 6-hour sweep cooldown —
+  // a first-ever fetch is just populating the channel, not a new upload.
+  const seenBefore = channelStatus.has(ch.channel_id);
+  try {
+    const feed = await parser.parseURL(url);
+    let added = 0;
+    const fetched = []; // this channel's videos, for Postgres persistence
+    for (const item of feed.items || []) {
+      const videoId = videoIdFromLink(item.link) || (item.id || '').replace('yt:video:', '');
+      if (!videoId) continue;
+      if (!videos.has(videoId)) added++;
+      // Keep a previously fetched duration: the video object is rebuilt
+      // on every poll, and the duration cache is re-attached afterwards —
+      // preserving it here means a restart never loses badges mid-poll.
+      const prev = videos.get(videoId);
+      // Shorts detection at ingest (Update 36): raw description (before
+      // cleaning strips hashtags) + title + link + any known duration.
+      // The /api/shorts endpoint re-checks dynamically too, so a video
+      // whose duration is learned later still qualifies.
+      const isShort = isShortVideo({ title: item.title, description: rawDescFor(item), link: item.link, durationSeconds: (prev && prev.durationSeconds) || null });
+      const video = {
+        videoId,
+        title: item.title || 'Untitled',
+        link: item.link || `https://www.youtube.com/watch?v=${videoId}`,
+        channelId: ch.channel_id,
+        channelName: ch.name,
+        channelHandle: ch.handle,
+        genres: ch.genres || [],
+        subscribers: ch.subscribers,
+        thumbnail: thumbFor(item, videoId),
+        description: (() => { const c = descFor(item); return c || ch.blurb || ch.description || ''; })(),
+        // 'rss' = cleaned real YouTube description; 'channel_blurb' = RSS
+        // was empty (or cleaned to nothing) so the channel blurb is shown
+        // instead — noted here, never a made-up video summary.
+        descriptionSource: descFor(item) ? 'rss' : ((ch.blurb || ch.description) ? 'channel_blurb' : 'none'),
+        publishedAt: item.pubDate ? new Date(item.pubDate).toISOString() : null,
+        updatedAt: item.isoDate || null,
+        durationSeconds: (prev && prev.durationSeconds) || null,
+        durationSource: (prev && prev.durationSource) || null,
+        isShort,
+      };
+      videos.set(videoId, video);
+      fetched.push(video);
+    }
+    // Postgres mode: persist this channel's videos now (Update 27/30 —
+    // a new channel's last 15 are stored on first fetch, not only on the
+    // next hourly poll). Local mode: in-memory only, rebuilt from RSS.
+    if (fetched.length) await store.persistVideos(fetched);
+    channelStatus.set(ch.channel_id, { lastFetched: new Date().toISOString(), lastOk: true, lastError: null, count: (feed.items || []).length });
+    if (added > 0 && seenBefore) {
+      cooldownUntil.set(ch.channel_id, Date.now() + COOLDOWN_MS);
+      console.log(`[poll] ${ch.name}: ${added} new video(s) — 6h sweep cooldown until ${new Date(Date.now() + COOLDOWN_MS).toISOString()}`);
+    }
+    return { ok: true, added, count: (feed.items || []).length };
+  } catch (err) {
+    const status = err && err.statusCode;
+    const retryAfter = err && err.response && err.response.headers && err.response.headers['retry-after'];
+    // 429: honour Retry-After, exponential backoff, max 3 attempts.
+    if ((status === 429 || status === 503) && attempt < 3) {
+      const wait = retryAfter ? parseInt(retryAfter, 10) * 1000 : Math.pow(2, attempt) * 60 * 1000;
+      console.warn(`[poll] ${ch.name} got ${status}, retrying in ${Math.round(wait / 1000)}s (attempt ${attempt})`);
+      await sleep(Math.min(wait, 5 * 60 * 1000));
+      return fetchChannel(ch, { attempt: attempt + 1 });
+    }
+    channelStatus.set(ch.channel_id, { lastFetched: new Date().toISOString(), lastOk: false, lastError: String(err && err.message ? err.message : err), count: 0 });
+    console.warn(`[poll] ${ch.name} failed: ${err && err.message ? err.message : err}`);
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+}
+
+// ---------- Graduation re-check (Update 63) ----------
+// Subscriber counts are re-checked periodically and a channel that has
+// grown to 500K+ while listed is flipped to graduated AUTOMATICALLY:
+//  - WITH a YouTube Data API key: channels.list part=statistics,
+//    batched 50 IDs per call (1 quota unit per call — ~7 units for
+//    348 channels), once a day + on manual Refresh. RSS gives NO sub
+//    counts, so without a key there is nothing to re-check from.
+//  - WITHOUT a key: no auto-flip; Justin can still mark a channel
+//    graduated by hand (set graduated: true + graduated_at in
+//    channels.json — the file watcher picks it up, no redeploy needed).
+// Graduation is ONE-WAY with no un-flip: a later dip back under 500K
+// (a count wobble, a rounded figure) does NOT un-graduate a channel.
+// Only the flip is persisted to channels.json (sub counts for
+// non-graduated channels are not rewritten on every check).
+async function fetchSubscriberCounts(ids) {
+  const out = new Map();
+  for (let i = 0; i < ids.length; i += 50) {
+    const batch = ids.slice(i, i + 50);
+    try {
+      const r = await fetch(`${YT_API_BASE}/channels?part=statistics&id=${batch.map(encodeURIComponent).join(',')}&key=${encodeURIComponent(YOUTUBE_API_KEY)}`, { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) { console.warn(`[graduated] subscriber check HTTP ${r.status} — skipping this round`); return out; }
+      const d = await r.json();
+      for (const item of (d.items || [])) {
+        const n = item && item.statistics && item.statistics.subscriberCount;
+        const v = n != null ? Number(n) : NaN;
+        if (Number.isFinite(v)) out.set(item.id, v);
+      }
+    } catch (e) {
+      console.warn('[graduated] subscriber check failed:', e.message);
+      return out;
+    }
+  }
+  return out;
+}
+function applySubscriberCounts(counts) {
+  // Pure decision step (testable): for every channel with a fresh
+  // reading, refresh the stored subscriber count so the number shown
+  // on cards stays current; flip every listed channel whose latest
+  // count is >= 500K and that is not graduated yet. Returns the
+  // channels that were newly graduated. Graduation is one-way: an
+  // already-graduated channel keeps its badge even if its count
+  // later dips below 500K — only its stored count is updated.
+  const flipped = [];
+  const now = new Date();
+  const stamp = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  let changed = false;
+  for (const ch of channels) {
+    const latest = counts.get(ch.channel_id);
+    if (latest == null) continue;
+    if (latest !== ch.subscribers) { ch.subscribers = latest; changed = true; }
+    if (latest < GRAD_THRESHOLD || isGraduated(ch)) continue;
+    ch.graduated = true;
+    ch.graduated_at = stamp;
+    flipped.push(ch);
+    console.log(`[graduated] ${ch.name} crossed 500K (${latest.toLocaleString('en-US')} subs) — graduated ${stamp}`);
+  }
+  if (flipped.length || changed) persistChannelsFile();
+  return flipped;
+}
+async function checkGraduation(reason) {
+  if (!YOUTUBE_API_KEY) {
+    console.log('[graduated] no YOUTUBE_API_KEY — automatic graduation check skipped (mark graduated by hand in channels.json if needed)');
+    return [];
+  }
+  const counts = await fetchSubscriberCounts(channels.map((c) => c.channel_id));
+  if (!counts.size) return [];
+  const flipped = applySubscriberCounts(counts);
+  console.log(`[graduated] check (${reason}): ${counts.size} counts read, ${flipped.length} newly graduated`);
+  return flipped;
+}
+
+async function pollAll(reason) {
+  console.log(`[poll] starting full poll (${reason}), ${channels.length} channels, staggered ${STAGGER_MS}ms`);
+  let ok = 0;
+  let skipped = 0;
+  for (const ch of channels) {
+    // 6-hour cooldown: a channel that just had a new video found skips
+    // this sweep entirely — no request is made, so no stagger sleep either.
+    const until = cooldownUntil.get(ch.channel_id) || 0;
+    if (Date.now() < until) { skipped++; continue; }
+    const r = await fetchChannel(ch);
+    if (r.ok) ok++;
+    await sleep(STAGGER_MS);
+  }
+  lastPollAt = new Date().toISOString();
+  lastPollOk = ok;
+  console.log(`[poll] done: ${ok}/${channels.length} channels OK, ${skipped} skipped (6h cooldown), ${videos.size} videos cached`);
+}
+
+// ---------- WebSub ----------
+function callbackUrl(req) {
+  // Render gives us the public URL via the request itself.
+  const proto = (req.headers['x-forwarded-proto'] || 'https').split(',')[0];
+  const host = req.headers.host;
+  return `${proto}://${host}/api/websub`;
+}
+async function subscribeChannel(ch, baseUrl) {
+  const params = new URLSearchParams({
+    'hub.callback': `${baseUrl}/api/websub`,
+    'hub.topic': ch.rss_url,
+    'hub.mode': 'subscribe',
+    'hub.verify': 'async',
+    'hub.lease_seconds': '259200', // 3 days
+  });
+  if (WEB_SUB_SECRET) params.set('hub.secret', WEB_SUB_SECRET);
+  try {
+    const res = await fetch(HUB_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() });
+    console.log(`[websub] subscribe ${ch.name}: HTTP ${res.status}`);
+  } catch (e) {
+    console.warn(`[websub] subscribe ${ch.name} failed: ${e.message}`);
+  }
+}
+async function subscribeAll(baseUrl) {
+  if (!WEB_SUB_SECRET) {
+    console.warn('[websub] WEB_SUB_SECRET is not set — subscriptions will be unsigned. Set it in Render > Environment (see README). Still subscribing without a secret.');
+  }
+  for (const ch of channels) {
+    await subscribeChannel(ch, baseUrl);
+    await sleep(500);
+  }
+}
+
+// ---------- channels.json watcher (Update 27) ----------
+// When Justin adds a creator to channels.json (edit the file, push to
+// GitHub, Render redeploys — or edits it live), the server picks the new
+// channel up WITHOUT a restart: it fetches that channel's RSS feed right
+// away and populates their last 15 videos immediately (stored in Postgres
+// when connected, in-memory otherwise — Update 30: never wait for the
+// database). If the first fetch fails, the next hourly poll retries and
+// the channel page shows a "videos loading" state meanwhile.
+let channelsWatcherTimer = null;
+function watchChannelsFile(baseUrl) {
+  try {
+    fs.watch(channelsPath, () => {
+      clearTimeout(channelsWatcherTimer);
+      channelsWatcherTimer = setTimeout(async () => {
+        const fresh = loadChannelsFile();
+        const freshIds = new Set(fresh.map((c) => c.channel_id));
+        const oldIds = new Set(channels.map((c) => c.channel_id));
+        const added = fresh.filter((c) => !oldIds.has(c.channel_id));
+        const removed = channels.filter((c) => !freshIds.has(c.channel_id));
+        channels = fresh;
+        byId = new Map(channels.map((c) => [c.channel_id, c]));
+        for (const c of removed) console.log(`[channels] removed from channels.json: ${c.name} (${c.channel_id})`);
+        for (const c of added) {
+          console.log(`[channels] new channel in channels.json: ${c.name} — fetching its last 15 videos right away`);
+          const r = await fetchChannel(c);
+          if (r.ok) console.log(`[channels] ${c.name}: ${r.count} videos populated`);
+          else console.log(`[channels] ${c.name}: first fetch failed, will retry on next poll`);
+          subscribeChannel(c, baseUrl).catch((e) => console.warn(e));
+        }
+      }, 2000); // debounce: editors often write the file twice in a row
+    });
+    console.log('[channels] watching channels.json for new channels');
+  } catch (e) {
+    console.warn('[channels] could not watch channels.json:', e.message);
+  }
+}
+
+// ---------- API ----------
+// Anonymous voter cookie: no login. One browser = one voter identity
+// (cookie value + IP + user-agent, hashed). Set once, lasts a year.
+app.use((req, res, next) => {
+  const cookies = parseCookies(req.headers.cookie || '');
+  if (!cookies.st_voter) {
+    const id = crypto.randomUUID();
+    res.setHeader('Set-Cookie', `st_voter=${id}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly`);
+    req.voterCookie = id;
+  } else {
+    req.voterCookie = cookies.st_voter;
+  }
+  next();
+});
+app.use(express.raw({ type: '*/*', limit: '1mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+function sortedVideos() {
+  // Newest first — EXCEPT graduated channels' videos, which go at the
+  // very end (Update 63 final): all non-graduated videos newest-first,
+  // then graduated videos newest-first, with their Graduated badge.
+  return [...videos.values()].sort((a, b) => {
+    const ga = isGraduated(byId.get(a.channelId)) ? 1 : 0;
+    const gb = isGraduated(byId.get(b.channelId)) ? 1 : 0;
+    return (ga - gb) || (new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0));
+  });
+}
+
+// Length-range matcher (Update 51, server side — same [min, max)
+// semantics as the client: OR within length, unknown duration never
+// matches when any range is selected, no ranges = no filtering).
+const LENGTH_RANGES_SERVER = ['0-120', '120-300', '300-600', '600-1200', '1200-', '1800-'];
+function lengthMatchesServer(seconds, selected) {
+  if (!selected || !selected.length) return true;
+  if (!seconds || seconds <= 0) return false;
+  return selected.some((range) => {
+    const [minStr, maxStr] = String(range).split('-');
+    const min = parseInt(minStr || '0', 10);
+    const max = maxStr ? parseInt(maxStr, 10) : null;
+    return Number.isFinite(min) && seconds >= min && (max === null || seconds < max);
+  });
+}
+
+app.get('/api/videos', (req, res) => {
+  // Paginated feed (Update 64): ?limit= (default 30, max 100) &
+  // ?offset= (default 0). The full video list is NEVER sent in one
+  // response — the client loads 30 cards at a time as the user scrolls.
+  // Server-side filters (same rules as the old client-side ones):
+  //  ?genre= single sub-genre or broad genre (matches sub_genre too)
+  //  ?genres=a,b multi sub-genres (OR)
+  //  ?maxSubs= single cap | ?subs=a,b multi caps (highest cap wins)
+  //  ?length=0-120,120-300,... multi ranges (OR within length)
+  //  ?graduated=1 graduated videos only (default: all, graduated last)
+  //  ?channel= one channel's videos | ?q= title/channel text search
+  //  ?sort=top Top Rated (Wilson-smoothed, >= MIN_VOTES_TO_SHOW votes)
+  let list = sortedVideos();
+  const { genre, genres, q, maxSubs, subs, length, graduated, channel, sort } = req.query;
+  if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || (byId.get(v.channelId) || {}).sub_genre === genre);
+  if (genres) {
+    const set = new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean));
+    if (set.size) list = list.filter((v) => { const c = byId.get(v.channelId) || {}; return set.has(c.sub_genre) || set.has(c.secondary_sub_genre); });
+  }
+  if (channel) list = list.filter((v) => v.channelId === channel);
+  const caps = [];
+  if (maxSubs) caps.push(Number(maxSubs));
+  if (subs) String(subs).split(',').map(Number).filter((n) => Number.isFinite(n) && n > 0).forEach((n) => caps.push(n));
+  if (caps.length) { const cap = Math.max(...caps); list = list.filter((v) => typeof v.subscribers === 'number' && v.subscribers <= cap); }
+  if (length) {
+    const ranges = String(length).split(',').map((s) => s.trim()).filter((r) => LENGTH_RANGES_SERVER.includes(r));
+    list = list.filter((v) => lengthMatchesServer(v.durationSeconds, ranges));
+  }
+  if (String(graduated) === '1') list = list.filter((v) => isGraduated(byId.get(v.channelId)));
+  if (q) {
+    const needle = String(q).toLowerCase();
+    list = list.filter((v) => (v.title + ' ' + v.channelName).toLowerCase().includes(needle));
+  }
+  if (sort === 'top') {
+    const order = new Map(
+      Object.entries(ratings.items)
+        .filter(([key, it]) => key.startsWith('video:') && (it.up + it.down) >= MIN_VOTES_TO_SHOW)
+        .map(([key, it]) => ({ id: key.slice(6), wilson: wilsonScore(it.up, it.down), total: it.up + it.down }))
+        .sort((a, b) => b.wilson - a.wilson || b.total - a.total)
+        .map((x, i) => [x.id, i]));
+    list = list.filter((v) => order.has(v.videoId)).sort((a, b) => order.get(a.videoId) - order.get(b.videoId));
+  }
+  const limit = Math.min(Math.max(parseInt(req.query.limit || '30', 10) || 30, 1), 100);
+  const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
+  const page = list.slice(offset, offset + limit);
+  res.json({ videos: page, total: list.length, offset, limit, hasMore: offset + page.length < list.length, lastPollAt, channels: channels.length });
+});
+
+// GET /api/video/:id — one video (watch page when the video is not in
+// the client's paged cache yet, e.g. a direct link / refresh).
+app.get('/api/video/:videoId', (req, res) => {
+  const v = videos.get(req.params.videoId);
+  if (!v) return res.status(404).json({ error: 'video not found (it may not be cached yet — try again after the next poll)' });
+  res.json({ video: v, channel: byId.get(v.channelId) || null, graduated: isGraduated(byId.get(v.channelId)) });
+});
+
+app.get('/api/channels', (req, res) => {
+  res.json(channels.map((c) => ({
+    ...c,
+    status: channelStatus.get(c.channel_id) || null,
+    videoCount: [...videos.values()].filter((v) => v.channelId === c.channel_id).length,
+  })));
+});
+
+app.get('/api/health', (req, res) => {
+  // db drives the in-site setup banner: 'postgres' hides it, anything
+  // else shows it. dbError is set only when DATABASE_URL was configured
+  // but the connection failed, so the banner can say so.
+  res.json({ ok: true, site: 'SmallTube', channels: channels.length, graduated: channels.filter(isGraduated).length, videosCached: videos.size, lastPollAt, lastPollOk, websubEvents, ratingsItems: Object.keys(ratings.items).length, minVotesToShow: MIN_VOTES_TO_SHOW, db: dbMode, dbOk, dbConfigured, dbError: dbMode === 'postgres' ? null : dbError, notificationsConfigured: NOTIFY_RESEND || NOTIFY_DISCORD, notifications: { resend: NOTIFY_RESEND, discord: NOTIFY_DISCORD }, adminEnabled: !!ADMIN_PASSWORD, websubSecretConfigured: !!WEB_SUB_SECRET, uptimeSec: Math.round(process.uptime()) });
+});
+
+// ---------- Ratings API ----------
+// GET /api/ratings?keys=video:ID1,channel:ID2 — batch summaries.
+app.get('/api/ratings', (req, res) => {
+  const keys = String(req.query.keys || '').split(',').map((k) => k.trim()).filter(Boolean).slice(0, 100);
+  const out = {};
+  const ident = voterIdentity(req);
+  for (const key of keys) {
+    if (!/^(video|channel):.+/.test(key)) continue;
+    out[key] = ratingSummary(key, userVoteFor(ratings.items[key], ident));
+  }
+  res.json({ ratings: out, minVotesToShow: MIN_VOTES_TO_SHOW });
+});
+
+// GET /api/ratings/top?kind=video|channel&limit=20 — Top Rated.
+// Only items with >= MIN_VOTES_TO_SHOW votes qualify, ranked by Wilson
+// score (smoothed), then by total votes. Rating is an optional view —
+// it never changes the homepage default, which is newest first.
+app.get('/api/ratings/top', (req, res) => {
+  const kind = req.query.kind === 'channel' ? 'channel' : 'video';
+  const limit = Math.min(parseInt(req.query.limit || '20', 10) || 20, 200);
+  const list = Object.entries(ratings.items)
+    .filter(([key, it]) => key.startsWith(kind + ':') && (it.up + it.down) >= MIN_VOTES_TO_SHOW)
+    .map(([key, it]) => ({ key, id: key.slice(kind.length + 1), up: it.up, down: it.down, total: it.up + it.down, pct: Math.round((100 * it.up) / (it.up + it.down)), wilson: wilsonScore(it.up, it.down) }))
+    .sort((a, b) => b.wilson - a.wilson || b.total - a.total)
+    .slice(0, limit);
+  res.json({ kind, minVotes: MIN_VOTES_TO_SHOW, items: list });
+});
+
+// POST /api/ratings/vote { kind: "video"|"channel", id, vote: "up"|"down" }
+// Rules (Updates 13 + 14, strongest practical v1 without accounts):
+// - ONE counted vote per IP per item. A second vote from the same IP on
+//   the same item is REJECTED, not counted — even from another browser,
+//   another computer on the same Wi-Fi, or after clearing cookies.
+// - The same browser (same cookie) CAN change its vote: switching
+//   up<->down is allowed ONCE per item and REPLACES the old vote, never
+//   adds to the total; tapping the same vote again removes it.
+// - After a vote is changed or removed, that IP must wait
+//   IP_CHANGE_COOLDOWN_MS (1 hour) before voting on the same item again.
+// - Max MAX_VOTES_PER_IP_PER_DAY (20) total votes per IP per day.
+// Trade-off (see README): two real people on the same home Wi-Fi /
+// school / workplace NAT share one IP, so they share one vote on an item.
+// That is the price of stopping one person voting many times from one IP.
+app.post('/api/ratings/vote', async (req, res) => {
+  let body = {};
+  try { body = JSON.parse(req.body.toString('utf8') || '{}'); } catch (e) { return res.status(400).json({ error: 'invalid JSON body' }); }
+  const kind = body.kind, id = String(body.id || ''), vote = body.vote;
+  if ((kind !== 'video' && kind !== 'channel') || !id || id.length > 100 || (vote !== 'up' && vote !== 'down')) {
+    return res.status(400).json({ error: 'need { kind: "video"|"channel", id, vote: "up"|"down" }' });
+  }
+  const key = `${kind}:${id}`;
+  if (ratings.meta.admin[key] && ratings.meta.admin[key].frozen) {
+    return res.status(403).json({ error: 'voting is frozen for this item' });
+  }
+  const ident = voterIdentity(req);
+  const ipHash = ident.ipHash;
+  const today = new Date().toISOString().slice(0, 10);
+  pruneIpDay();
+  ratings.ipDay[today] = ratings.ipDay[today] || {};
+  const item = ratings.items[key] || (ratings.items[key] = { up: 0, down: 0, voters: {} });
+  item.voters = item.voters || {};
+  item.ipLastChange = item.ipLastChange || {}; // ipHash -> epoch ms of last change/remove
+  const existing = item.voters[ipHash];
+  const lastChange = item.ipLastChange[ipHash] || 0;
+  if (!existing) {
+    if (Date.now() - lastChange < IP_CHANGE_COOLDOWN_MS) {
+      return res.status(429).json({ error: 'this IP changed its vote on this item recently — wait an hour before voting on it again' });
+    }
+    if ((ratings.ipDay[today][ipHash] || 0) >= MAX_VOTES_PER_IP_PER_DAY) {
+      return res.status(429).json({ error: `daily vote limit reached (${MAX_VOTES_PER_IP_PER_DAY} votes per IP per day)` });
+    }
+    item[vote === 'up' ? 'up' : 'down']++;
+    item.voters[ipHash] = { vote, changes: 0, cookieHash: ident.cookieHash, uaHash: ident.uaHash };
+    ratings.ipDay[today][ipHash] = (ratings.ipDay[today][ipHash] || 0) + 1;
+    recordSpike(key);
+  } else if (existing.cookieHash !== ident.cookieHash) {
+    // Same IP, different browser/device: the IP already has a counted vote
+    // on this item. Rejected, not counted — this is the main anti-gaming
+    // gate. (Shared Wi-Fi/NAT trade-off: see README.)
+    return res.status(409).json({ error: 'this IP address already has a vote on this item — one vote per IP per channel/video' });
+  } else if (existing.vote === vote) {
+    // Clicking the same vote again removes it (and starts the 1h cooldown
+    // for this IP on this item, so it can't be re-cast immediately).
+    item[vote === 'up' ? 'up' : 'down']--;
+    delete item.voters[ipHash];
+    item.ipLastChange[ipHash] = Date.now();
+  } else {
+    if (Date.now() - lastChange < IP_CHANGE_COOLDOWN_MS) {
+      return res.status(429).json({ error: 'this IP changed its vote on this item recently — wait an hour before voting on it again' });
+    }
+    if ((existing.changes || 0) >= 1) {
+      return res.status(400).json({ error: 'vote change limit reached: 1 change per item (tap the same vote again to remove it instead)' });
+    }
+    item[existing.vote === 'up' ? 'up' : 'down']--;
+    item[vote === 'up' ? 'up' : 'down']++;
+    item.voters[ipHash] = { vote, changes: (existing.changes || 0) + 1, cookieHash: ident.cookieHash, uaHash: ident.uaHash };
+    item.ipLastChange[ipHash] = Date.now();
+    ratings.ipDay[today][ipHash] = (ratings.ipDay[today][ipHash] || 0) + 1;
+    recordSpike(key);
+  }
+  await saveRatings(key); // file + Postgres write-through, awaited so the vote is durable before responding
+  res.json({ ok: true, rating: ratingSummary(key, userVoteFor(item, ident)) });
+});
+
+// GET /api/search?q=... — server-side search over channels.json + cached
+// videos. No YouTube API, no external service. Case-insensitive, partial
+// matches. Channels match on name, handle, sub-genre, genres, similar-to
+// big creators, blurb and why_similar; videos match on title, cleaned
+// description and channel name.
+app.get('/api/search', (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase();
+  if (!q) return res.json({ q: '', channels: [], videos: [] });
+  const chanHay = (c) => [c.name, c.handle, c.sub_genre, c.secondary_sub_genre, ...(c.genres || []), ...(c.similar_to || []), c.blurb, c.why_similar].filter(Boolean).join(' ').toLowerCase();
+  // Graduated channels stay searchable (Update 63 final) — they match
+  // here like any other channel, and the client shows their badge.
+  const matchedChannels = channels.filter((c) => chanHay(c).includes(q)).sort((a, b) => a.subscribers - b.subscribers).slice(0, 20);
+  const allMatchedVideos = sortedVideos().filter((v) => (v.title + ' ' + (v.description || '') + ' ' + v.channelName).toLowerCase().includes(q));
+  // Paginated videos (Update 64): ?limit= (default 30, max 100) &
+  // ?offset= — search results load in chunks, like the main feed.
+  const limit = Math.min(Math.max(parseInt(req.query.limit || '30', 10) || 30, 1), 100);
+  const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
+  const matchedVideos = allMatchedVideos.slice(offset, offset + limit);
+  res.json({ q, channels: matchedChannels, videos: matchedVideos, totalChannels: matchedChannels.length, totalVideos: allMatchedVideos.length, offset, limit, hasMore: offset + matchedVideos.length < allMatchedVideos.length });
+});
+
+// GET /api/durations?ids=ID1,ID2 — durations the server already knows,
+// for the frontend's live badge updates (no full video-list re-fetch).
+app.get('/api/durations', (req, res) => {
+  const ids = String(req.query.ids || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 200);
+  const out = {};
+  for (const id of ids) {
+    const d = durations.durations[id];
+    if (d && d.seconds && d.seconds > 0) out[id] = { seconds: d.seconds, source: d.source };
+  }
+  res.json({ durations: out });
+});
+
+// GET /api/shorts — newest Shorts first (Update 36 + 38 + 39 + 40).
+// Detection is best-effort: duration <= 120s, #shorts tag, or /shorts/
+// link (util.isShortVideo). RSS has no isShort field — some true Shorts
+// are missed, some short horizontal clips appear.
+// Seen Shorts are EXCLUDED by default — ONLY here, never from /api/videos,
+// search, channel or watch pages (Update 39). ?includeSeen=1 returns
+// everything (the "Replay seen Shorts" mode). ?genre= matches a broad
+// genre OR a specific sub-genre (Update 40 — same taxonomy as the main
+// feed, e.g. ?genre=true-crime-interrogation or ?genre=Documentary).
+// ?genres=a,b matches MULTIPLE sub-genres at once (OR, same as
+// /api/videos) — the client sends this when more than one genre is
+// picked, so pagination counts only matching Shorts.
+app.get('/api/shorts', async (req, res) => {
+  let list = sortedVideos().filter((v) => v.isShort || isShortVideo(v));
+  const { genre, genres, maxSubs, channel } = req.query;
+  if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || (byId.get(v.channelId) || {}).sub_genre === genre);
+  if (genres) {
+    const set = new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean));
+    if (set.size) list = list.filter((v) => { const c = byId.get(v.channelId) || {}; return [...set].some((g) => (v.genres || []).includes(g) || c.sub_genre === g || c.secondary_sub_genre === g); });
+  }
+  if (channel) list = list.filter((v) => v.channelId === channel);
+  if (maxSubs) list = list.filter((v) => typeof v.subscribers === 'number' && v.subscribers <= Number(maxSubs));
+  const totalAll = list.length;
+  const ident = voterIdentity(req);
+  const seen = await store.getSeen(ident.cookieHash);
+  const seenCount = list.filter((v) => seen.has(v.videoId)).length;
+  const includeSeen = req.query.includeSeen === '1';
+  if (!includeSeen) list = list.filter((v) => !seen.has(v.videoId));
+  // Paginated (Update 64): ?limit= (default 50, max 100) & ?offset=.
+  // The client loads the next chunk as the viewer swipes near the end.
+  const limit = Math.min(Math.max(parseInt(req.query.limit || '50', 10) || 50, 1), 100);
+  const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
+  const page = list.slice(offset, offset + limit);
+  res.json({ videos: page, total: list.length, totalAll, seenCount, offset, limit, hasMore: offset + page.length < list.length, lastPollAt, channels: channels.length, detection: 'best-effort: duration <= 120s, #shorts tag, or /shorts/ link' });
+});
+
+// ---------- Seen Shorts (Update 38) ----------
+// Same no-account identity as voting: the browser cookie (st_voter) is
+// the key — stable per browser even if the IP changes. The IP hash is
+// stored alongside as a second signal. Raw IPs / cookies never stored.
+// The client ALSO keeps its own copy in localStorage and re-syncs it on
+// each /shorts visit, so in local-file mode a redeploy does not lose the
+// list for a returning browser (the server just re-learns it).
+// GET /api/shorts/seen — this viewer's seen Short IDs (for client sync).
+app.get('/api/shorts/seen', async (req, res) => {
+  const ident = voterIdentity(req);
+  const seen = await store.getSeen(ident.cookieHash);
+  res.json({ seen: [...seen], count: seen.size });
+});
+
+// POST /api/shorts/seen { videoIds: [...] } — mark Shorts as seen.
+app.post('/api/shorts/seen', async (req, res) => {
+  let body = {};
+  try { body = JSON.parse(req.body.toString('utf8') || '{}'); } catch (e) { return res.status(400).json({ error: 'invalid JSON body' }); }
+  const ids = Array.isArray(body.videoIds) ? body.videoIds.map(String).filter((id) => id.length <= 100) : [];
+  if (!ids.length) return res.status(400).json({ error: 'need { videoIds: [...] }' });
+  const ident = voterIdentity(req);
+  const n = await store.addSeen(ident.cookieHash, ident.ipHash, ids);
+  res.json({ ok: true, recorded: n });
+});
+
+// POST /api/shorts/seen/reset — clear this viewer's seen list.
+app.post('/api/shorts/seen/reset', async (req, res) => {
+  const ident = voterIdentity(req);
+  await store.resetSeen(ident.cookieHash);
+  res.json({ ok: true });
+});
+
+// ---------- Suggestions (Update 47 + 48) ----------
+// POST /api/suggest — from the header "Suggest" button (modal form).
+// Two types: { type: 'channel', channel_name?, channel_url?, genre?, message? }
+//            { type: 'comment', message, name?, email? }
+// Rules:
+//  - Suggested channels are NEVER auto-added. They land in the admin
+//    list (/admin/suggestions) as status 'pending'; Justin checks each
+//    one — including that it is under 500K subscribers — and adds it to
+//    channels.json himself. Approving in the admin list only marks it.
+//  - Validation: channel suggestions need a name OR a handle/URL; a
+//    handle/URL must be a YouTube channel URL (youtube.com/@handle,
+//    youtube.com/channel/UC..., youtube.com/c/... or youtube.com/user/...)
+//    or a bare @handle. Genre, if given, must be in the site taxonomy
+//    (a sub-genre, secondary sub-genre or broad genre from channels.json).
+//    Comments need a message. Length caps on every field.
+//  - Spam protection: honeypot field "website" (must stay empty — bots
+//    fill it; a filled honeypot gets a fake success and is NOT stored),
+//    max 5 accepted suggestions per IP per hour, no login needed.
+//  - Duplicate block (Update 65): same person (cookie + hashed IP)
+//    cannot suggest the same channel twice — second attempt gets a
+//    friendly "already suggested" message and NO second row. Different
+//    people CAN suggest the same channel. Suggesting a channel already
+//    listed on SmallTube is blocked too ("already on SmallTube").
+//    Dedupe key: normalised channel identity (UC ID > handle > name),
+//    stored as channel_key; enforced by a pre-check + a Postgres unique
+//    index (file fallback checks the same way in memory).
+//  - Optional sub-count check: if YOUTUBE_API_KEY is set AND the
+//    suggestion gave a UC channel ID, the server looks up the channel's
+//    subscriber count (channels.list, 1 quota unit) and stores it as
+//    subs_check. Without a key (or a handle-only suggestion) subs_check
+//    stays NULL — meaning "not checked, Justin verifies by hand", never
+//    a claim that it was checked. A failed lookup never blocks the
+//    submission.
+//  - No notification is sent in v1 (list-only, Update 48) — see
+//    notifyNewSuggestion() below for the marked TODO.
+function validChannelRef(ref) {
+  const s = String(ref || '').trim();
+  if (!s) return false;
+  if (/^@[A-Za-z0-9._-]{1,30}$/.test(s)) return true; // bare handle
+  try {
+    const u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s);
+    const host = u.hostname.replace(/^www\./, '');
+    if (host !== 'youtube.com' && host !== 'm.youtube.com') return false;
+    const p = u.pathname.replace(/\/+$/, '');
+    return /^\/@[A-Za-z0-9._-]{1,30}$/.test(p)
+      || /^\/channel\/UC[A-Za-z0-9_-]{22}$/.test(p)
+      || /^\/[cu]\/[A-Za-z0-9._-]+$/.test(p);
+  } catch (e) { return false; }
+}
+function channelIdFromRef(ref) {
+  const m = String(ref || '').match(/\/channel\/(UC[A-Za-z0-9_-]{22})/);
+  return m ? m[1] : null;
+}
+function handleFromRef(ref) {
+  const s = String(ref || '').trim();
+  const m = s.match(/@([A-Za-z0-9._-]{1,30})/);
+  return m ? m[1].toLowerCase() : null;
+}
+function normaliseName(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+}
+// Dedupe key for a suggested channel (Update 65): the strongest identity
+// available — UC channel ID first, then handle, then normalised name.
+// Same channel suggested twice by the SAME person (same cookie + hashed
+// IP, the no-account identity from voting) is blocked; different people
+// may suggest the same channel. Returns null when nothing identifies it.
+function normaliseChannelKey(name, url) {
+  const id = channelIdFromRef(url);
+  if (id) return 'uc:' + id;
+  const h = handleFromRef(url);
+  if (h) return 'handle:' + h;
+  const n = normaliseName(name);
+  if (n) return 'name:' + n;
+  return null;
+}
+// Is this channel already listed on SmallTube? (Update 65 — suggesting
+// an already-listed channel is blocked with a friendly message.)
+// Matches by UC ID, then handle, then normalised name.
+function findListedChannel(name, url) {
+  const id = channelIdFromRef(url);
+  if (id) { const c = byId.get(id); if (c) return c; }
+  const h = handleFromRef(url);
+  if (h) { const c = channels.find((x) => String(x.handle || '').replace(/^@/, '').toLowerCase() === h); if (c) return c; }
+  const n = normaliseName(name);
+  if (n) { const c = channels.find((x) => normaliseName(x.name) === n); if (c) return c; }
+  return null;
+}
+async function checkSubsForChannel(channelId) {
+  // Best-effort only: 1 YouTube API quota unit. Returns a number or null.
+  if (!YOUTUBE_API_KEY || !channelId) return null;
+  try {
+    const r = await fetch(`https://www.googleapis.com/youtube/v3/channels?part=statistics&id=${encodeURIComponent(channelId)}&key=${encodeURIComponent(YOUTUBE_API_KEY)}`, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return null;
+    const d = await r.json();
+    const n = d && d.items && d.items[0] && d.items[0].statistics && d.items[0].statistics.subscriberCount;
+    const v = n != null ? Number(n) : NaN;
+    return Number.isFinite(v) ? v : null;
+  } catch (e) { return null; }
+}
+
+// TODO (Update 48) — suggestion notifications. NOT wired in v1 on purpose:
+//   Suggestions are list-only for now: Justin reads them at
+//   /admin/suggestions and there is no email/Discord yet. When he picks
+//   a notification method, call it HERE (after the suggestion is stored,
+//   before responding) — no restructuring needed:
+//     a) Email via Resend — if process.env.RESEND_API_KEY is set, POST to
+//        https://api.resend.com/emails with { from, to:
+//        'justinbossert@gmail.com', subject: 'New SmallTube suggestion',
+//        text: <summary> }. Resend free tier: 3,000 emails/month, 100/day.
+//     b) Discord — if process.env.DISCORD_WEBHOOK_URL is set, POST the
+//        suggestion summary to that webhook URL.
+//   Fire and forget: never block the "Thanks" response on the notification,
+//   and log (don't throw on) failures. The banner reminder in index.html
+//   hides its notifications item once RESEND_API_KEY or
+//   DISCORD_WEBHOOK_URL is set (see /api/health notificationsConfigured).
+async function notifyNewSuggestion(suggestion) {
+  // No-op in v1 — see TODO above. Intentionally does nothing yet.
+  return;
+}
+
+app.post('/api/suggest', async (req, res) => {
+  let body = {};
+  try { body = JSON.parse(req.body.toString('utf8') || '{}'); } catch (e) { return res.status(400).json({ error: 'invalid JSON body' }); }
+  // Honeypot: the "website" field is hidden from humans. A bot that fills
+  // it gets a fake success and the suggestion is silently dropped.
+  if (String(body.website || '').trim()) return res.json({ ok: true, message: 'Thanks — suggestion received.' });
+  const type = body.type === 'comment' ? 'comment' : 'channel';
+  const clean = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+  const channelName = clean(body.channel_name, 120);
+  const channelUrl = clean(body.channel_url, 200);
+  const genre = clean(body.genre, 80);
+  const message = clean(body.message, 2000);
+  const name = clean(body.name, 100);
+  const email = clean(body.email, 150);
+  if (type === 'channel') {
+    if (!channelName && !channelUrl) return res.status(400).json({ error: 'give a channel name or a handle / YouTube URL' });
+    if (channelUrl && !validChannelRef(channelUrl)) return res.status(400).json({ error: 'that handle / URL does not look like a YouTube channel — use youtube.com/@handle, youtube.com/channel/UC…, or a bare @handle' });
+    if (genre) {
+      const known = new Set();
+      for (const c of channels) {
+        if (c.sub_genre) known.add(c.sub_genre);
+        if (c.secondary_sub_genre) known.add(c.secondary_sub_genre);
+        for (const g of c.genres || []) known.add(g);
+      }
+      if (!known.has(genre)) return res.status(400).json({ error: 'unknown sub-genre — pick one from the list' });
+    }
+  } else {
+    if (!message) return res.status(400).json({ error: 'write your comment / suggestion first' });
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'that email address does not look valid' });
+  }
+  // Duplicate + already-listed checks (Update 65) — BEFORE the rate
+  // limit, so a blocked repeat does not burn the visitor's quota:
+  //  - already on SmallTube -> "This channel is already on SmallTube"
+  //  - same person already suggested this channel (same normalised
+  //    channel key + same cookie/IP identity) -> friendly "already
+  //    suggested" message, NO second row stored. Different people CAN
+  //    suggest the same channel; a rejected suggestion may be suggested
+  //    again (only pending/approved/reviewed block).
+  const ident = voterIdentity(req);
+  if (type === 'channel') {
+    const listed = findListedChannel(channelName, channelUrl);
+    if (listed) return res.status(409).json({ error: `This channel is already on SmallTube — "${listed.name}" is listed under ${listed.sub_genre}. Thanks for thinking of it!` });
+    const channelKey = normaliseChannelKey(channelName, channelUrl);
+    // Name fallback: a name-only repeat of a channel already suggested
+    // by handle/URL (or vice versa) has a different channelKey, so the
+    // pre-check also compares the normalised channel NAME for this
+    // submitter — otherwise the same person could re-suggest the same
+    // channel once by handle and once by name.
+    const nameKey = normaliseName(channelName);
+    if (channelKey || nameKey) {
+      const dup = await store.findDuplicateSuggestion({ channelKey, nameKey, ipHash: ident.ipHash, cookieHash: ident.cookieHash });
+      if (dup) return res.status(409).json({ error: "You've already suggested this channel — thanks! Justin will review it." });
+    }
+  }
+  // Rate limit: max 5 accepted suggestions per IP per hour.
+  const now = Date.now();
+  const arr = (suggestRate.get(ident.ipHash) || []).filter((t) => now - t < 3600000);
+  if (arr.length >= MAX_SUGGESTIONS_PER_IP_PER_HOUR) {
+    return res.status(429).json({ error: `too many suggestions from this address — max ${MAX_SUGGESTIONS_PER_IP_PER_HOUR} per hour, try again later` });
+  }
+  arr.push(now);
+  suggestRate.set(ident.ipHash, arr);
+  const subsCheck = type === 'channel' ? await checkSubsForChannel(channelIdFromRef(channelUrl)) : null;
+  const row = await store.saveSuggestion({
+    type, channel_name: channelName || null, channel_url: channelUrl || null,
+    genre: genre || null, message: message || null, name: name || null,
+    email: email || null, ip_hash: ident.ipHash, subs_check: subsCheck,
+    channel_key: type === 'channel' ? normaliseChannelKey(channelName, channelUrl) : null,
+    cookie_hash: ident.cookieHash,
+  });
+  if (row && row.duplicate) {
+    // Lost a race with another identical submission (DB unique index):
+    // same friendly message, no second row.
+    return res.status(409).json({ error: "You've already suggested this channel — thanks! Justin will review it." });
+  }
+  // Notifications are list-only in v1 — this is a no-op until Update 48's
+  // TODO above is wired up. Never blocks the response either way.
+  notifyNewSuggestion(row).catch((e) => console.warn('[suggest] notification failed (suggestion was still saved):', e.message));
+  res.json({ ok: true, message: 'Thanks — suggestion received.' });
+});
+
+// ---------- Admin: private suggestions list (Update 47 + 49) ----------
+// GET /admin/suggestions serves public/admin.html (login form + list).
+// It is linked only from the small "Admin" link in the site footer —
+// NOT from the main header, so visitors don't click it by accident.
+// All data comes from /api/admin/*, which require a login session, and
+// the page lists nothing until the password is entered. Suggestions are
+// never shown to visitors. Sessions are random tokens (24h, httpOnly
+// cookie); the password itself is never stored in a cookie.
+// If ADMIN_PASSWORD is unset, login returns 503 and the page explains
+// that admin is not set up yet — there is no default or guessable password.
+function isAdmin(req) {
+  if (!ADMIN_PASSWORD) return false;
+  const cookies = parseCookies(req.headers.cookie || '');
+  const exp = adminSessions.get(cookies.st_admin || '');
+  if (!exp) return false;
+  if (exp < Date.now()) { adminSessions.delete(cookies.st_admin); return false; }
+  return true;
+}
+app.post('/api/admin/login', async (req, res) => {
+  if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'admin is disabled — set ADMIN_PASSWORD in Render > Environment (see README "Suggestions")' });
+  let body = {};
+  try { body = JSON.parse(req.body.toString('utf8') || '{}'); } catch (e) { return res.status(400).json({ error: 'invalid JSON body' }); }
+  if (String(body.password || '') !== ADMIN_PASSWORD) return res.status(401).json({ error: 'wrong password' });
+  const token = crypto.randomBytes(24).toString('hex');
+  adminSessions.set(token, Date.now() + 24 * 60 * 60 * 1000);
+  res.setHeader('Set-Cookie', `st_admin=${token}; Path=/; Max-Age=86400; SameSite=Lax; HttpOnly`);
+  res.json({ ok: true });
+});
+app.post('/api/admin/logout', async (req, res) => {
+  const cookies = parseCookies(req.headers.cookie || '');
+  if (cookies.st_admin) adminSessions.delete(cookies.st_admin);
+  res.setHeader('Set-Cookie', 'st_admin=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly');
+  res.json({ ok: true });
+});
+app.get('/api/admin/suggestions', async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ error: 'not authorized — log in at /admin/suggestions' });
+  res.json({ suggestions: await store.listSuggestions() });
+});
+app.post('/api/admin/suggestions/:id/status', async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ error: 'not authorized — log in at /admin/suggestions' });
+  let body = {};
+  try { body = JSON.parse(req.body.toString('utf8') || '{}'); } catch (e) { return res.status(400).json({ error: 'invalid JSON body' }); }
+  const row = await store.setSuggestionStatus(req.params.id, body.status);
+  if (!row) return res.status(404).json({ error: 'suggestion not found (or invalid status — use pending, approved, rejected or reviewed)' });
+  res.json({ ok: true, suggestion: row });
+});
+
+app.post('/api/refresh', async (req, res) => {
+  // Manual backstop trigger (used by the "Refresh" button / a cron ping).
+  // Also re-checks subscriber counts for graduation (Update 63).
+  // Durations and graduation both run after the poll — but in
+  // PARALLEL, not chained: the duration fallback can grind through
+  // videos 2s apart for minutes, and the graduation check must not
+  // wait behind it.
+  pollAll('manual refresh').then(() => {
+    fetchDurations('manual refresh').catch((e) => console.warn('[duration]', e.message));
+    checkGraduation('manual refresh').catch((e) => console.warn('[graduated]', e.message));
+  }).catch((e) => console.warn(e));
+  res.json({ ok: true, message: 'Refresh started in the background' });
+});
+
+// WebSub callback: GET = verification handshake, POST = notification.
+app.get('/api/websub', (req, res) => {
+  const challenge = req.query['hub.challenge'];
+  if (req.query['hub.mode'] && challenge) {
+    console.log(`[websub] verified ${req.query['hub.topic'] || ''} (lease ${req.query['hub.lease_seconds'] || '?'}s)`);
+    return res.status(200).send(challenge);
+  }
+  return res.status(400).send('missing hub.challenge');
+});
+
+app.post('/api/websub', async (req, res) => {
+  // Answer fast — the hub only waits a few seconds. Do the slow work after.
+  res.status(200).send('ok');
+  try {
+    if (WEB_SUB_SECRET) {
+      const sig = req.headers['x-hub-signature'] || '';
+      const expected = 'sha1=' + crypto.createHmac('sha1', WEB_SUB_SECRET).update(req.body).digest('hex');
+      if (sig !== expected) { console.warn('[websub] bad signature, dropping notification'); return; }
+    }
+    const xml = req.body.toString('utf8');
+    const ids = [...xml.matchAll(/<yt:channelId>([^<]+)<\/yt:channelId>/g)].map((m) => m[1]);
+    const channelId = ids[0];
+    websubEvents++;
+    console.log(`[websub] notification for channel ${channelId || '?'}`);
+    const ch = channelId ? byId.get(channelId) : null;
+    if (ch) await fetchChannel(ch);
+  } catch (e) {
+    console.warn('[websub] notification handling failed:', e.message);
+  }
+});
+
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+
+// Separate sub-pages (real URLs, not hashes/modals): the watch page, the
+// channel page and the About page are each their own page inside SmallTube.
+// They are all served by the same single-page frontend, which reads the
+// URL path and renders the matching view. The homepage stays a grid of
+// thumbnails that link to /watch/VIDEO_ID.
+app.get('/watch/:videoId', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/channel/:channelId', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/shorts', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/about', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/search', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+// Private admin list (Update 47 + 49) — serves public/admin.html. The page
+// itself only shows a login form until /api/admin/login succeeds; the
+// suggestion data is never served without a session. Linked only from the
+// small "Admin" link in the site footer, not the main header. Exact URL:
+// https://<your-render-service>.onrender.com/admin/suggestions
+app.get('/admin/suggestions', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+
+app.listen(PORT, async () => {
+  console.log(`SmallTube listening on port ${PORT} — ${channels.length} channels`);
+  const base = process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`;
+  // Postgres first (Update 26 + 30): if DATABASE_URL is set and reachable,
+  // load the durable state — videos, ratings, durations — BEFORE the first
+  // poll, so the site serves stored videos immediately. If the database is
+  // missing or unreachable, the site boots in local-file mode and the
+  // startup poll populates everything from RSS right away (Update 30:
+  // never wait for the database; the banner just reminds Justin to set
+  // it up). A failed connection never blocks startup.
+  if (dbConfigured) {
+    const ok = await store.initPostgres(process.env.DATABASE_URL);
+    if (ok) {
+      dbMode = 'postgres';
+      dbOk = true;
+      const [dbVideos, dbRatings, dbDurations] = await Promise.all([store.loadVideos(), store.loadRatings(), store.loadDurations()]);
+      if (dbVideos.length) {
+        for (const v of dbVideos) videos.set(v.videoId, v);
+        console.log(`[db] loaded ${dbVideos.length} videos from Postgres`);
+      }
+      if (dbRatings) {
+        ratings = dbRatings;
+        if (applyAdminResets()) await saveRatings();
+        pruneIpDay();
+        console.log(`[db] loaded ${Object.keys(ratings.items).length} rated items from Postgres`);
+      }
+      if (Object.keys(dbDurations).length) {
+        durations = { version: 1, durations: dbDurations };
+        console.log(`[db] loaded ${Object.keys(dbDurations).length} cached durations from Postgres`);
+      }
+    } else {
+      dbMode = 'local-files';
+      dbOk = false;
+      dbError = store.getDbError();
+      console.warn('[db] running in local-file mode — votes, durations and videos will reset on redeploy until Neon is connected (see README "Database")');
+    }
+  } else {
+    console.log('[db] DATABASE_URL is not set — running in local-file mode (everything works; see README "Database" to make votes and videos survive redeploys)');
+  }
+  watchChannelsFile(base);
+  await pollAll('startup');
+  fetchDurations('startup').catch((e) => console.warn('[duration]', e.message));
+  // Subscribe to WebSub a little after boot so the callback is up.
+  setTimeout(() => subscribeAll(base).catch((e) => console.warn(e)), 15000);
+  setInterval(async () => { await pollAll('scheduled 60-min poll'); fetchDurations('scheduled poll').catch((e) => console.warn('[duration]', e.message)); }, POLL_INTERVAL_MS);
+  // Graduation re-check (Update 63): once a day, via the YouTube API
+  // when YOUTUBE_API_KEY is set; skipped (logged) without a key.
+  setInterval(() => checkGraduation('daily').catch((e) => console.warn('[graduated]', e.message)), 24 * 60 * 60 * 1000);
+  setInterval(() => subscribeAll(base).catch((e) => console.warn(e)), RENEW_INTERVAL_MS);
+});

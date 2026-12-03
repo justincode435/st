@@ -1,0 +1,206 @@
+:root{--bg:#f9f9f9;--surface:#fff;--text:#0f0f0f;--muted:#606060;--border:#e5e5e5;--accent:#c00;--chip:#f0f0f0}
+html[data-theme="dark"]{--bg:#0f0f0f;--surface:#212121;--text:#f1f1f1;--muted:#aaa;--border:#3d3d3d;--chip:#272727}
+*{box-sizing:border-box}
+body{margin:0;font-family:Roboto,Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+.topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:16px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+.logo{font-size:20px;font-weight:700;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:8px}.logo span{color:var(--accent)}
+.logo-tv{height:22px;width:auto;flex-shrink:0}
+.logo-tv-large{height:44px;width:auto;flex-shrink:0}
+.footer-brand{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;font-size:16px}
+.about-brand{display:flex;align-items:center;gap:10px;margin-bottom:4px;font-size:20px;font-weight:700}
+.wordmark{color:var(--text)}
+.wordmark-tube{color:var(--accent)}
+.search{flex:1;display:flex}.search input{flex:1;max-width:560px;margin:0 auto;padding:9px 14px;border:1px solid var(--border);border-radius:20px;background:var(--bg);color:var(--text);font-size:15px}
+.theme-btn{background:var(--chip);border:1px solid var(--border);border-radius:50%;width:36px;height:36px;cursor:pointer;font-size:16px}
+main{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
+.layout{display:flex;gap:20px;max-width:1440px;margin:0 auto;align-items:flex-start}
+.layout main{flex:1;min-width:0}
+.sidebar{width:300px;flex-shrink:0;padding:16px 20px 40px 0}
+.side-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+.side-box h3{margin:0 0 8px}
+.side-box p{margin:6px 0;line-height:1.5}
+.ad-slot{border:2px dashed var(--muted);border-radius:8px;color:var(--muted);text-align:center;padding:14px;font-size:13px;margin:12px 20px}
+.ad-banner{max-width:970px;margin-left:auto;margin-right:auto}
+.ad-sidebar{margin:0 0 16px}
+.featured{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+.featured h2{margin:0 0 8px;font-size:18px}
+.featured h3{margin:0 0 6px}
+.featured p{margin:6px 0;line-height:1.55}
+.channel-header{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+.channel-header h1{margin:0 0 6px}
+@media(max-width:900px){.layout{flex-direction:column}.sidebar{width:100%;padding:0 20px 20px}}
+.tagline{color:var(--muted);margin:4px 0 14px}
+.filters{margin-bottom:16px}
+.filter-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.chip{border:1px solid var(--border);background:var(--chip);color:var(--text);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
+.chip.active{background:var(--text);color:var(--bg)}
+select{padding:7px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.tab-label{font-size:14px;cursor:pointer}
+.refresh{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 12px;cursor:pointer}
+.status{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer}
+.card img.thumb{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
+.card-body{padding:10px 12px}
+.card-body h3{margin:0 0 6px;font-size:15px;line-height:1.35}
+.meta{color:var(--muted);font-size:13px;margin:2px 0}
+.badge{display:inline-block;background:var(--chip);border-radius:6px;padding:2px 7px;font-size:12px;margin:2px 4px 0 0}
+.hidden{display:none}
+.empty{color:var(--muted);text-align:center;padding:40px 0}
+.watch .player-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+.watch iframe{width:100%;height:100%;border:0}
+.watch h1{font-size:20px;margin:14px 0 4px}
+.watch-meta{color:var(--muted)}
+.watch-note{color:var(--muted);font-size:13px}
+.watch-about{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin:12px 0;line-height:1.55}
+.watch-about h2{margin:0 0 6px;font-size:16px}
+.watch-about p{margin:6px 0}
+.yt-link{color:var(--accent);font-weight:700}
+.back{background:var(--chip);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 12px;cursor:pointer;margin-bottom:12px}
+footer{border-top:1px solid var(--border);padding:16px 20px;color:var(--muted);font-size:13px;text-align:center}
+footer a{color:var(--muted)}
+@media(max-width:640px){.topbar{flex-wrap:wrap}.search{order:3;flex-basis:100%}}
+.rating{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+.rating-label{font-weight:600}
+.rate-btn{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 14px;font-size:15px;cursor:pointer}
+.rate-btn:hover{border-color:var(--accent)}
+.rate-btn.active{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.rating-text{color:var(--muted);font-size:14px}
+.rating-note{font-size:13px;color:var(--muted);line-height:1.5}
+.rating-line:empty{display:none}
+.card h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.desc{font-size:14px;line-height:1.55;color:var(--text);white-space:pre-line}
+.desc-toggle{border:none;background:none;color:var(--accent);cursor:pointer;font-size:14px;padding:0 2px}
+.channel-link{color:var(--text);text-decoration:none;font-weight:600}
+.channel-link:hover{text-decoration:underline;color:var(--accent)}
+.thumb-wrap{position:relative}
+.duration-badge{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.82);color:#fff;font-size:12px;font-weight:600;padding:2px 6px;border-radius:4px}
+/* "Short" badge (Update 52): small red pill, TOP-LEFT of the thumbnail
+   (duration badge stays bottom-right), so a Short is recognisable at a
+   glance on the main feed / channel / search cards. Never on the /shorts
+   page itself (redundant there). Best-effort hint, not a guarantee. */
+.short-badge{position:absolute;top:6px;left:6px;background:#e62117;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;letter-spacing:.02em;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+/* Length filter — multi-select chips (Update 51). */
+.length-wrap{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.length-chips{display:inline-flex;gap:6px;flex-wrap:wrap}
+.filter-label{font-weight:600}
+.search{position:relative}
+.suggest{position:absolute;top:100%;left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:0 0 12px 12px;box-shadow:var(--shadow);z-index:50;overflow:hidden}
+.suggest-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:10px 14px;border:none;background:none;color:var(--text);cursor:pointer;font-size:15px}
+.suggest-item:hover{background:var(--surface-muted)}
+.suggest-all{border-top:1px solid var(--border);color:var(--accent)}
+/* Database setup banner (Update 28) — reminder only, never a gate. */
+.db-banner{background:#fff8e1;border-bottom:1px solid #f0c36d;color:#5d4037;font-size:14px;padding:10px 20px}
+.db-banner summary{cursor:pointer;list-style:none}
+.db-banner summary::-webkit-details-marker{display:none}
+.db-banner-body{margin-top:8px;line-height:1.5}
+.db-banner-body ol{margin:8px 0;padding-left:20px}
+.db-banner-error{color:#b3261e;font-weight:600}
+html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color:#6d4c00}
+.nav-link{color:var(--text);text-decoration:none;font-weight:600;padding:8px 10px;border-radius:8px;white-space:nowrap}
+.nav-link:hover{background:var(--chip)}
+/* Suggest button (Update 47): same look as the Shorts nav link, plus a
+   small inline lightbulb SVG icon. It is a <button>, so reset the
+   button defaults to match the link. */
+.suggest-btn{background:none;border:none;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.suggest-icon{height:16px;width:16px;flex-shrink:0}
+
+/* Setup banner, two items (Updates 28 + 48). The container is the
+   yellow bar; each item is a <details> that hides itself once done. */
+.db-banner-title{font-weight:700;margin:0}
+.db-banner details{margin-top:6px}
+.db-banner details summary{font-weight:600}
+.db-banner details summary::-webkit-details-marker{display:none}
+
+/* Suggest modal (Update 47). Modal preferred over a separate page so
+   the visitor stays where they were. Backdrop click / ✕ / Esc closes. */
+.modal{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px 16px}
+.modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.modal-box{position:relative;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);max-width:520px;width:100%;max-height:82vh;overflow:auto;padding:20px 22px;box-sizing:border-box}
+.modal-box h2{margin:0 0 12px;font-size:20px}
+.modal-close{position:absolute;top:10px;right:12px;background:none;border:none;font-size:18px;cursor:pointer;color:var(--muted);padding:6px}
+.suggest-tabs{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px;font-weight:600}
+.suggest-tabs label{cursor:pointer}
+.form-label{display:block;margin-bottom:12px;font-weight:600;font-size:14px}
+.form-label input,.form-label select,.form-label textarea{display:block;width:100%;margin-top:5px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;box-sizing:border-box}
+.form-hint{font-weight:400;color:var(--muted);font-size:13px}
+.form-error{color:#b3261e;font-weight:600}
+.form-note{color:var(--muted);font-size:13px;line-height:1.5}
+.thanks{font-size:17px;font-weight:700}
+.btn-primary{background:#e62117;color:#fff;border:none;border-radius:8px;padding:10px 18px;font:inherit;font-weight:700;cursor:pointer}
+.btn-primary:hover{background:#c00f0a}
+.honeypot{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+/* In-feed ad card (Updates 33-35) — exact same size as a video card, labelled "Ad". */
+.ad-card{cursor:default}
+.ad-card .ad-thumb{aspect-ratio:16/9;background:var(--chip);border-bottom:1px dashed var(--muted);display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.ad-label{display:inline-block;border:1px solid var(--muted);border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+/* /shorts vertical player (Updates 36-37) — full-screen 9:16, scroll-snap. */
+.shorts-head{margin-bottom:12px}
+.shorts-head h1{margin:0 0 6px}
+.shorts-feed{height:calc(100dvh - 230px);min-height:480px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;border-radius:12px;background:#000}
+.shorts-feed::-webkit-scrollbar{display:none}
+.short-item{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;gap:20px;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+.short-player{height:100%;aspect-ratio:9/16;max-width:100%;background:#000;border-radius:12px;overflow:hidden}
+.short-player iframe{width:100%;height:100%;border:0;display:block}
+.short-info{width:300px;flex-shrink:0;color:#f1f1f1}
+.short-info h3{margin:0 0 8px;font-size:16px;line-height:1.4}
+.short-info .meta{color:#aaa}
+.short-info a{color:#fff}
+.short-info .short-rating{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
+.shorts-nav{position:fixed;right:24px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:20}
+.shorts-nav button{width:48px;height:48px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:20px;cursor:pointer}
+.shorts-end{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;text-align:center;margin-top:16px}
+.shorts-end h2{margin:0 0 12px;font-size:18px}
+@media(max-width:900px){
+  .short-item{flex-direction:column;gap:12px;padding:12px}
+  .short-player{height:62%;width:auto;max-width:100%}
+  .short-info{width:100%;max-width:420px}
+  .shorts-nav{right:12px}
+}
+
+/* ---------- Clean toolbar + filter panels (Update 53 + 57 + 58) ---------- */
+/* One clean row: Genres button, Filters button, Sort dropdown. Panels are
+   absolutely positioned under the toolbar, full-width, scrollable, so
+   30+ sub-genres stay findable without a wall of chips. Mobile: the
+   buttons stack and the panels become full-width sheets, no overflow. */
+.toolbar-wrap{position:relative;margin-bottom:16px}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.toolbar-btn{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 16px;cursor:pointer;font-size:15px;font-weight:700}
+.toolbar-btn:hover{border-color:var(--accent)}
+.toolbar-btn[aria-expanded="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.sort-wrap{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-left:auto}
+.toolbar-row2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.filter-panel{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:60;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.25);padding:12px 14px;max-height:min(70vh,560px);overflow:auto}
+.panel-head{position:sticky;top:-12px;z-index:1;display:flex;gap:8px;padding:10px 0 8px;background:var(--surface)}
+.panel-head input[type=search]{flex:1;min-width:0;padding:9px 12px;border:1px solid var(--border);border-radius:20px;background:var(--bg);color:var(--text);font-size:15px}
+.panel-head input[type=search]:focus{outline:2px solid var(--accent);outline-offset:1px}
+.panel-list{padding:2px 0}
+.panel-group{margin:8px 0}
+.panel-group-head{display:flex;gap:8px;align-items:center;font-weight:700;cursor:pointer;padding:4px 0}
+.panel-row{display:flex;gap:8px;align-items:center;cursor:pointer;padding:4px 0 4px 22px}
+.panel-row:hover,.panel-group-head:hover{color:var(--accent)}
+.panel-row input[type=checkbox],.panel-group-head input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
+.panel-section{margin:4px 0 12px}
+.panel-section h3{margin:0 0 6px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.panel-foot{display:flex;gap:8px;justify-content:flex-end;padding-top:8px;border-top:1px solid var(--border)}
+.genre-no-match{padding:8px 0}
+@media(max-width:640px){
+  .toolbar{gap:8px}
+  .sort-wrap{margin-left:0}
+  .filter-panel{max-height:75vh}
+  .panel-head{flex-wrap:wrap}
+  .panel-head input[type=search]{flex-basis:100%}
+}
+
+/* Graduated badge (Update 63): small gold pill next to the sub count on
+   channel cards, video cards, channel/watch pages and search results. */
+.grad-badge{display:inline-block;background:#9c7c00;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;letter-spacing:.02em;white-space:nowrap;vertical-align:1px}
+
+/* Infinite scroll (Update 64): the sentinel is a 1px trigger the
+   IntersectionObserver watches; the spinner shows while the next chunk
+   loads; the end state says plainly when there is nothing more. */
+.feed-sentinel{height:1px}
+.feed-loading{display:flex;gap:10px;align-items:center;justify-content:center;color:var(--muted);padding:24px 0}
+.spinner{width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:st-spin .8s linear infinite}
+@keyframes st-spin{to{transform:rotate(360deg)}}
+.feed-end{color:var(--muted);text-align:center;padding:32px 0 40px}

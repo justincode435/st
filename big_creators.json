@@ -1,0 +1,1680 @@
+{
+ "checked_date": "2026-12-03",
+ "note": "Reference map for SmallTube similar-to assignments. Each sub-genre lists 2-4 of the largest, best-known creators in that EXACT sub-genre, with approximate subscriber counts as found on 2026-12-03 (counts move daily; treat as approximate). Small channels in channels.json are matched ONLY against this map. Joe Rogan (podcast-interview) and Kill Tony (podcast-stand-up) are DIFFERENT sub-genres and are never tied together. No current SmallTube channel is in podcast-interview or podcast-stand-up, so Rogan and Kill Tony are reference-only for now, for future channels. Prank and vlog are separate sub-genres (prank-public / prank-bushman / prank-challenge vs vlog — never lumped as vlog/prank). New lanes 2026-12-03: food-review (reviews/eating, not how-to cooking) and kids (family-friendly only; see README for made-for-kids / COPPA care). food-review, kids and vlog now have verified channels (second merge, 2026-12-03); beauty-fashion, fitness-health and finance-business also now have verified channels.",
+ "sub_genres": [
+  {
+   "sub_genre": "art-design",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "Art for Kids Hub",
+     "source": "vidIQ",
+     "subscribers_approx": 10700000
+    },
+    {
+     "handle": null,
+     "name": "Jazza",
+     "source": "vidIQ",
+     "subscribers_approx": 6700000
+    },
+    {
+     "handle": null,
+     "name": "Proko",
+     "source": "vidIQ",
+     "subscribers_approx": 4400000
+    }
+   ]
+  },
+  {
+   "sub_genre": "beauty-fashion",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "James Charles",
+     "source": "vidIQ",
+     "subscribers_approx": 23600000
+    },
+    {
+     "handle": null,
+     "name": "Jeffree Star",
+     "source": "vidIQ",
+     "subscribers_approx": 15500000
+    },
+    {
+     "handle": null,
+     "name": "NikkieTutorials",
+     "source": "vidIQ",
+     "subscribers_approx": 15400000
+    },
+    {
+     "handle": "@michellephan",
+     "name": "Michelle Phan",
+     "source": "vidIQ",
+     "subscribers_approx": 8500000
+    }
+   ]
+  },
+  {
+   "sub_genre": "cars",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "Supercar Blondie",
+     "source": "vidIQ",
+     "subscribers_approx": 22400000
+    },
+    {
+     "handle": null,
+     "name": "ChrisFix",
+     "source": "vidIQ",
+     "subscribers_approx": 11300000
+    },
+    {
+     "handle": null,
+     "name": "carwow",
+     "source": "vidIQ",
+     "subscribers_approx": 11100000
+    },
+    {
+     "handle": null,
+     "name": "Top Gear",
+     "source": "vidIQ",
+     "subscribers_approx": 9600000
+    }
+   ]
+  },
+  {
+   "sub_genre": "challenges-entertainment",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "MrBeast",
+     "source": "vidIQ",
+     "subscribers_approx": 529000000
+    },
+    {
+     "handle": null,
+     "name": "Stokes Twins",
+     "source": "vidIQ",
+     "subscribers_approx": 151000000
+    },
+    {
+     "handle": null,
+     "name": "Alejo Igoa",
+     "source": "vidIQ",
+     "subscribers_approx": 127000000
+    },
+    {
+     "handle": null,
+     "name": "Dude Perfect",
+     "source": "vidIQ",
+     "subscribers_approx": 62900000
+    },
+    {
+     "name": "Fukra Insaan",
+     "subscribers_approx": 13600000,
+     "handle": "@FukraInsaan",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@FukraInsaan/"
+    }
+   ]
+  },
+  {
+   "sub_genre": "comedy-sketch",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "Saturday Night Live",
+     "source": "vidIQ",
+     "subscribers_approx": 17600000
+    },
+    {
+     "handle": null,
+     "name": "Key & Peele",
+     "source": "vidIQ",
+     "subscribers_approx": 7390000
+    },
+    {
+     "handle": null,
+     "name": "Studio C",
+     "source": "vidIQ",
+     "subscribers_approx": 3500000
+    }
+   ]
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@SmokinandGrillinwithAB",
+     "name": "Smokin' & Grillin with AB",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@smokinandgrillinwithab/",
+     "subscribers_approx": 3840000
+    },
+    {
+     "handle": "@bbqpitboys",
+     "name": "BBQ Pit Boys",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@bbqpitboys/",
+     "subscribers_approx": 2230000
+    },
+    {
+     "name": "Guga Foods",
+     "subscribers_approx": 5940000,
+     "handle": "@GugaFoods",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@GugaFoods/"
+    },
+    {
+     "name": "HowToBBQRight",
+     "subscribers_approx": 1990000,
+     "handle": "@howtobbqright",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@howtobbqright/"
+    },
+    {
+     "name": "Meat Church BBQ",
+     "subscribers_approx": 1230000,
+     "handle": "@MeatChurchBBQ",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@MeatChurchBBQ/"
+    }
+   ],
+   "sub_genre": "cooking-bbq-griddle"
+  },
+  {
+   "sub_genre": "cooking-home-recipes",
+   "big_creators": [
+    {
+     "name": "Gordon Ramsay",
+     "subscribers_approx": 22000000,
+     "handle": "@gordonramsay",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@gordonramsay/"
+    },
+    {
+     "name": "Jamie Oliver",
+     "subscribers_approx": 6230000,
+     "handle": "@JamieOliver",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@JamieOliver/"
+    },
+    {
+     "name": "Binging with Babish",
+     "subscribers_approx": 10500000,
+     "handle": "@BingingwithBabish",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@BingingwithBabish/"
+    },
+    {
+     "handle": "@joshuaweissman",
+     "name": "Joshua Weissman",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@joshuaweissman/",
+     "subscribers_approx": 10800000
+    },
+    {
+     "handle": "@andy_cooks",
+     "name": "Andy Cooks",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@andy_cooks/",
+     "subscribers_approx": 6380000
+    }
+   ]
+  },
+  {
+   "sub_genre": "cooking-outdoor-fire",
+   "big_creators": [
+    {
+     "name": "Guga Foods",
+     "subscribers_approx": 5940000,
+     "handle": "@GugaFoods",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@GugaFoods/"
+    },
+    {
+     "name": "HowToBBQRight",
+     "subscribers_approx": 1990000,
+     "handle": "@howtobbqright",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@howtobbqright/"
+    },
+    {
+     "name": "Meat Church BBQ",
+     "subscribers_approx": 1230000,
+     "handle": "@MeatChurchBBQ",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@MeatChurchBBQ/"
+    },
+    {
+     "name": "Binging with Babish",
+     "subscribers_approx": 10500000,
+     "handle": "@BingingwithBabish",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@BingingwithBabish/"
+    }
+   ]
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@joshuaweissman",
+     "name": "Joshua Weissman",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@joshuaweissman/",
+     "subscribers_approx": 10800000
+    },
+    {
+     "handle": "@andy_cooks",
+     "name": "Andy Cooks",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@andy_cooks/",
+     "subscribers_approx": 6380000
+    },
+    {
+     "name": "Binging with Babish",
+     "subscribers_approx": 10500000,
+     "handle": "@BingingwithBabish",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@BingingwithBabish/"
+    },
+    {
+     "name": "Jamie Oliver",
+     "subscribers_approx": 6230000,
+     "handle": "@JamieOliver",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@JamieOliver/"
+    }
+   ],
+   "sub_genre": "cooking-weeknight-budget"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@myselfreliance",
+     "name": "My Self Reliance",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@myselfreliance/",
+     "subscribers_approx": 2210000
+    },
+    {
+     "handle": "@erikgrankvist",
+     "name": "Erik Grankvist",
+     "source_url": "https://trendreport.com/channels/stats/erikgrankvist/",
+     "subscribers_approx": 1680000
+    }
+   ],
+   "sub_genre": "diy-cabin-builds"
+  },
+  {
+   "sub_genre": "diy-home",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "Home RenoVision DIY",
+     "source": "vidIQ",
+     "subscribers_approx": 4350000
+    },
+    {
+     "handle": null,
+     "name": "Mr. Kate",
+     "source": "vidIQ",
+     "subscribers_approx": 3700000
+    },
+    {
+     "handle": null,
+     "name": "This Old House",
+     "source": "vidIQ",
+     "subscribers_approx": 2340000
+    }
+   ]
+  },
+  {
+   "sub_genre": "documentary",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "DW Documentary",
+     "source": "vidIQ",
+     "subscribers_approx": 6540000
+    },
+    {
+     "handle": null,
+     "name": "Real Stories",
+     "source": "vidIQ",
+     "subscribers_approx": 6770000
+    },
+    {
+     "handle": null,
+     "name": "Free Documentary",
+     "source": "vidIQ",
+     "subscribers_approx": 5850000
+    }
+   ]
+  },
+  {
+   "sub_genre": "drama",
+   "big_creators": [
+    {
+     "handle": "@dharmann",
+     "name": "Dhar Mann Studios",
+     "source": "vidIQ",
+     "subscribers_approx": 27800000
+    },
+    {
+     "handle": null,
+     "name": "DramatizeMe",
+     "source": "vidIQ",
+     "subscribers_approx": 3190000
+    },
+    {
+     "handle": null,
+     "name": "Totally Studios",
+     "source": "vidIQ",
+     "subscribers_approx": 960000
+    }
+   ]
+  },
+  {
+   "sub_genre": "education",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "TED",
+     "source": "vidIQ",
+     "subscribers_approx": 27800000
+    },
+    {
+     "handle": null,
+     "name": "TED-Ed",
+     "source": "vidIQ",
+     "subscribers_approx": 22900000
+    },
+    {
+     "handle": null,
+     "name": "CrashCourse",
+     "source": "vidIQ",
+     "subscribers_approx": 17200000
+    },
+    {
+     "handle": null,
+     "name": "Khan Academy",
+     "source": "vidIQ",
+     "subscribers_approx": 9400000
+    }
+   ]
+  },
+  {
+   "sub_genre": "film-tv-animation",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "Corridor Digital",
+     "source": "vidIQ",
+     "subscribers_approx": 10100000
+    },
+    {
+     "handle": null,
+     "name": "CinemaSins",
+     "source": "vidIQ",
+     "subscribers_approx": 9100000
+    },
+    {
+     "handle": null,
+     "name": "ScreenRant",
+     "source": "vidIQ",
+     "subscribers_approx": 8400000
+    },
+    {
+     "handle": null,
+     "name": "Screen Junkies",
+     "source": "vidIQ",
+     "subscribers_approx": 6800000
+    },
+    {
+     "name": "CineFix",
+     "subscribers_approx": 3710000,
+     "handle": "@CineFix",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@CineFix/"
+    }
+   ]
+  },
+  {
+   "sub_genre": "finance-business",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "Mark Tilbury",
+     "source": "vidIQ",
+     "subscribers_approx": 9510000
+    },
+    {
+     "handle": null,
+     "name": "Graham Stephan",
+     "source": "vidIQ",
+     "subscribers_approx": 5180000
+    },
+    {
+     "handle": null,
+     "name": "The Ramsey Show Highlights",
+     "source": "vidIQ",
+     "subscribers_approx": 4600000
+    },
+    {
+     "handle": "@andreijikh",
+     "name": "Andrei Jikh",
+     "source": "vidIQ",
+     "subscribers_approx": 3430000
+    },
+    {
+     "handle": "@humphrey",
+     "name": "Humphrey Yang",
+     "source": "TrendReport",
+     "subscribers_approx": 2100000
+    }
+   ]
+  },
+  {
+   "sub_genre": "fitness-health",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "Chloe Ting",
+     "source": "vidIQ",
+     "subscribers_approx": 26100000
+    },
+    {
+     "handle": null,
+     "name": "ATHLEAN-X",
+     "source": "vidIQ",
+     "subscribers_approx": 14300000
+    },
+    {
+     "handle": null,
+     "name": "MadFit",
+     "source": "vidIQ",
+     "subscribers_approx": 11700000
+    },
+    {
+     "handle": "@pamelarf1",
+     "name": "Pamela Reif",
+     "source": "vidIQ",
+     "subscribers_approx": 10800000
+    },
+    {
+     "handle": "@jeffnippard",
+     "name": "Jeff Nippard",
+     "source": "TrendReport",
+     "subscribers_approx": 8800000
+    },
+    {
+     "handle": "@yogawithadriene",
+     "name": "Yoga With Adriene",
+     "source": "vidIQ",
+     "subscribers_approx": 13700000
+    }
+   ]
+  },
+  {
+   "sub_genre": "food-review",
+   "note": "Reviews / eating / restaurant & street food — NOT how-to cooking (see cooking-weeknight-budget / cooking-bbq-griddle).",
+   "big_creators": [
+    {
+     "handle": "@BestEverFoodReviewShow",
+     "name": "Best Ever Food Review Show",
+     "source_url": "https://streamforge.com/top-creators/food-youtubers",
+     "subscribers_approx": 12200000
+    },
+    {
+     "handle": null,
+     "name": "Mark Wiens",
+     "source_url": "https://www.channelslike.com/@katinaeatskilos",
+     "subscribers_approx": 11600000
+    },
+    {
+     "handle": null,
+     "name": "BeardMeatsFood",
+     "source_url": "https://streamforge.com/top-creators/food-youtubers",
+     "subscribers_approx": 6900000
+    },
+    {
+     "name": "The Food Ranger",
+     "subscribers_approx": 5930000,
+     "handle": "@thefoodranger",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@thefoodranger/"
+    }
+   ]
+  },
+  {
+   "sub_genre": "gaming",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "PewDiePie",
+     "source": "vidIQ",
+     "subscribers_approx": 109000000
+    },
+    {
+     "handle": null,
+     "name": "MrBeast Gaming",
+     "source": "vidIQ",
+     "subscribers_approx": 63100000
+    },
+    {
+     "handle": null,
+     "name": "Markiplier",
+     "source": "vidIQ",
+     "subscribers_approx": 39000000
+    }
+   ]
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@Ninja",
+     "name": "Ninja",
+     "source_url": "https://sup.co/youtubers/fortnite",
+     "subscribers_approx": 23500000
+    },
+    {
+     "handle": "@SypherPK",
+     "name": "SypherPK",
+     "source_url": "https://www.youtube.com/shorts/UW6Mr6h0Kgo",
+     "subscribers_approx": 10600000
+    }
+   ],
+   "sub_genre": "gaming-fortnite"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@Splattercatgaming",
+     "name": "Splattercatgaming",
+     "source_url": "https://www.youtube.com/@Splattercatgaming/videos",
+     "subscribers_approx": 994000
+    },
+    {
+     "handle": "@northernlion",
+     "name": "Northernlion",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@northernlion/about/",
+     "subscribers_approx": 1390000
+    }
+   ],
+   "sub_genre": "gaming-indie-reviews"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@jamesnintendonerd",
+     "name": "Cinemassacre",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@jamesnintendonerd/",
+     "subscribers_approx": 4050000
+    },
+    {
+     "handle": "@lgr",
+     "name": "LGR",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@lgr/",
+     "subscribers_approx": 1820000
+    }
+   ],
+   "sub_genre": "gaming-variety-retro"
+  },
+  {
+   "sub_genre": "history-ancient-civilisations",
+   "big_creators": [
+    {
+     "name": "Fall of Civilizations",
+     "subscribers_approx": 1530000,
+     "handle": "@FallofCivilizations",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@FallofCivilizations/"
+    },
+    {
+     "name": "Invicta",
+     "subscribers_approx": 1670000,
+     "handle": "@InvictaHistory",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@InvictaHistory/",
+     "note": "Use @InvictaHistory (history channel), NOT @InvictaMetal (metal band)"
+    },
+    {
+     "handle": "@kingsandgenerals",
+     "name": "Kings and Generals",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@kingsandgenerals/",
+     "subscribers_approx": 4230000
+    },
+    {
+     "name": "OverSimplified",
+     "subscribers_approx": 9700000,
+     "handle": "@oversimplified",
+     "source_url": "https://trendreport.com/channels/stats/oversimplified/",
+     "note": "Count 9.7M per TrendReport, Nov 28 2026; vidIQ handle URL 404s"
+    },
+    {
+     "name": "Simple History",
+     "subscribers_approx": 5120000,
+     "handle": "@Simplehistory",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@Simplehistory/"
+    }
+   ]
+  },
+  {
+   "sub_genre": "history-general",
+   "big_creators": [
+    {
+     "name": "Simple History",
+     "subscribers_approx": 5120000,
+     "handle": "@Simplehistory",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@Simplehistory/"
+    },
+    {
+     "name": "OverSimplified",
+     "subscribers_approx": 9700000,
+     "handle": "@oversimplified",
+     "source_url": "https://trendreport.com/channels/stats/oversimplified/",
+     "note": "Count 9.7M per TrendReport, Nov 28 2026; vidIQ handle URL 404s"
+    },
+    {
+     "handle": "@kingsandgenerals",
+     "name": "Kings and Generals",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@kingsandgenerals/",
+     "subscribers_approx": 4230000
+    }
+   ]
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@shadiversity",
+     "name": "Shadiversity",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@shadiversity/",
+     "subscribers_approx": 1600000
+    },
+    {
+     "handle": "@kingsandgenerals",
+     "name": "Kings and Generals",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@kingsandgenerals/",
+     "subscribers_approx": 4230000
+    }
+   ],
+   "sub_genre": "history-medieval-castles"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@wwii_metal_detecting",
+     "name": "WWII METAL DETECTING",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@wwii_metal_detecting/",
+     "subscribers_approx": 611000
+    },
+    {
+     "handle": "@mdww2battlegrounds",
+     "name": "Metal Detecting WWII Battlegrounds",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@mdww2battlegrounds/",
+     "subscribers_approx": 609000
+    }
+   ],
+   "sub_genre": "history-ww2-relic-hunting"
+  },
+  {
+   "sub_genre": "kids",
+   "note": "Family-friendly / made-for-kids only. See README Kids content for made-for-kids / COPPA / ads rules — no kids-specific data collection, extra care before any ads on kids pages.",
+   "big_creators": [
+    {
+     "handle": "@cocomelon",
+     "name": "Cocomelon - Nursery Rhymes",
+     "source_url": "https://trendreport.com/channels/stats/category/kids-and-animation/",
+     "subscribers_approx": 203000000
+    },
+    {
+     "handle": null,
+     "name": "Vlad and Niki",
+     "source_url": "https://trendreport.com/channels/stats/category/kids-and-animation/",
+     "subscribers_approx": 151000000
+    },
+    {
+     "handle": "@KidsDianaShow",
+     "name": "Kids Diana Show",
+     "source_url": "https://outlierkit.com/resources/top-50-youtube-channels/",
+     "subscribers_approx": 138000000
+    },
+    {
+     "handle": "@LikeNastyaofficial",
+     "name": "Like Nastya",
+     "source_url": "https://canyonwire.com/most-subscribed-youtube-channels/",
+     "subscribers_approx": 133000000
+    },
+    {
+     "name": "Super Simple Songs - Kids Songs",
+     "subscribers_approx": 47400000,
+     "handle": "@SuperSimpleSongs",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@SuperSimpleSongs/"
+    },
+    {
+     "name": "Little Baby Bum - Nursery Rhymes & Kids Songs",
+     "subscribers_approx": 41600000,
+     "handle": "@LittleBabyBum",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@LittleBabyBum/"
+    }
+   ]
+  },
+  {
+   "sub_genre": "music",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "T-Series",
+     "source": "vidIQ",
+     "subscribers_approx": 315000000
+    },
+    {
+     "handle": null,
+     "name": "BLACKPINK",
+     "source": "vidIQ",
+     "subscribers_approx": 101000000
+    },
+    {
+     "handle": null,
+     "name": "Justin Bieber",
+     "source": "vidIQ",
+     "subscribers_approx": 79300000
+    },
+    {
+     "handle": null,
+     "name": "Taylor Swift",
+     "source": "vidIQ",
+     "subscribers_approx": 63400000
+    }
+   ]
+  },
+  {
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "Celtic Thunder",
+     "source_url": "https://www.tubeleader.com/youtube-channel/celticthunderireland",
+     "subscribers_approx": 661000
+    }
+   ],
+   "note": "Thin lane: do not substitute general relaxation channels (Soothing Relaxation ~12.1M) — they are not Celtic.",
+   "sub_genre": "music-celtic-relaxation"
+  },
+  {
+   "sub_genre": "music-chill-curation",
+   "big_creators": [
+    {
+     "name": "MrSuicideSheep",
+     "subscribers_approx": 12700000,
+     "handle": "@MrSuicideSheep",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@MrSuicideSheep/"
+    },
+    {
+     "name": "Chill Nation",
+     "subscribers_approx": 10700000,
+     "handle": "@chillnation",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@chillnation/"
+    },
+    {
+     "name": "NoCopyrightSounds",
+     "subscribers_approx": 34400000,
+     "handle": "@NoCopyrightSounds",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@NoCopyrightSounds/"
+    }
+   ]
+  },
+  {
+   "sub_genre": "music-indie-artist",
+   "big_creators": [
+    {
+     "name": "AJR",
+     "subscribers_approx": 4240000,
+     "handle": "@ajr",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@ajr/"
+    },
+    {
+     "name": "Bon Iver",
+     "subscribers_approx": 690000,
+     "handle": "@boniver",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@boniver/"
+    },
+    {
+     "name": "Jeremy Zucker",
+     "subscribers_approx": 2700000,
+     "handle": "@jeremyzucker",
+     "source_url": "https://www.inditubedb.com/",
+     "note": "Count approx from IndiTubeDb, Dec 2026"
+    },
+    {
+     "name": "Chill Nation",
+     "subscribers_approx": 10700000,
+     "handle": "@chillnation",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@chillnation/"
+    },
+    {
+     "name": "MrSuicideSheep",
+     "subscribers_approx": 12700000,
+     "handle": "@MrSuicideSheep",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@MrSuicideSheep/"
+    },
+    {
+     "name": "NoCopyrightSounds",
+     "subscribers_approx": 34400000,
+     "handle": "@NoCopyrightSounds",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@NoCopyrightSounds/"
+    }
+   ]
+  },
+  {
+   "sub_genre": "music-production",
+   "big_creators": [
+    {
+     "name": "Andrew Huang",
+     "subscribers_approx": 2370000,
+     "handle": "@andrewhuang",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@andrewhuang/"
+    },
+    {
+     "name": "In The Mix",
+     "subscribers_approx": 1200000,
+     "handle": "@inthemix",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@inthemix/"
+    }
+   ]
+  },
+  {
+   "sub_genre": "news",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "BBC News",
+     "source": "vidIQ",
+     "subscribers_approx": 20300000
+    },
+    {
+     "handle": null,
+     "name": "CNN",
+     "source": "vidIQ",
+     "subscribers_approx": 20100000
+    },
+    {
+     "handle": null,
+     "name": "ABC News",
+     "source": "vidIQ",
+     "subscribers_approx": 20000000
+    }
+   ]
+  },
+  {
+   "sub_genre": "pets-animals",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "That Little Puff",
+     "source": "vidIQ",
+     "subscribers_approx": 38600000
+    },
+    {
+     "handle": null,
+     "name": "ViralHog",
+     "source": "vidIQ",
+     "subscribers_approx": 30100000
+    },
+    {
+     "handle": null,
+     "name": "The Dodo",
+     "source": "vidIQ",
+     "subscribers_approx": 18900000
+    },
+    {
+     "handle": null,
+     "name": "Dean Schneider",
+     "source": "vidIQ",
+     "subscribers_approx": 11300000
+    },
+    {
+     "name": "We Love Animals",
+     "subscribers_approx": 7010000,
+     "handle": "@We_Love_Animals",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@We_Love_Animals/",
+     "note": "Not \"Love Animals\" (@LoveAnimalsUK, 52,100 subs) — that is a different, small channel"
+    },
+    {
+     "name": "The Pet Collective",
+     "subscribers_approx": 9590000,
+     "handle": "@petcollective",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@petcollective/"
+    }
+   ]
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@badfriends",
+     "name": "Bad Friends",
+     "source_url": "https://trari.com/en/c/badfriends/",
+     "subscribers_approx": 2510000
+    },
+    {
+     "handle": "@goodmythicalmore",
+     "name": "Good Mythical MORE",
+     "source_url": "https://www.inditubedb.com/guides/12-best-casual-conversation-podcasts-youtube-2026",
+     "subscribers_approx": 4460000
+    }
+   ],
+   "sub_genre": "podcast-comedy-conversational"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@theovon",
+     "name": "Theo Von",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@theovon/",
+     "subscribers_approx": 4830000
+    },
+    {
+     "handle": "@bertkreischer",
+     "name": "Bert Kreischer",
+     "source_url": "https://www.speakrj.com/audit/report/bertkreischer/youtube",
+     "subscribers_approx": 1520000
+    }
+   ],
+   "sub_genre": "podcast-comedy-interview"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@mandjtv",
+     "name": "MandJTV",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@mandjtv/about/",
+     "subscribers_approx": 2710000
+    },
+    {
+     "handle": "@kindafunnygames",
+     "name": "Kinda Funny Games",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@kindafunnygames/",
+     "subscribers_approx": 312000
+    }
+   ],
+   "sub_genre": "podcast-gaming-pokemon"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@joerogan",
+     "name": "The Joe Rogan Experience",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@joerogan/",
+     "subscribers_approx": 21200000
+    },
+    {
+     "handle": "@rajshamani",
+     "name": "Figuring Out with Raj Shamani",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@rajshamani/",
+     "subscribers_approx": 23000000
+    },
+    {
+     "handle": "@TheDiaryOfACEO",
+     "name": "The Diary of a CEO",
+     "source_url": "https://stevenbartlett.com/diary-of-a-ceo-2-billion-youtube-views/",
+     "subscribers_approx": 22000000
+    }
+   ],
+   "note": "Joe Rogan's sub-genre: long-form interviews with famous actors, MMA people, business and culture figures. NOT Kill Tony.",
+   "sub_genre": "podcast-interview"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@drinkchamps",
+     "name": "Drink Champs",
+     "source_url": "https://www.speakrj.com/audit/report/DrinkChamps/youtube",
+     "subscribers_approx": 586000
+    }
+   ],
+   "note": "No large collector-focused music-interview channel exists; Drink Champs is the large music-interview reference (hip-hop), used for format only.",
+   "sub_genre": "podcast-music-interview-collector"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "Cowboys Report by Chat Sports",
+     "source_url": "https://videos.feedspot.com/dallas_cowboys_youtube_channels/",
+     "subscribers_approx": 248000
+    },
+    {
+     "name": "Cheesehead TV",
+     "subscribers_approx": 140000,
+     "handle": "@cheeseheadtv",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@cheeseheadtv/",
+     "note": "Team-fan podcasts are per-team and small — the \"big\" creators in this lane are all under 500K"
+    },
+    {
+     "name": "Locked On Cowboys",
+     "subscribers_approx": 23800,
+     "handle": "@LockedOnCowboys",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@LockedOnCowboys/"
+    }
+   ],
+   "note": "Team-fan podcasts are per-team and small; do not map to generic NFL shows.",
+   "sub_genre": "podcast-sports-nfl-team-fan"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@killtony",
+     "name": "Kill Tony",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@killtony/",
+     "subscribers_approx": 2820000
+    },
+    {
+     "handle": null,
+     "name": "The 85 South Comedy Show",
+     "source_url": "https://sponsorradar.com/top-youtubers/podcasts",
+     "subscribers_approx": 2900000
+    }
+   ],
+   "note": "Kill Tony's sub-genre: live stand-up, bucket-pull comics, roast/panel. NOT Joe Rogan.",
+   "sub_genre": "podcast-stand-up"
+  },
+  {
+   "sub_genre": "podcast-true-crime",
+   "big_creators": [
+    {
+     "handle": "@crimejunkie",
+     "name": "Crime Junkie",
+     "source": "vidIQ / stats pages",
+     "subscribers_approx": 710000,
+     "note": "Handle is @crimejunkie, not @crimejunkiepodcast (Instagram)"
+    },
+    {
+     "handle": "@morbidpodcast",
+     "name": "Morbid",
+     "source": "Socialpruf / SocialCounts / PitchCentric",
+     "subscribers_approx": 137708,
+     "note": "Count 137,708 (Socialpruf/SocialCounts/PitchCentric agree); Choppity claims 680K — do not use that figure"
+    },
+    {
+     "handle": "@my_favorite_murder",
+     "name": "My Favorite Murder",
+     "source": "Mixerno",
+     "subscribers_approx": 9852,
+     "note": "YouTube count low-confidence: Mixerno 9,852 vs PitchCentric ~41K; huge on audio, small on YouTube"
+    },
+    {
+     "handle": "@swordandscaletv",
+     "name": "Sword and Scale",
+     "source": "vidIQ / stats pages",
+     "subscribers_approx": 410000,
+     "note": "Handle is @swordandscaletv, not @swordandscale (Instagram)"
+    }
+   ]
+  },
+  {
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "EXPLORE WITH US",
+     "source_url": "https://www.thoughtleaders.io/blog/best-true-crime-youtubers",
+     "subscribers_approx": 7600000
+    },
+    {
+     "handle": "@drinsanitycrime",
+     "name": "Dr Insanity",
+     "source_url": "https://returbe.com/youtube/drinsanitycrime",
+     "subscribers_approx": 6300000
+    },
+    {
+     "handle": "@midwestsafety",
+     "name": "Midwest Safety",
+     "source_url": "https://trari.com/en/c/midwestsafety/",
+     "subscribers_approx": 5030000
+    }
+   ],
+   "note": "Midwest Safety (~5.03M) is the best reference for narrated bodycam/dashcam pursuit stories, though Explore With Us is larger.",
+   "sub_genre": "police-bodycam"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@texasbushman",
+     "name": "Texas BUSHMAN",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@texasbushman/",
+     "subscribers_approx": 560000
+    },
+    {
+     "handle": "@juanillobushman",
+     "name": "Juanillo Bushman",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@juanillobushman/",
+     "subscribers_approx": 249000
+    },
+    {
+     "handle": "@gags",
+     "name": "Just For Laughs Gags",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@gags/",
+     "subscribers_approx": 14200000
+    },
+    {
+     "name": "Nickxar",
+     "subscribers_approx": 1130000,
+     "handle": "@nickxarr",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@nickxarr/"
+    }
+   ],
+   "note": "No multi-million dedicated Bushman channel exists; these are the largest dedicated Bushman channels found.",
+   "sub_genre": "prank-bushman"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@rug",
+     "name": "FaZe Rug",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@rug/",
+     "subscribers_approx": 30100000
+    },
+    {
+     "handle": "@airrack",
+     "name": "Airrack",
+     "source_url": "https://trari.com/en/story/airrack-50464/",
+     "subscribers_approx": 19700000
+    },
+    {
+     "handle": "@stokestwins",
+     "name": "Stokes Twins",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@stokestwins/",
+     "subscribers_approx": 151000000
+    }
+   ],
+   "sub_genre": "prank-challenge"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@nelkfilmz",
+     "name": "NELK",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@nelkfilmz/",
+     "subscribers_approx": 8400000
+    },
+    {
+     "handle": "@gags",
+     "name": "Just For Laughs Gags",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@gags/",
+     "subscribers_approx": 14200000
+    },
+    {
+     "handle": "@vitalyzdtv",
+     "name": "VitalyzdTv",
+     "source_url": "https://youtuber.wiki/wiki/vitalyzdtv",
+     "subscribers_approx": 10100000
+    },
+    {
+     "name": "Nickxar",
+     "subscribers_approx": 1130000,
+     "handle": "@nickxarr",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@nickxarr/"
+    },
+    {
+     "name": "ThatWasEpic",
+     "subscribers_approx": 8410000,
+     "handle": "@ThatWasEpic11",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@ThatWasEpic11/"
+    }
+   ],
+   "sub_genre": "prank-public"
+  },
+  {
+   "sub_genre": "science-marine-biology",
+   "big_creators": [
+    {
+     "name": "BlueWorldTV",
+     "subscribers_approx": 1300000,
+     "handle": "@blueworldtv",
+     "source_url": "https://www.tubeai.app/",
+     "note": "Count approx from TubeAI, Dec 1 2026"
+    },
+    {
+     "name": "White Shark Ocean",
+     "subscribers_approx": 652000,
+     "handle": null,
+     "source_url": "https://www.youtube.com/results?search_query=White+Shark+Ocean",
+     "note": "Count approx from SocialCounts, Dec 2026 — handle not captured"
+    },
+    {
+     "name": "Ocean Ramsey",
+     "subscribers_approx": 334000,
+     "handle": "@oceanramseysharks",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@oceanramseysharks/",
+     "note": "Count from vidIQ, Nov 14 2026"
+    }
+   ]
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@pbsspacetime",
+     "name": "PBS Space Time",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@pbsspacetime/",
+     "subscribers_approx": 3540000
+    },
+    {
+     "handle": "@everydayastronaut",
+     "name": "Everyday Astronaut",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@everydayastronaut/",
+     "subscribers_approx": 2000000
+    }
+   ],
+   "sub_genre": "science-space-physics"
+  },
+  {
+   "sub_genre": "sports",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "WWE",
+     "source": "vidIQ",
+     "subscribers_approx": 114000000
+    },
+    {
+     "handle": null,
+     "name": "Dude Perfect",
+     "source": "vidIQ",
+     "subscribers_approx": 62900000
+    },
+    {
+     "handle": null,
+     "name": "NBA",
+     "source": "vidIQ",
+     "subscribers_approx": 24700000
+    },
+    {
+     "handle": null,
+     "name": "ESPN",
+     "source": "vidIQ",
+     "subscribers_approx": 14600000
+    }
+   ]
+  },
+  {
+   "sub_genre": "sports-basketball-1v1",
+   "big_creators": [
+    {
+     "name": "House of Highlights",
+     "subscribers_approx": 17700000,
+     "handle": "@Houseofhighlights",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@Houseofhighlights/"
+    },
+    {
+     "name": "Ballislife",
+     "subscribers_approx": 4400000,
+     "handle": "@ballislife",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@ballislife/"
+    },
+    {
+     "handle": null,
+     "name": "NBA",
+     "source": "vidIQ",
+     "subscribers_approx": 24700000
+    }
+   ]
+  },
+  {
+   "sub_genre": "sports-track-field",
+   "big_creators": [
+    {
+     "name": "World Athletics",
+     "subscribers_approx": 2540000,
+     "handle": "@WorldAthletics",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@WorldAthletics/"
+    },
+    {
+     "name": "Olympics",
+     "subscribers_approx": 16700000,
+     "handle": "@Olympics",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@Olympics/"
+    },
+    {
+     "handle": null,
+     "name": "ESPN",
+     "source": "vidIQ",
+     "subscribers_approx": 14600000
+    }
+   ]
+  },
+  {
+   "sub_genre": "stand-up-comedy",
+   "big_creators": [
+    {
+     "handle": "@fluffyguy",
+     "name": "Gabriel Iglesias",
+     "source": "vidIQ",
+     "subscribers_approx": 8590000
+    },
+    {
+     "handle": null,
+     "name": "Dry Bar Comedy",
+     "source": "vidIQ",
+     "subscribers_approx": 3090000
+    },
+    {
+     "handle": null,
+     "name": "Comedy Central Stand-Up",
+     "source": "vidIQ",
+     "subscribers_approx": 2830000
+    }
+   ]
+  },
+  {
+   "sub_genre": "tech-ai-education",
+   "big_creators": [
+    {
+     "handle": "@TwoMinutePapers",
+     "name": "Two Minute Papers",
+     "source": "vidIQ",
+     "subscribers_approx": 1850000
+    },
+    {
+     "handle": "@mreflow",
+     "name": "Matt Wolfe",
+     "source": "vidIQ",
+     "subscribers_approx": 1040000
+    },
+    {
+     "handle": "@aiexplained-official",
+     "name": "AI Explained",
+     "source": "vidIQ",
+     "subscribers_approx": 461000
+    }
+   ]
+  },
+  {
+   "sub_genre": "tech-electronics-maker",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "ElectroBOOM",
+     "source": "GeekCowboy electronics guide",
+     "subscribers_approx": 8700000
+    },
+    {
+     "handle": null,
+     "name": "GreatScott!",
+     "source": "GeekCowboy electronics guide",
+     "subscribers_approx": 2100000
+    }
+   ]
+  },
+  {
+   "sub_genre": "tech-gadgets",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "Unbox Therapy",
+     "source": "vidIQ",
+     "subscribers_approx": 25600000
+    },
+    {
+     "handle": null,
+     "name": "Mrwhosetheboss",
+     "source": "vidIQ",
+     "subscribers_approx": 23000000
+    },
+    {
+     "handle": null,
+     "name": "MKBHD",
+     "source": "vidIQ",
+     "subscribers_approx": 21400000
+    },
+    {
+     "handle": null,
+     "name": "Linus Tech Tips",
+     "source": "vidIQ",
+     "subscribers_approx": 16900000
+    }
+   ]
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@ricksteveseuropeofficial",
+     "name": "Rick Steves' Europe",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@ricksteveseuropeofficial/",
+     "subscribers_approx": 2090000
+    },
+    {
+     "handle": "@woltersworld",
+     "name": "Wolters World",
+     "source_url": "https://youtop.app/en/travel",
+     "subscribers_approx": 1200000
+    },
+    {
+     "name": "Kara and Nate",
+     "subscribers_approx": 4560000,
+     "handle": "@KaraandNate",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@KaraandNate/"
+    }
+   ],
+   "sub_genre": "travel-europe-city-guides"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@dabbleandtravel",
+     "name": "Dabble and Travel",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@dabbleandtravel/videos/",
+     "subscribers_approx": 647000
+    }
+   ],
+   "note": "Thin lane: Alex in Malta (~150K) is itself the largest Malta-only guide channel found.",
+   "sub_genre": "travel-malta-guides"
+  },
+  {
+   "sub_genre": "travel-vlog",
+   "big_creators": [
+    {
+     "name": "Kara and Nate",
+     "subscribers_approx": 4560000,
+     "handle": "@KaraandNate",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@KaraandNate/"
+    },
+    {
+     "name": "Lost LeBlanc",
+     "subscribers_approx": 2290000,
+     "handle": "@lostleblanc",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@lostleblanc/"
+    },
+    {
+     "name": "Drew Binsky",
+     "subscribers_approx": 7580000,
+     "handle": "@drewbinsky",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@drewbinsky/"
+    },
+    {
+     "handle": "@woltersworld",
+     "name": "Wolters World",
+     "source_url": "https://youtop.app/en/travel",
+     "subscribers_approx": 1200000
+    }
+   ]
+  },
+  {
+   "sub_genre": "travel-walking-tours",
+   "big_creators": [
+    {
+     "name": "Prowalk Tours",
+     "subscribers_approx": 768000,
+     "handle": null,
+     "source_url": "https://www.youtube.com/results?search_query=Prowalk+Tours",
+     "note": "Count from traveldojo list, Dec 2026 — handle not captured"
+    },
+    {
+     "name": "4K Urban Life",
+     "subscribers_approx": 359000,
+     "handle": null,
+     "source_url": "https://www.youtube.com/results?search_query=4K+Urban+Life",
+     "note": "Count from traveldojo list, Dec 2026 — handle not captured"
+    },
+    {
+     "name": "World Wanderings: 4K Walking Tours",
+     "subscribers_approx": 261000,
+     "handle": "@4kworldwandering",
+     "source_url": "https://www.tripchannels.com/"
+    },
+    {
+     "name": "Kara and Nate",
+     "subscribers_approx": 4560000,
+     "handle": "@KaraandNate",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@KaraandNate/"
+    },
+    {
+     "name": "Drew Binsky",
+     "subscribers_approx": 7580000,
+     "handle": "@drewbinsky",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@drewbinsky/"
+    },
+    {
+     "name": "Lost LeBlanc",
+     "subscribers_approx": 2290000,
+     "handle": "@lostleblanc",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@lostleblanc/"
+    },
+    {
+     "handle": "@woltersworld",
+     "name": "Wolters World",
+     "source_url": "https://youtop.app/en/travel",
+     "subscribers_approx": 1200000
+    }
+   ]
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@drgrande",
+     "name": "Dr. Todd Grande",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@drgrande/",
+     "subscribers_approx": 1700000
+    },
+    {
+     "handle": "@eleanorneale",
+     "name": "OUTLORE with Eleanor Neale",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@eleanorneale/",
+     "subscribers_approx": 2850000
+    }
+   ],
+   "sub_genre": "true-crime-behavioural-analysis"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@mytruecrimenews",
+     "name": "True Crime News",
+     "source_url": "https://trari.com/en/g/true-crime-and-courts/",
+     "subscribers_approx": 5570000
+    },
+    {
+     "handle": "@lawandcrime",
+     "name": "Law&Crime Network",
+     "source_url": "https://youtuber.wiki/wiki/lawandcrime",
+     "subscribers_approx": 7750000
+    }
+   ],
+   "sub_genre": "true-crime-contemporary-reporting"
+  },
+  {
+   "sub_genre": "true-crime-documentary",
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "Kendall Rae",
+     "source_url": "https://www.thoughtleaders.io/blog/best-true-crime-youtubers",
+     "subscribers_approx": 4100000
+    },
+    {
+     "handle": null,
+     "name": "Bailey Sarian",
+     "source_url": "https://www.thoughtleaders.io/blog/best-true-crime-youtubers",
+     "subscribers_approx": 8000000
+    },
+    {
+     "handle": "@MrBallen",
+     "name": "MrBallen",
+     "source_url": "https://mysterytribune.com/35-best-true-crime-youtube-channels-in-2026/",
+     "subscribers_approx": 11400000
+    }
+   ]
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@jcs",
+     "name": "JCS - Criminal Psychology",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@jcs/",
+     "subscribers_approx": 5640000
+    },
+    {
+     "handle": "@drinsanitycrime",
+     "name": "Dr Insanity",
+     "source_url": "https://returbe.com/youtube/drinsanitycrime",
+     "subscribers_approx": 6300000
+    }
+   ],
+   "sub_genre": "true-crime-interrogation"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@MrBallen",
+     "name": "MrBallen",
+     "source_url": "https://mysterytribune.com/35-best-true-crime-youtube-channels-in-2026/",
+     "subscribers_approx": 11400000
+    },
+    {
+     "handle": "@rottenmangopod",
+     "name": "Rotten Mango",
+     "source_url": "https://mysterytribune.com/35-best-true-crime-youtube-channels-in-2026/",
+     "subscribers_approx": 6980000
+    }
+   ],
+   "sub_genre": "true-crime-long-form-investigation"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@rottenmangopod",
+     "name": "Rotten Mango",
+     "source_url": "https://mysterytribune.com/35-best-true-crime-youtube-channels-in-2026/",
+     "subscribers_approx": 6980000
+    },
+    {
+     "handle": "@CoffeehouseCrime",
+     "name": "Coffeehouse Crime",
+     "source_url": "https://mysterytribune.com/35-best-true-crime-youtube-channels-in-2026/",
+     "subscribers_approx": 2210000
+    }
+   ],
+   "sub_genre": "true-crime-long-form-legal"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": null,
+     "name": "Kendall Rae",
+     "source_url": "https://www.thoughtleaders.io/blog/best-true-crime-youtubers",
+     "subscribers_approx": 4100000
+    },
+    {
+     "handle": null,
+     "name": "Bailey Sarian",
+     "source_url": "https://www.thoughtleaders.io/blog/best-true-crime-youtubers",
+     "subscribers_approx": 8000000
+    },
+    {
+     "handle": "@DanelleHallan",
+     "name": "Danelle Hallan",
+     "source_url": "https://mysterytribune.com/35-best-true-crime-youtube-channels-in-2026/",
+     "subscribers_approx": 712000
+    }
+   ],
+   "sub_genre": "true-crime-missing-persons"
+  },
+  {
+   "sub_genre": "vlog",
+   "big_creators": [
+    {
+     "handle": "@casey",
+     "name": "Casey Neistat",
+     "source": "vidIQ",
+     "subscribers_approx": 12700000
+    },
+    {
+     "handle": "@vlogcreations",
+     "name": "Vlog Creations",
+     "source": "vidIQ",
+     "subscribers_approx": 6020000
+    },
+    {
+     "handle": "@stevewilldoit",
+     "name": "SteveWillDoIt",
+     "source": "vidIQ",
+     "subscribers_approx": 1820000
+    }
+   ]
+  }
+ ]
+}
