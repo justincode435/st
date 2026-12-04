@@ -172,6 +172,93 @@ All verified 2026-12-03; counts approximate. Sources in `big_creators.json`.
 - **storytelling-kids** — Cool School (~2M), Little Fox - Kids Stories and Songs (~3.01M), StorylineOnline (~1.02M)
 - **foraging** — BlackForager (~1.51M), Learn Your Land (~602K), Feral Foraging (~556K)
 
+
+## New lanes, Update 79 (2026-12-04)
+32 new lanes, 346 fully-vetted channels. Fishing is one broad lane covering all types (fly, spin, ice, saltwater, shore, boat). Bushcraft and survival are two separate lanes. Parent assignments: Crafts, Performing Arts and Learning are new parents; paranormal-ghost-hunting has no fitting parent and sits under "Other categories".
+
+### Crafts
+- **blacksmithing-metalwork** — Alec Steele (~3.37M), Black Beard Projects (~2.28M), Forged in Fire (~981K)
+- **knitting-crochet** — naztazia (~2.35M), TL Yarn Crafts (~1.04M), Jayda InStitches (~692K), VeryPink Knits (~558K)
+- **lego-brick-building** — Jangbricks (~1.36M), MandRproductions (~722K), BrickVault (~679K)
+- **pottery-ceramics** — brett wulc (~2.39M), Florian Gadsby (~1.87M)
+- **sewing-quilting** — withwendy (~1.48M), Missouri Star (~1.01M), SewVeryEasy (~516K)
+- **woodworking** — Blacktail Studio (~3.47M), Steve Ramsey - Woodworking for Mere Mortals (~1.97M), Bourbon Moth Woodworking (~1.26M)
+
+### DIY & Home
+- **tiny-living** — Kirsten Dirksen (~2.2M), Tiny House Giant Journey (~1.9M), Tiny House Expedition (~603K)
+
+### DIY & Home / Travel
+- **bushcraft** — TA Outdoors (~2.5M), Joe Robinet (~1.5M), Corporals Corner (~1.1M)
+
+### Food
+- **cocktails-bartending** — Tipsy Bartender (~8.98M), How To Drink (~1.76M), Anders Erickson (~653K)
+
+### History
+- **mythology-folklore** — Overly Sarcastic Productions (~2.58M), See U in History / Mythology (~2.34M), Mythology & Fiction Explained (~1.55M)
+
+### Learning
+- **language-learning** — Learn French with Alexa (~2.48M), Butterfly Spanish (~1.69M), Langfocus (~1.54M), Learn German with Anja (~1.38M)
+
+### Performing Arts
+- **asmr** — Jojo's ASMR (~5.53M), Gibi ASMR (~5.23M), Gentle Whispering ASMR (~2.45M)
+- **cosplay** — Kleiner Pixel (~2.33M), KamuiCosplay (~1.35M), Jessica Nigri (~1.21M)
+- **dance** — 1MILLION Dance Studio (~26.4M), Matt Steffanina (~15.6M), Kyle Hanagami (~4.98M)
+- **magic-card-tricks** — Chris Ramsay (~7.05M), Shin Lim (~1.29M), 52Kards (~1.12M)
+
+### Sports
+- **climbing-bouldering** — Magnus Midtbø (~3.7M), Adam Ondra (~649K)
+- **cycling** — Global Cycling Network (~3.6M), Berm Peak (~2.8M), Global Mountain Bike Network (~2.1M)
+- **fishing** — BlacktipH (~5.1M), Jon B. (~1.9M), LakeForkGuy (~1M)
+- **hunting** — deermeatfordinner (~3.55M), Bowmar Bowhunting (~2.65M), MeatEater (~1.90M), The Hunting Public (~833K)
+- **martial-arts** — fightTIPS (~3.43M), Tony Jeffries (~2M), Jesse Enkamp (~1.68M)
+- **skateboarding** — Braille Skateboarding (~5.7M), ThrasherMagazine (~3.5M), The Berrics (~1.5M)
+
+### Tech
+- **3d-printing** — Maker's Muse (~1.4M), CNC Kitchen (~1.2M), 3D Printing Nerd (~1.1M), Thomas Sanladerer (~536K)
+- **coding-programming** — freeCodeCamp.org (~12M), Fireship (~4.2M), Traversy Media (~2.4M)
+- **tech-repair** — JerryRigEverything (~10.4M), Phone Repair Guru (~6.3M), iFixit (~1.3M), Hugh Jeffreys (~1.01M)
+- **watches** — Nico Leonard (~2.1M), Teddy Baldassarre (~1.5M), Wristwatch Revival (~1.23M), Watchfinder & Co. (~1.17M)
+
+### Tech / RC
+- **drones-fpv** — FliteTest (~2.1M), Drone Racing League (~1.6M), Mr Steele (~562K)
+
+### Travel
+- **camping** — Outdoor Boys (~21.2M), Steve Wallis (~2.17M), The Outdoor Gear Review (~775K)
+- **sailing** — Sailing La Vagabonde (~2M), Sailing SV Delos (~1M), Gone with the Wynns (~723K)
+- **survival** — Canadian Prepper (~1.4M), City Prepping (~1.2M), Sensible Prepper (~895K), Black Scout Survival (~700K)
+
+### Vehicles
+- **aviation-planes** — Mentour Pilot (~2.6M), Captain Joe (~1.7M), 74 Gear (~1.4M)
+
+### Art & Comics
+- **photography** — Peter McKinnon (~6M), Jessica Kobeissi (~1.9M), Jared Polin (~1.5M)
+
+### Other categories
+- **paranormal-ghost-hunting** — Sam and Colby (~16.8M), The Paranormal Files (~1.49M), Twin Paranormal (~1.43M)
+
+## New lanes, Update 81 (2026-12-04)
+9 new lanes, 111 fully-vetted channels. Sports-general is one broad lane covering sports with no lane of their own (surfing inside it — 4 of its 12 channels — plus soccer, golf, tennis, volleyball, baseball, snowboarding, skiing, parkour); there is no separate surfing lane. Collecting is a new parent (pokemon-collecting, coin-collecting, military-collecting, plus vintage-camera-collecting moved in from "Other categories"). Aquariums has no fitting parent and sits under "Other categories" alongside pets-animals. No re-files: Baker Bettie stays in cooking-home-recipes and the five fishkeeping channels stay in pets-animals (see VERIFICATION.md).
+
+### Crafts
+- **glassblowing** — 2BGlass (~1.37M), Eric Blows Glass (~931K), Raiffe (~708K)
+- **leatherworking** — Corter Leather (~720K), Little King Goods (~570K)
+
+### DIY & Home
+- **interior-design** — Mr. Kate (~3.7M), Lone Fox (~1.78M), Alexandra Gater (~1.0M), Nick Lewis (~809K), Studio McGee (~642K)
+
+### Food
+- **baking** — Rosanna Pansino (~14.8M), Preppy Kitchen (~6.3M), How To Cake It (~4.2M), Bigger Bolder Baking (~2.9M), Cupcake Jemma (~2.6M), Joy of Baking (~1.6M), benjaminthebaker (~1.4M)
+
+### Sports
+- **sports-general** — surfing: Blind Surfer Pete Gustin (~2.52M), World Surf League (~1.75M), Jamie O'Brien (~1.38M); soccer: F2Freestylers (~13.9M), Unisport (~5.5M), AllAttack (~3.93M); golf: Rick Shiels Golf (~3.09M), Good Good (~2.18M), Danny Maude (~1.74M); tennis: Wimbledon (~2.67M), Tennis TV (~2.21M), US Open (~1.89M); volleyball: Volleyball World (~4.73M), Elevate Yourself (~916K); baseball: MLB (~7.5M), Jomboy Media (~2.35M), Baseball Doesn't Exist (~1.08M); snowboarding: Red Bull Snow (~1.12M), SnowboardProCamp (~673K); skiing: Candide Thovex (~576K); parkour: STORROR (~11.03M), Ronnie Street Stunts (~2.46M), TappBrothers (~1.20M)
+
+### Collecting
+- **pokemon-collecting** — PokeRev (~3.3M), UnlistedLeaf (~2.7M), Deep Pocket Monster (~2.4M), RealBreakingNate (~2.1M), Leonhart (~2.0M)
+- **coin-collecting** — The Coin Channel (~1.47M), Couch Collectibles (~1M)
+- **military-collecting** — World War Wisdom (~940K), Forgotten Weapons (~3.16M), Metal Detecting WWII Battlegrounds (~609K)
+
+### Other categories
+- **aquariums** — SerpaDesign (~2.04M), CoralFish12g (~1.99M), The King of DIY (~1.67M), Aquarium Co-Op (~1.14M), MD Fish Tanks (~1.04M), Green Aqua (~617K)
 ## How to add a new channel (matching rule)
 1. Watch/read the channel and decide its **one specific sub-genre** from the list above (add a new sub-genre to this file only if you first research its big creators the same way).
 2. Pick its `similar_to` **only** from that sub-genre's list in this file.

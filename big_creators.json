@@ -1,6 +1,6 @@
 {
- "checked_date": "2026-12-03",
- "note": "Reference map for SmallTube similar-to assignments. Each sub-genre lists 2-4 of the largest, best-known creators in that EXACT sub-genre, with approximate subscriber counts as found on 2026-12-03 (counts move daily; treat as approximate). Small channels in channels.json are matched ONLY against this map. Joe Rogan (podcast-interview) and Kill Tony (podcast-stand-up) are DIFFERENT sub-genres and are never tied together. No current SmallTube channel is in podcast-interview or podcast-stand-up, so Rogan and Kill Tony are reference-only for now, for future channels. Prank and vlog are separate sub-genres (prank-public / prank-bushman / prank-challenge vs vlog — never lumped as vlog/prank). New lanes 2026-12-03: food-review (reviews/eating, not how-to cooking) and kids (family-friendly only; see README for made-for-kids / COPPA care). food-review, kids and vlog now have verified channels (second merge, 2026-12-03); beauty-fashion, fitness-health and finance-business also now have verified channels.",
+ "checked_date": "2026-12-04",
+ "note": "Reference map for SmallTube similar-to assignments. Each sub-genre lists 2-4 of the largest, best-known creators in that EXACT sub-genre, with approximate subscriber counts as found on 2026-12-03 (counts move daily; treat as approximate). Small channels in channels.json are matched ONLY against this map. Joe Rogan (podcast-interview) and Kill Tony (podcast-stand-up) are DIFFERENT sub-genres and are never tied together. No current SmallTube channel is in podcast-interview or podcast-stand-up, so Rogan and Kill Tony are reference-only for now, for future channels. Prank and vlog are separate sub-genres (prank-public / prank-bushman / prank-challenge vs vlog — never lumped as vlog/prank). New lanes 2026-12-03: food-review (reviews/eating, not how-to cooking) and kids (family-friendly only; see README for made-for-kids / COPPA care). food-review, kids and vlog now have verified channels (second merge, 2026-12-03); beauty-fashion, fitness-health and finance-business also now have verified channels. Update 79 (2026-12-04): 32 new lanes added (knitting-crochet, woodworking, fishing, blacksmithing-metalwork, pottery-ceramics, 3d-printing, coding-programming, language-learning, bushcraft, survival, sailing, aviation-planes, magic-card-tricks, asmr, dance, cycling, skateboarding, climbing-bouldering, martial-arts, cocktails-bartending, sewing-quilting, watches, lego-brick-building, cosplay, paranormal-ghost-hunting, mythology-folklore, drones-fpv, tiny-living, tech-repair, photography, hunting, camping); their counts checked 2026-12-04.",
  "sub_genres": [
   {
    "sub_genre": "art-design",
@@ -2467,6 +2467,1153 @@
      "name": "Feral Foraging",
      "source": "vidIQ",
      "subscribers_approx": 556000
+    }
+   ]
+  },
+  {
+   "sub_genre": "3d-printing",
+   "big_creators": [
+    {
+     "handle": "@MakersMuse",
+     "name": "Maker's Muse",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@MakersMuse/",
+     "subscribers_approx": 1400000
+    },
+    {
+     "handle": "@CNCKitchen",
+     "name": "CNC Kitchen",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@CNCKitchen/",
+     "subscribers_approx": 1200000
+    },
+    {
+     "handle": "@3DPrintingNerd",
+     "name": "3D Printing Nerd",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@3DPrintingNerd/",
+     "subscribers_approx": 1100000
+    },
+    {
+     "handle": "@madewithlayers",
+     "name": "Thomas Sanladerer",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@madewithlayers/",
+     "subscribers_approx": 536000
+    }
+   ]
+  },
+  {
+   "sub_genre": "asmr",
+   "big_creators": [
+    {
+     "handle": "@JojosASMR",
+     "name": "Jojo's ASMR",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCjyi6by44TTH0j_U3vXEGpA",
+     "subscribers_approx": 5526926
+    },
+    {
+     "handle": "@GibiASMR",
+     "name": "Gibi ASMR",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCE6acMV3m35znLcf0JGNn7Q",
+     "subscribers_approx": 5229543
+    },
+    {
+     "handle": "@GentleWhisperingASMR",
+     "name": "Gentle Whispering ASMR",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UC6gLlIAnzg7eJ8VuXDCZ_vg",
+     "subscribers_approx": 2454070
+    }
+   ]
+  },
+  {
+   "sub_genre": "aviation-planes",
+   "big_creators": [
+    {
+     "handle": "@MentourPilot",
+     "name": "Mentour Pilot",
+     "source_url": "https://www.youtube.com/@MentourPilot",
+     "subscribers_approx": 2550000
+    },
+    {
+     "handle": "@flywithcaptainjoe",
+     "name": "Captain Joe",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@flywithcaptainjoe/",
+     "subscribers_approx": 1710000
+    },
+    {
+     "handle": "@74Gear",
+     "name": "74 Gear",
+     "source_url": "https://videos.feedspot.com/aviation_youtube_channels/",
+     "subscribers_approx": 1410000
+    }
+   ]
+  },
+  {
+   "sub_genre": "blacksmithing-metalwork",
+   "big_creators": [
+    {
+     "handle": "@alecsteele",
+     "name": "Alec Steele",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@alecsteele/",
+     "subscribers_approx": 3370000
+    },
+    {
+     "handle": "@blackbeardprojects",
+     "name": "Black Beard Projects",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@blackbeardprojects/",
+     "subscribers_approx": 2280000
+    },
+    {
+     "handle": "@forgedinfire",
+     "name": "Forged in Fire",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@forgedinfire/",
+     "subscribers_approx": 981000
+    }
+   ]
+  },
+  {
+   "sub_genre": "bushcraft",
+   "big_creators": [
+    {
+     "handle": "@TAOutdoors",
+     "name": "TA Outdoors",
+     "source_url": "https://trueprepper.com/wilderness-survival-youtube/",
+     "subscribers_approx": 2470000
+    },
+    {
+     "handle": "@therealjoerobinet",
+     "name": "Joe Robinet",
+     "source_url": "https://manual.wolfdenfoods.com/community",
+     "subscribers_approx": 1530000
+    },
+    {
+     "handle": "@corporalscorner03",
+     "name": "Corporals Corner",
+     "source_url": "https://manual.wolfdenfoods.com/community",
+     "subscribers_approx": 1100000
+    }
+   ]
+  },
+  {
+   "sub_genre": "camping",
+   "big_creators": [
+    {
+     "handle": "@OutdoorBoys",
+     "name": "Outdoor Boys",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCfpCQ89W9wjkHc8J_6eTbBg",
+     "subscribers_approx": 21243428
+    },
+    {
+     "handle": "@campingwithsteve",
+     "name": "Steve Wallis",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCSnqXeK94-iNmwqGO__eJ5g",
+     "subscribers_approx": 2169610
+    },
+    {
+     "handle": "@TheOutdoorGearReview",
+     "name": "The Outdoor Gear Review",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCpmbA7yNOl7aTj_ffkaWWag",
+     "subscribers_approx": 775262
+    }
+   ]
+  },
+  {
+   "sub_genre": "climbing-bouldering",
+   "big_creators": [
+    {
+     "handle": "@magmidt",
+     "name": "Magnus Midtbø",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@magmidt/",
+     "subscribers_approx": 3730000
+    },
+    {
+     "handle": "@adamondra",
+     "name": "Adam Ondra",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@adamondra/",
+     "subscribers_approx": 649000
+    }
+   ]
+  },
+  {
+   "sub_genre": "cocktails-bartending",
+   "big_creators": [
+    {
+     "handle": "@TipsyBartender",
+     "name": "Tipsy Bartender",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@TipsyBartender/",
+     "subscribers_approx": 8980000
+    },
+    {
+     "handle": "@HowToDrink",
+     "name": "How To Drink",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@HowToDrink/",
+     "subscribers_approx": 1760000
+    },
+    {
+     "handle": "@anderserickson",
+     "name": "Anders Erickson",
+     "source_url": "https://www.tubeleader.com/youtube-channel/anderserickson",
+     "subscribers_approx": 653000
+    }
+   ]
+  },
+  {
+   "sub_genre": "coding-programming",
+   "big_creators": [
+    {
+     "handle": "@freecodecamp",
+     "name": "freeCodeCamp.org",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@freecodecamp/",
+     "subscribers_approx": 12000000
+    },
+    {
+     "handle": "@Fireship",
+     "name": "Fireship",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@Fireship/",
+     "subscribers_approx": 4200000
+    },
+    {
+     "handle": "@TraversyMedia",
+     "name": "Traversy Media",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@TraversyMedia/",
+     "subscribers_approx": 2400000
+    }
+   ]
+  },
+  {
+   "sub_genre": "cosplay",
+   "big_creators": [
+    {
+     "handle": "@KleinerPixel",
+     "name": "Kleiner Pixel",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCJifGeBP7fl59XwxeUYM7ag",
+     "subscribers_approx": 2325806
+    },
+    {
+     "handle": "@KamuiCosplay",
+     "name": "KamuiCosplay",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UC79qFuymkVas5dCScbLF9fw",
+     "subscribers_approx": 1353428
+    },
+    {
+     "handle": "@jessicanigri",
+     "name": "Jessica Nigri",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCTg4jls4URruaHauposrhMg",
+     "subscribers_approx": 1207542
+    }
+   ]
+  },
+  {
+   "sub_genre": "cycling",
+   "big_creators": [
+    {
+     "handle": "@gcn",
+     "name": "Global Cycling Network",
+     "source_url": "https://pedaloracle.com/videos/",
+     "subscribers_approx": 3640000
+    },
+    {
+     "handle": "@SethsBikeHacks",
+     "name": "Berm Peak",
+     "source_url": "https://pedaloracle.com/videos/",
+     "subscribers_approx": 2790000
+    },
+    {
+     "handle": "@gmbn",
+     "name": "Global Mountain Bike Network",
+     "source_url": "https://pedaloracle.com/videos/",
+     "subscribers_approx": 2090000
+    }
+   ]
+  },
+  {
+   "sub_genre": "dance",
+   "big_creators": [
+    {
+     "handle": "@1MILLIONDance_official",
+     "name": "1MILLION Dance Studio",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCw8ZhLPdQ0u_Y-TLKd61hGA",
+     "subscribers_approx": 26408984
+    },
+    {
+     "handle": "@MattSDance",
+     "name": "Matt Steffanina",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCczFdwWpVEpoqb-eMm4c4dQ",
+     "subscribers_approx": 15581735
+    },
+    {
+     "handle": "@kylehanagami",
+     "name": "Kyle Hanagami",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCGzGbfhdFsjP1yfJUEpSvWg",
+     "subscribers_approx": 4975930
+    }
+   ]
+  },
+  {
+   "sub_genre": "drones-fpv",
+   "big_creators": [
+    {
+     "handle": "@FliteTest",
+     "name": "FliteTest",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@FliteTest/",
+     "subscribers_approx": 2100000
+    },
+    {
+     "handle": "@Thedroneracingleague",
+     "name": "Drone Racing League",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@Thedroneracingleague/",
+     "subscribers_approx": 1600000
+    },
+    {
+     "handle": "@MrSteeleFPV",
+     "name": "Mr Steele",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@MrSteeleFPV/",
+     "subscribers_approx": 562000
+    }
+   ]
+  },
+  {
+   "sub_genre": "fishing",
+   "big_creators": [
+    {
+     "handle": "@BlacktipH",
+     "name": "BlacktipH",
+     "source_url": "https://creators500.com/channel/blacktiph/",
+     "subscribers_approx": 5060000
+    },
+    {
+     "handle": "@JonB",
+     "name": "Jon B.",
+     "source_url": "https://ddiy.co/outdoor-influencers/",
+     "subscribers_approx": 1860000
+    },
+    {
+     "handle": "@lakeforkguy",
+     "name": "LakeForkGuy",
+     "source_url": "https://creators500.com/channel/lakeforkguy/",
+     "subscribers_approx": 1040000
+    }
+   ]
+  },
+  {
+   "sub_genre": "hunting",
+   "big_creators": [
+    {
+     "handle": "@deermeatfordinner",
+     "name": "deermeatfordinner",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCRH6FEPoRlqFLY_-TOs78Aw",
+     "subscribers_approx": 3549371
+    },
+    {
+     "handle": "@BowmarBowhunting",
+     "name": "Bowmar Bowhunting",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCTMIVn7v9e2r0tOr2cI2v5w",
+     "subscribers_approx": 2646390
+    },
+    {
+     "handle": "@MeatEaterTV",
+     "name": "MeatEater",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCAaa0mleeU128Ad5iM1RFIg",
+     "subscribers_approx": 1903322
+    },
+    {
+     "handle": "@TheHuntingPublic",
+     "name": "The Hunting Public",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCzlnaIrdxwJITyrESOReqxg",
+     "subscribers_approx": 832656
+    }
+   ]
+  },
+  {
+   "sub_genre": "knitting-crochet",
+   "big_creators": [
+    {
+     "handle": "@naztazia",
+     "name": "naztazia",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@naztazia/",
+     "subscribers_approx": 2350000
+    },
+    {
+     "handle": "@tlyarncrafts",
+     "name": "TL Yarn Crafts",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@tlyarncrafts/",
+     "subscribers_approx": 1040000
+    },
+    {
+     "handle": "@jaydainstitches",
+     "name": "Jayda InStitches",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@jaydainstitches/",
+     "subscribers_approx": 692000
+    },
+    {
+     "handle": "@verypinkknits",
+     "name": "VeryPink Knits",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@verypinkknits/",
+     "subscribers_approx": 558000
+    }
+   ]
+  },
+  {
+   "sub_genre": "language-learning",
+   "big_creators": [
+    {
+     "handle": "@LearnFrenchWithAlexa",
+     "name": "Learn French with Alexa",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCK6TzBHhEUCKa6dgjlsVHEw",
+     "subscribers_approx": 2483627
+    },
+    {
+     "handle": "@ButterflySpanish",
+     "name": "Butterfly Spanish",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UC9yudInUYzMh9H4gJs4DrHg",
+     "subscribers_approx": 1685876
+    },
+    {
+     "handle": "@Langfocus",
+     "name": "Langfocus",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCNhX3WQEkraW3VHPyup8jkQ",
+     "subscribers_approx": 1539043
+    },
+    {
+     "handle": "@LearnGermanWithAnja",
+     "name": "Learn German with Anja",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCZwegPHTG4gvnR0WLzaq5OQ",
+     "subscribers_approx": 1378412
+    }
+   ]
+  },
+  {
+   "sub_genre": "lego-brick-building",
+   "big_creators": [
+    {
+     "handle": "@jangbricks",
+     "name": "Jangbricks",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@Jangbricks/",
+     "subscribers_approx": 1360000
+    },
+    {
+     "handle": "@mandrproductions",
+     "name": "MandRproductions",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@MandRproductions/",
+     "subscribers_approx": 722000
+    },
+    {
+     "handle": "@brickvault",
+     "name": "BrickVault",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@BrickVault/",
+     "subscribers_approx": 679000
+    }
+   ]
+  },
+  {
+   "sub_genre": "magic-card-tricks",
+   "big_creators": [
+    {
+     "handle": "@ChrisRamsay52",
+     "name": "Chris Ramsay",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCrPUg54jUy1T_wII9jgdRbg",
+     "subscribers_approx": 7054996
+    },
+    {
+     "handle": "@shinlimmagic",
+     "name": "Shin Lim",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@shinlimmagic/",
+     "subscribers_approx": 1290000
+    },
+    {
+     "handle": "@52kards",
+     "name": "52Kards",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCIuScmttXWzLoXqs8kU3vWA",
+     "subscribers_approx": 1120000
+    }
+   ]
+  },
+  {
+   "sub_genre": "martial-arts",
+   "big_creators": [
+    {
+     "handle": "@fighttips",
+     "name": "fightTIPS",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@fighttips/",
+     "subscribers_approx": 3430000
+    },
+    {
+     "handle": "@TonyJeffries",
+     "name": "Tony Jeffries",
+     "source_url": "https://martialartsunleashed.com/youtube/martial-arts-youtube-channels-and-podcasts-to-follow/",
+     "subscribers_approx": 2000000
+    },
+    {
+     "handle": "@karatebyjesse",
+     "name": "Jesse Enkamp",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@karatebyjesse/",
+     "subscribers_approx": 1680000
+    }
+   ]
+  },
+  {
+   "sub_genre": "mythology-folklore",
+   "big_creators": [
+    {
+     "handle": "@overlysarcasticproductions",
+     "name": "Overly Sarcastic Productions",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@overlysarcasticproductions/about/",
+     "subscribers_approx": 2580000
+    },
+    {
+     "handle": "@SeeUinHistory",
+     "name": "See U in History / Mythology",
+     "source_url": "https://ytubeinfluencers.com/category/history/country/united-states/page/2/",
+     "subscribers_approx": 2340000
+    },
+    {
+     "handle": "@MythologyFictionExplained",
+     "name": "Mythology & Fiction Explained",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCH4Bz5Swatl5iHSuCT_Hlxg",
+     "subscribers_approx": 1549992
+    }
+   ]
+  },
+  {
+   "sub_genre": "paranormal-ghost-hunting",
+   "big_creators": [
+    {
+     "handle": "@samandcolby",
+     "name": "Sam and Colby",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCg3gzldyhCHJjY7AWWTNPPA",
+     "subscribers_approx": 16774872
+    },
+    {
+     "handle": "@theparanormalfiles",
+     "name": "The Paranormal Files",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCsSRxYAK0PiA7d0XUR6sPFA",
+     "subscribers_approx": 1493962
+    },
+    {
+     "handle": "@TwinParanormal",
+     "name": "Twin Paranormal",
+     "source_url": "https://socialcounts.org/youtube-live-subscriber-count/UCvCDo7i9AZk42KW-aOntomg",
+     "subscribers_approx": 1431131
+    }
+   ]
+  },
+  {
+   "sub_genre": "photography",
+   "big_creators": [
+    {
+     "handle": "@PeterMcKinnon",
+     "name": "Peter McKinnon",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@PeterMcKinnon/",
+     "subscribers_approx": 6000000
+    },
+    {
+     "handle": "@JessicaKobeissi",
+     "name": "Jessica Kobeissi",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@JessicaKobeissi/",
+     "subscribers_approx": 1900000
+    },
+    {
+     "handle": "@froknowsphoto",
+     "name": "Jared Polin",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@froknowsphoto/",
+     "subscribers_approx": 1500000
+    }
+   ]
+  },
+  {
+   "sub_genre": "pottery-ceramics",
+   "big_creators": [
+    {
+     "handle": "@bwpottery",
+     "name": "brett wulc",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@bwpottery/",
+     "subscribers_approx": 2390000
+    },
+    {
+     "handle": "@floriangadsby",
+     "name": "Florian Gadsby",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@floriangadsby/",
+     "subscribers_approx": 1870000
+    }
+   ]
+  },
+  {
+   "sub_genre": "sailing",
+   "big_creators": [
+    {
+     "handle": "@SailingLaVagabonde",
+     "name": "Sailing La Vagabonde",
+     "source_url": "http://weboating.com/tools/sailing-youtube-channels/",
+     "subscribers_approx": 2000000
+    },
+    {
+     "handle": "@SVDelos",
+     "name": "Sailing SV Delos",
+     "source_url": "http://weboating.com/tools/sailing-youtube-channels/",
+     "subscribers_approx": 1000000
+    },
+    {
+     "handle": "@GoneWithTheWynns",
+     "name": "Gone with the Wynns",
+     "source_url": "http://weboating.com/tools/sailing-youtube-channels/",
+     "subscribers_approx": 723000
+    }
+   ]
+  },
+  {
+   "sub_genre": "sewing-quilting",
+   "big_creators": [
+    {
+     "handle": "@withwendy",
+     "name": "withwendy",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@withwendy/",
+     "subscribers_approx": 1480000
+    },
+    {
+     "handle": "@missouriquiltco",
+     "name": "Missouri Star",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@missouriquiltco/",
+     "subscribers_approx": 1010000
+    },
+    {
+     "handle": "@sewveryeasy",
+     "name": "SewVeryEasy",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@sewveryeasy/",
+     "subscribers_approx": 516000
+    }
+   ]
+  },
+  {
+   "sub_genre": "skateboarding",
+   "big_creators": [
+    {
+     "handle": "@brailleskateboarding",
+     "name": "Braille Skateboarding",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@brailleskateboarding/",
+     "subscribers_approx": 5650000
+    },
+    {
+     "handle": "@thrashermag",
+     "name": "ThrasherMagazine",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@thrashermag/",
+     "subscribers_approx": 3530000
+    },
+    {
+     "handle": "@berrics",
+     "name": "The Berrics",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@berrics/",
+     "subscribers_approx": 1470000
+    }
+   ]
+  },
+  {
+   "sub_genre": "survival",
+   "big_creators": [
+    {
+     "handle": "@CanadianPrepper",
+     "name": "Canadian Prepper",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@CanadianPrepper/",
+     "subscribers_approx": 1360000
+    },
+    {
+     "handle": "@CityPrepping",
+     "name": "City Prepping",
+     "source_url": "https://trueprepper.com/prepper-youtube-channels/",
+     "subscribers_approx": 1230000
+    },
+    {
+     "handle": "@SensiblePrepper",
+     "name": "Sensible Prepper",
+     "source_url": "https://trueprepper.com/prepper-youtube-channels/",
+     "subscribers_approx": 895000
+    },
+    {
+     "handle": "@BlackScoutSurvival",
+     "name": "Black Scout Survival",
+     "source_url": "https://trueprepper.com/prepper-youtube-channels/",
+     "subscribers_approx": 700000
+    }
+   ]
+  },
+  {
+   "sub_genre": "tech-repair",
+   "big_creators": [
+    {
+     "handle": "@JerryRigEverything",
+     "name": "JerryRigEverything",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@JerryRigEverything/",
+     "subscribers_approx": 10400000
+    },
+    {
+     "handle": "@PhoneRepairGuru",
+     "name": "Phone Repair Guru",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@PhoneRepairGuru/",
+     "subscribers_approx": 6300000
+    },
+    {
+     "handle": "@iFixitYourself",
+     "name": "iFixit",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@iFixitYourself/",
+     "subscribers_approx": 1300000
+    },
+    {
+     "handle": "@HughJeffreys",
+     "name": "Hugh Jeffreys",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@HughJeffreys/",
+     "subscribers_approx": 1010000
+    }
+   ]
+  },
+  {
+   "sub_genre": "tiny-living",
+   "big_creators": [
+    {
+     "handle": "@kirstendirksen",
+     "name": "Kirsten Dirksen",
+     "source_url": "https://videos.feedspot.com/tiny_house_youtube_channels/?_src=youtube_channels_directory",
+     "subscribers_approx": 2200000
+    },
+    {
+     "handle": "@tinyhousegiantjourney",
+     "name": "Tiny House Giant Journey",
+     "source_url": "https://videos.feedspot.com/tiny_house_youtube_channels/?_src=youtube_channels_directory",
+     "subscribers_approx": 1900000
+    },
+    {
+     "handle": "@tinyhouseexpedition",
+     "name": "Tiny House Expedition",
+     "source_url": "https://videos.feedspot.com/tiny_house_youtube_channels/?_src=youtube_channels_directory",
+     "subscribers_approx": 603000
+    }
+   ]
+  },
+  {
+   "sub_genre": "watches",
+   "big_creators": [
+    {
+     "handle": "@NicoLeonard",
+     "name": "Nico Leonard",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@NicoLeonard/",
+     "subscribers_approx": 2100000
+    },
+    {
+     "handle": "@TeddyBaldassarre",
+     "name": "Teddy Baldassarre",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@TeddyBaldassarre/",
+     "subscribers_approx": 1500000
+    },
+    {
+     "handle": "@WristwatchRevival",
+     "name": "Wristwatch Revival",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@WristwatchRevival/",
+     "subscribers_approx": 1230000
+    },
+    {
+     "handle": "@watchfinder",
+     "name": "Watchfinder & Co.",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@watchfinder/",
+     "subscribers_approx": 1170000
+    }
+   ]
+  },
+  {
+   "sub_genre": "woodworking",
+   "big_creators": [
+    {
+     "handle": "@blacktailstudio",
+     "name": "Blacktail Studio",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@blacktailstudio/",
+     "subscribers_approx": 3470000
+    },
+    {
+     "handle": "@steveramsey",
+     "name": "Steve Ramsey - Woodworking for Mere Mortals",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@steveramsey/",
+     "subscribers_approx": 1970000
+    },
+    {
+     "handle": "@bourbonmoth",
+     "name": "Bourbon Moth Woodworking",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@bourbonmoth/",
+     "subscribers_approx": 1260000
+    }
+   ]
+  },
+  {
+   "sub_genre": "aquariums",
+   "big_creators": [
+    {
+     "handle": "@SerpaDesign",
+     "name": "SerpaDesign",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@SerpaDesign/",
+     "subscribers_approx": 2040000
+    },
+    {
+     "handle": "@CoralFish12g",
+     "name": "CoralFish12g",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@CoralFish12g/",
+     "subscribers_approx": 1990000
+    },
+    {
+     "handle": "@TheKingofDIY",
+     "name": "The King of DIY",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@TheKingofDIY/",
+     "subscribers_approx": 1670000
+    },
+    {
+     "handle": "@AquariumCoop",
+     "name": "Aquarium Co-Op",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@AquariumCoop/",
+     "subscribers_approx": 1140000
+    },
+    {
+     "handle": "@MDFishTanks",
+     "name": "MD Fish Tanks",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@MDFishTanks/",
+     "subscribers_approx": 1040000
+    },
+    {
+     "handle": "@greenaquashop",
+     "name": "Green Aqua",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@greenaquashop/",
+     "subscribers_approx": 617000
+    }
+   ]
+  },
+  {
+   "sub_genre": "baking",
+   "big_creators": [
+    {
+     "handle": "@RosannaPansino",
+     "name": "Rosanna Pansino",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@RosannaPansino/",
+     "subscribers_approx": 14800000
+    },
+    {
+     "handle": "@PreppyKitchen",
+     "name": "Preppy Kitchen",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@PreppyKitchen/",
+     "subscribers_approx": 6300000
+    },
+    {
+     "handle": "@HowToCakeIt",
+     "name": "How To Cake It",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@HowToCakeIt/",
+     "subscribers_approx": 4200000
+    },
+    {
+     "handle": "@BiggerBolderBaking",
+     "name": "Bigger Bolder Baking",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@BiggerBolderBaking/",
+     "subscribers_approx": 2900000
+    },
+    {
+     "handle": "@CupcakeJemma",
+     "name": "Cupcake Jemma",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@CupcakeJemma/",
+     "subscribers_approx": 2600000
+    },
+    {
+     "handle": "@joyofbaking",
+     "name": "Joy of Baking",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@joyofbaking/",
+     "subscribers_approx": 1600000
+    },
+    {
+     "handle": "@benjaminthebaker",
+     "name": "benjaminthebaker",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@benjaminthebaker/",
+     "subscribers_approx": 1400000
+    }
+   ]
+  },
+  {
+   "sub_genre": "coin-collecting",
+   "big_creators": [
+    {
+     "handle": "@TheCoinChannelTube",
+     "name": "The Coin Channel",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@TheCoinChannelTube/",
+     "subscribers_approx": 1470000
+    },
+    {
+     "handle": "@couchcollectibles",
+     "name": "Couch Collectibles",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@couchcollectibles/",
+     "subscribers_approx": 1000000
+    }
+   ]
+  },
+  {
+   "sub_genre": "glassblowing",
+   "big_creators": [
+    {
+     "handle": "@2bglass",
+     "name": "2BGlass",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@2bglass/",
+     "subscribers_approx": 1366000
+    },
+    {
+     "handle": "@ericblowsglass",
+     "name": "Eric Blows Glass",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@ericblowsglass/",
+     "subscribers_approx": 931000
+    },
+    {
+     "handle": "@raiffeglass",
+     "name": "Raiffe",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@raiffeglass/",
+     "subscribers_approx": 708000
+    }
+   ]
+  },
+  {
+   "sub_genre": "interior-design",
+   "big_creators": [
+    {
+     "handle": "@MrKate",
+     "name": "Mr. Kate",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@mrkate/",
+     "subscribers_approx": 3700000
+    },
+    {
+     "handle": "@LoneFox",
+     "name": "Lone Fox",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@lonefox/",
+     "subscribers_approx": 1780000
+    },
+    {
+     "handle": "@AlexandraGater",
+     "name": "Alexandra Gater",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@alexandragater/",
+     "subscribers_approx": 1000000
+    },
+    {
+     "handle": "@Nick_Lewis",
+     "name": "Nick Lewis",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@nick_lewis/",
+     "subscribers_approx": 809000
+    },
+    {
+     "handle": "@StudioMcGee",
+     "name": "Studio McGee",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@studiomcgee/",
+     "subscribers_approx": 642000
+    }
+   ]
+  },
+  {
+   "sub_genre": "leatherworking",
+   "big_creators": [
+    {
+     "handle": "@Corter",
+     "name": "Corter Leather",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@Corter/",
+     "subscribers_approx": 720000
+    },
+    {
+     "handle": "@LittleKingGoods",
+     "name": "Little King Goods",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@LittleKingGoods/",
+     "subscribers_approx": 570000
+    }
+   ]
+  },
+  {
+   "sub_genre": "military-collecting",
+   "big_creators": [
+    {
+     "handle": "@WorldWarWisdom",
+     "name": "World War Wisdom",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@WorldWarWisdom/",
+     "subscribers_approx": 940000
+    },
+    {
+     "handle": "@ForgottenWeapons",
+     "name": "Forgotten Weapons",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@ForgottenWeapons/",
+     "subscribers_approx": 3160000
+    },
+    {
+     "handle": "@mdww2battlegrounds",
+     "name": "Metal Detecting WWII Battlegrounds",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@mdww2battlegrounds/",
+     "subscribers_approx": 609000
+    }
+   ]
+  },
+  {
+   "sub_genre": "pokemon-collecting",
+   "big_creators": [
+    {
+     "handle": "@pokerev",
+     "name": "PokeRev",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@pokerev/",
+     "subscribers_approx": 3300000
+    },
+    {
+     "handle": "@UnlistedLeaf",
+     "name": "UnlistedLeaf",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@UnlistedLeaf/",
+     "subscribers_approx": 2700000
+    },
+    {
+     "handle": "@DeepPocketMonster",
+     "name": "Deep Pocket Monster",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@DeepPocketMonster/",
+     "subscribers_approx": 2400000
+    },
+    {
+     "handle": "@RealBreakingNate",
+     "name": "RealBreakingNate",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@RealBreakingNate/",
+     "subscribers_approx": 2100000
+    },
+    {
+     "handle": "@leonhart",
+     "name": "Leonhart",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@leonhart/",
+     "subscribers_approx": 2000000
+    }
+   ]
+  },
+  {
+   "sub_genre": "sports-general",
+   "big_creators": [
+    {
+     "handle": "@BlindSurfer",
+     "name": "Blind Surfer Pete Gustin",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@BlindSurfer/",
+     "subscribers_approx": 2520000
+    },
+    {
+     "handle": "@wsl",
+     "name": "World Surf League",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@wsl/",
+     "subscribers_approx": 1750000
+    },
+    {
+     "handle": "@JamieOBrienJOB",
+     "name": "Jamie O'Brien",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@JamieOBrienJOB/",
+     "subscribers_approx": 1376074
+    },
+    {
+     "handle": "@f2freestylers-ultimatesocc336",
+     "name": "F2Freestylers",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@f2freestylers-ultimatesocc336/",
+     "subscribers_approx": 13900000
+    },
+    {
+     "handle": "@unisport",
+     "name": "Unisport",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@unisport/",
+     "subscribers_approx": 5500000
+    },
+    {
+     "handle": "@AllAttack",
+     "name": "AllAttack",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@AllAttack/",
+     "subscribers_approx": 3929078
+    },
+    {
+     "handle": "@RickShielsPGA",
+     "name": "Rick Shiels Golf",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@RickShielsPGA/",
+     "subscribers_approx": 3090000
+    },
+    {
+     "handle": "@GoodGood",
+     "name": "Good Good",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@GoodGood/",
+     "subscribers_approx": 2180000
+    },
+    {
+     "handle": "@dannymaude",
+     "name": "Danny Maude",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@dannymaude/",
+     "subscribers_approx": 1740000
+    },
+    {
+     "handle": "@Wimbledon",
+     "name": "Wimbledon",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@Wimbledon/",
+     "subscribers_approx": 2674688
+    },
+    {
+     "handle": "@tennistv",
+     "name": "Tennis TV",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@tennistv/",
+     "subscribers_approx": 2210000
+    },
+    {
+     "handle": "@usopen",
+     "name": "US Open Tennis Championships",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@usopen/",
+     "subscribers_approx": 1889993
+    },
+    {
+     "handle": "@volleyballworld",
+     "name": "Volleyball World",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@volleyballworld/",
+     "subscribers_approx": 4730000
+    },
+    {
+     "handle": "@elevateyourselfofficial",
+     "name": "Elevate Yourself",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@elevateyourselfofficial/",
+     "subscribers_approx": 916000
+    },
+    {
+     "handle": "@MLB",
+     "name": "MLB",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@MLB/",
+     "subscribers_approx": 7500000
+    },
+    {
+     "handle": "@JomboyMedia",
+     "name": "Jomboy Media",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@JomboyMedia/",
+     "subscribers_approx": 2349654
+    },
+    {
+     "handle": "@BaseballDoesntExist",
+     "name": "Baseball Doesn't Exist",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@BaseballDoesntExist/",
+     "subscribers_approx": 1079557
+    },
+    {
+     "handle": "@RedBullSnow",
+     "name": "Red Bull Snow",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@RedBullSnow/",
+     "subscribers_approx": 1121613
+    },
+    {
+     "handle": "@SnowboardProCamp",
+     "name": "SnowboardProCamp",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@SnowboardProCamp/",
+     "subscribers_approx": 673044
+    },
+    {
+     "handle": "@CandideThovex",
+     "name": "Candide Thovex",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@CandideThovex/",
+     "subscribers_approx": 576024
+    },
+    {
+     "handle": "@STORROR",
+     "name": "STORROR",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@STORROR/",
+     "subscribers_approx": 11032613
+    },
+    {
+     "handle": "@ronniestreetstunts",
+     "name": "Ronnie Street Stunts",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@ronniestreetstunts/",
+     "subscribers_approx": 2457615
+    },
+    {
+     "handle": "@TappBrothers",
+     "name": "TappBrothers",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@TappBrothers/",
+     "subscribers_approx": 1196750
     }
    ]
   }

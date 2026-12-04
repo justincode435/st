@@ -814,6 +814,38 @@ function watchChannelsFile(baseUrl) {
 // ---------- API ----------
 // Anonymous voter cookie: no login. One browser = one voter identity
 // (cookie value + IP + user-agent, hashed). Set once, lasts a year.
+app.disable('x-powered-by');
+// Secure HTTP headers (Update 78) — set manually on EVERY response
+// (helmet is NOT a dependency). CSP still allows YouTube embeds,
+// AdSense placeholders, and the site's own scripts/styles; nothing else
+// external is loaded (all client fetches are same-origin /api/*, all
+// thumbnails come from i.ytimg.com). No upgrade-insecure-requests —
+// it would break local/scratch http testing. X-Frame-Options +
+// frame-ancestors 'self' so the site itself can't be framed by others.
+// Permissions-Policy disables the sensors/APIs the site never uses;
+// accelerometer/gyroscope/magnetometer are left alone so the YouTube
+// player is unaffected.
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=()');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Content-Security-Policy', [
+    "default-src 'self'",
+    "script-src 'self' https://pagead2.googlesyndication.com https://*.googlesyndication.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com https://*.googleusercontent.com https://www.youtube.com",
+    "media-src 'self' https://*.youtube.com https://*.googlevideo.com",
+    "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://*.youtube.com https://googleads.g.doubleclick.net https://*.googlesyndication.com",
+    "connect-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://*.googlesyndication.com",
+    "font-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ].join('; '));
+  next();
+});
 app.use((req, res, next) => {
   const cookies = parseCookies(req.headers.cookie || '');
   if (!cookies.st_voter) {
@@ -854,6 +886,25 @@ function lengthMatchesServer(seconds, selected) {
   });
 }
 
+// Multi-category (Update 79): a channel's lanes = primary sub_genre +
+// secondary_sub_genre (the existing convention, e.g. True Crime with
+// the Sarge) + additional_sub_genres (array, for a possible third
+// lane). A channel is listed under a second/third lane ONLY when it is
+// geared mostly toward that lane too — a passing mention does not
+// qualify (Justin's rule). ONE helper everywhere, so a multi-listed
+// channel matches a filter on ANY of its lanes and never appears twice
+// (every filter below is a predicate over videos/channels, and a
+// video belongs to exactly one channel).
+function channelSubGenres(c) {
+  if (!c) return [];
+  const out = [];
+  for (const g of [c.sub_genre, c.secondary_sub_genre, ...(c.additional_sub_genres || [])]) {
+    if (g && !out.includes(g)) out.push(g);
+  }
+  return out;
+}
+const channelMatchesGenreSet = (c, set) => channelSubGenres(c).some((g) => set.has(g)) || (c.genres || []).some((g) => set.has(g));
+
 app.get('/api/videos', (req, res) => {
   // Paginated feed (Update 64): ?limit= (default 30, max 100) &
   // ?offset= (default 0). The full video list is NEVER sent in one
@@ -889,10 +940,10 @@ app.get('/api/videos', (req, res) => {
   if (!channel && !q && !wantsShorts) {
     list = list.filter((v) => !(v.isShort || isShortVideo(v)));
   }
-  if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || (byId.get(v.channelId) || {}).sub_genre === genre);
+  if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || channelSubGenres(byId.get(v.channelId) || {}).includes(genre));
   if (genres) {
     const set = new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean));
-    if (set.size) list = list.filter((v) => { const c = byId.get(v.channelId) || {}; return set.has(c.sub_genre) || set.has(c.secondary_sub_genre); });
+    if (set.size) list = list.filter((v) => { const c = byId.get(v.channelId) || {}; return channelMatchesGenreSet(c, set) || (v.genres || []).some((g) => set.has(g)); });
   }
   if (channel) list = list.filter((v) => v.channelId === channel);
   const caps = [];
@@ -953,7 +1004,8 @@ app.get('/api/ratings', (req, res) => {
   const out = {};
   const ident = voterIdentity(req);
   for (const key of keys) {
-    if (!/^(video|channel):.+/.test(key)) continue;
+    // Update 78: strict key shapes (video: 11-char ID, channel: UC…).
+    if (!/^(video:[A-Za-z0-9_-]{11}|channel:UC[A-Za-z0-9_-]{22})$/.test(key)) continue;
     out[key] = ratingSummary(key, userVoteFor(ratings.items[key], ident));
   }
   res.json({ ratings: out, minVotesToShow: MIN_VOTES_TO_SHOW });
@@ -995,8 +1047,12 @@ app.post('/api/ratings/vote', async (req, res) => {
   let body = {};
   try { body = JSON.parse(req.body.toString('utf8') || '{}'); } catch (e) { return res.status(400).json({ error: 'invalid JSON body' }); }
   const kind = body.kind, id = String(body.id || ''), vote = body.vote;
-  if ((kind !== 'video' && kind !== 'channel') || !id || id.length > 100 || (vote !== 'up' && vote !== 'down')) {
-    return res.status(400).json({ error: 'need { kind: "video"|"channel", id, vote: "up"|"down" }' });
+  // Update 78: strict ID shapes — a video ID is exactly 11 YouTube
+  // base64 chars; a channel ID is UC + 22 chars. Anything else is
+  // rejected, so junk keys can't pollute the ratings store.
+  const idOk = kind === 'video' ? /^[A-Za-z0-9_-]{11}$/.test(id) : kind === 'channel' ? /^UC[A-Za-z0-9_-]{22}$/.test(id) : false;
+  if (!idOk || (vote !== 'up' && vote !== 'down')) {
+    return res.status(400).json({ error: 'need { kind: "video" (11-char id) | "channel" (UC… id), vote: "up"|"down" }' });
   }
   const key = `${kind}:${id}`;
   if (ratings.meta.admin[key] && ratings.meta.admin[key].frozen) {
@@ -1057,20 +1113,66 @@ app.post('/api/ratings/vote', async (req, res) => {
 // matches. Channels match on name, handle, sub-genre, genres, similar-to
 // big creators, blurb and why_similar; videos match on title, cleaned
 // description and channel name.
+// Search filters (Update 78 — same rules as /api/videos, applied to
+// BOTH the channel list and the video list, combined with the query):
+//  ?genre= / ?genres=a,b — category tokens (parent tokens expand to
+//    their subcategories client-side; here a channel matches when the
+//    token is any of its lanes (channelSubGenres) or one of its genres)
+//  ?subs=a,b / ?maxSubs= — subscriber cap (highest wins)
+//  ?length=0-120,120-300,... — video length ranges (videos with unknown
+//    duration are hidden when a length is selected; channels have no
+//    length, so this filters videos only)
+//  ?type=both|channels|videos — which sections to return (default both)
+//  ?sort=top — Top Rated (Wilson-smoothed, >= MIN_VOTES_TO_SHOW votes),
+//    same as /api/videos: only rated items, ranked best first
 app.get('/api/search', (req, res) => {
-  const q = String(req.query.q || '').trim().toLowerCase();
+  const q = String(req.query.q || '').trim().toLowerCase().slice(0, 200);
   if (!q) return res.json({ q: '', channels: [], videos: [] });
-  const chanHay = (c) => [c.name, c.handle, c.sub_genre, c.secondary_sub_genre, ...(c.genres || []), ...(c.similar_to || []), c.blurb, c.why_similar].filter(Boolean).join(' ').toLowerCase();
+  const type = ['channels', 'videos'].includes(req.query.type) ? req.query.type : 'both';
+  const sortTop = req.query.sort === 'top';
+  const chanHay = (c) => [c.name, c.handle, ...channelSubGenres(c), ...(c.genres || []), ...(c.similar_to || []), c.blurb, c.why_similar].filter(Boolean).join(' ').toLowerCase();
   // Graduated channels stay searchable (Update 63 final) — they match
   // here like any other channel, and the client shows their badge.
-  const matchedChannels = channels.filter((c) => chanHay(c).includes(q)).sort((a, b) => a.subscribers - b.subscribers).slice(0, 20);
+  let matchedChannels = channels.filter((c) => chanHay(c).includes(q));
   const allMatchedVideos = sortedVideos().filter((v) => (v.title + ' ' + (v.description || '') + ' ' + v.channelName).toLowerCase().includes(q));
+  let videos = allMatchedVideos;
+  // Category filter (Update 78): same predicates as /api/videos.
+  const genreSet = new Set([...String(req.query.genre || '').split(','), ...String(req.query.genres || '').split(',')].map((s) => s.trim()).filter(Boolean));
+  if (genreSet.size) {
+    matchedChannels = matchedChannels.filter((c) => channelMatchesGenreSet(c, genreSet));
+    videos = videos.filter((v) => { const c = byId.get(v.channelId) || {}; return [...genreSet].some((g) => (v.genres || []).includes(g)) || channelMatchesGenreSet(c, genreSet); });
+  }
+  // Subscriber cap (Update 78): highest cap wins, same as /api/videos.
+  const caps = [];
+  if (req.query.maxSubs) caps.push(Number(req.query.maxSubs));
+  if (req.query.subs) String(req.query.subs).split(',').map(Number).filter((n) => Number.isFinite(n) && n > 0).forEach((n) => caps.push(n));
+  if (caps.length) {
+    const cap = Math.max(...caps);
+    matchedChannels = matchedChannels.filter((c) => typeof c.subscribers === 'number' && c.subscribers <= cap);
+    videos = videos.filter((v) => typeof v.subscribers === 'number' && v.subscribers <= cap);
+  }
+  // Length filter (Update 78): videos only — channels have no duration.
+  if (req.query.length) {
+    const ranges = String(req.query.length).split(',').map((s) => s.trim()).filter((r) => LENGTH_RANGES_SERVER.includes(r));
+    if (ranges.length) videos = videos.filter((v) => lengthMatchesServer(v.durationSeconds, ranges));
+  }
+  // Top Rated sort (Update 78): Wilson-smoothed, rated items only.
+  if (sortTop) {
+    const vOrder = new Map(Object.entries(ratings.items).filter(([key, it]) => key.startsWith('video:') && (it.up + it.down) >= MIN_VOTES_TO_SHOW).map(([key, it]) => ({ id: key.slice(6), wilson: wilsonScore(it.up, it.down), total: it.up + it.down })).sort((a, b) => b.wilson - a.wilson || b.total - a.total).map((x, i) => [x.id, i]));
+    videos = videos.filter((v) => vOrder.has(v.videoId)).sort((a, b) => vOrder.get(a.videoId) - vOrder.get(b.videoId));
+    const cOrder = new Map(Object.entries(ratings.items).filter(([key, it]) => key.startsWith('channel:') && (it.up + it.down) >= MIN_VOTES_TO_SHOW).map(([key, it]) => ({ id: key.slice(8), wilson: wilsonScore(it.up, it.down), total: it.up + it.down })).sort((a, b) => b.wilson - a.wilson || b.total - a.total).map((x, i) => [x.id, i]));
+    matchedChannels = matchedChannels.filter((c) => cOrder.has(c.channel_id)).sort((a, b) => cOrder.get(a.channel_id) - cOrder.get(b.channel_id));
+  } else {
+    matchedChannels.sort((a, b) => a.subscribers - b.subscribers);
+  }
+  matchedChannels = matchedChannels.slice(0, 20);
   // Paginated videos (Update 64): ?limit= (default 30, max 100) &
   // ?offset= — search results load in chunks, like the main feed.
   const limit = Math.min(Math.max(parseInt(req.query.limit || '30', 10) || 30, 1), 100);
   const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
-  const matchedVideos = allMatchedVideos.slice(offset, offset + limit);
-  res.json({ q, channels: matchedChannels, videos: matchedVideos, totalChannels: matchedChannels.length, totalVideos: allMatchedVideos.length, offset, limit, hasMore: offset + matchedVideos.length < allMatchedVideos.length });
+  const matchedVideos = type === 'channels' ? [] : videos.slice(offset, offset + limit);
+  const outChannels = type === 'videos' ? [] : matchedChannels;
+  res.json({ q, type, channels: outChannels, videos: matchedVideos, totalChannels: outChannels.length, totalVideos: type === 'channels' ? 0 : videos.length, offset, limit, hasMore: type !== 'channels' && offset + matchedVideos.length < videos.length });
 });
 
 // GET /api/durations?ids=ID1,ID2 — durations AND view counts the server
@@ -1105,10 +1207,10 @@ app.get('/api/durations', (req, res) => {
 app.get('/api/shorts', async (req, res) => {
   let list = sortedVideos().filter((v) => v.isShort || isShortVideo(v));
   const { genre, genres, maxSubs, channel } = req.query;
-  if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || (byId.get(v.channelId) || {}).sub_genre === genre);
+  if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || channelSubGenres(byId.get(v.channelId) || {}).includes(genre));
   if (genres) {
     const set = new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean));
-    if (set.size) list = list.filter((v) => { const c = byId.get(v.channelId) || {}; return [...set].some((g) => (v.genres || []).includes(g) || c.sub_genre === g || c.secondary_sub_genre === g); });
+    if (set.size) list = list.filter((v) => { const c = byId.get(v.channelId) || {}; return channelMatchesGenreSet(c, set) || (v.genres || []).some((g) => set.has(g)); });
   }
   if (channel) list = list.filter((v) => v.channelId === channel);
   if (maxSubs) list = list.filter((v) => typeof v.subscribers === 'number' && v.subscribers <= Number(maxSubs));
@@ -1144,7 +1246,9 @@ app.get('/api/shorts/seen', async (req, res) => {
 app.post('/api/shorts/seen', async (req, res) => {
   let body = {};
   try { body = JSON.parse(req.body.toString('utf8') || '{}'); } catch (e) { return res.status(400).json({ error: 'invalid JSON body' }); }
-  const ids = Array.isArray(body.videoIds) ? body.videoIds.map(String).filter((id) => id.length <= 100) : [];
+  const ids = Array.isArray(body.videoIds) ? body.videoIds.map(String).filter((id) => /^[A-Za-z0-9_-]{11}$/.test(id)).slice(0, 500) : [];
+  // Update 78: server-side cap (500, matching the client) + strict
+  // 11-char video-ID shape, so junk IDs can't bloat the seen store.
   if (!ids.length) return res.status(400).json({ error: 'need { videoIds: [...] }' });
   const ident = voterIdentity(req);
   const n = await store.addSeen(ident.cookieHash, ident.ipHash, ids);
@@ -1288,7 +1392,12 @@ app.post('/api/suggest', async (req, res) => {
   // it gets a fake success and the suggestion is silently dropped.
   if (String(body.website || '').trim()) return res.json({ ok: true, message: 'Thanks — message received.' });
   const type = body.type === 'comment' ? 'comment' : body.type === 'bug' ? 'bug' : 'channel';
-  const clean = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+  // Update 78: strip any HTML tags at ingest (defence in depth — the
+  // admin page already escapes every user field at render with esc(),
+  // so stored XSS was already mitigated there; this keeps markup out of
+  // the stored values entirely). Control characters are stripped too.
+  const stripTags = (s) => String(s).replace(/<[^>]*>/g, '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
+  const clean = (v, max) => stripTags(v == null ? '' : v).trim().slice(0, max);
   // Update 70: channel_name is only ever sent by an old cached client —
   // stored if present, never required or used for validation/dedupe.
   const channelName = clean(body.channel_name, 120);
@@ -1304,8 +1413,7 @@ app.post('/api/suggest', async (req, res) => {
     if (genre) {
       const known = new Set();
       for (const c of channels) {
-        if (c.sub_genre) known.add(c.sub_genre);
-        if (c.secondary_sub_genre) known.add(c.secondary_sub_genre);
+        for (const g of channelSubGenres(c)) known.add(g);
         for (const g of c.genres || []) known.add(g);
       }
       if (!known.has(genre)) return res.status(400).json({ error: 'unknown category — pick one from the list' });
@@ -1382,11 +1490,32 @@ function isAdmin(req) {
   if (exp < Date.now()) { adminSessions.delete(cookies.st_admin); return false; }
   return true;
 }
+// Admin login rate limit (Update 78): max 10 FAILED attempts per IP
+// per 15 minutes, then 429. A successful login clears the count, so a
+// typo-heavy but legitimate login isn't locked out. In-memory only — a
+// restart resets it (acceptable for a single-admin site).
+const loginAttempts = new Map(); // ipHash -> { fails, firstFailMs }
+function loginRateLimited(ipHash) {
+  const now = Date.now();
+  const rec = loginAttempts.get(ipHash);
+  if (!rec) return false;
+  if (now - rec.firstFailMs > 15 * 60 * 1000) { loginAttempts.delete(ipHash); return false; }
+  return rec.fails >= 10;
+}
+function recordLoginFail(ipHash) {
+  const now = Date.now();
+  const rec = loginAttempts.get(ipHash);
+  if (!rec || now - rec.firstFailMs > 15 * 60 * 1000) loginAttempts.set(ipHash, { fails: 1, firstFailMs: now });
+  else rec.fails++;
+}
 app.post('/api/admin/login', async (req, res) => {
   if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'admin is disabled — set ADMIN_PASSWORD in Render > Environment (see README "Suggestions")' });
   let body = {};
   try { body = JSON.parse(req.body.toString('utf8') || '{}'); } catch (e) { return res.status(400).json({ error: 'invalid JSON body' }); }
-  if (String(body.password || '') !== ADMIN_PASSWORD) return res.status(401).json({ error: 'wrong password' });
+  const ident = voterIdentity(req);
+  if (loginRateLimited(ident.ipHash)) return res.status(429).json({ error: 'too many failed logins — wait 15 minutes and try again' });
+  if (String(body.password || '') !== ADMIN_PASSWORD) { recordLoginFail(ident.ipHash); return res.status(401).json({ error: 'wrong password' }); }
+  loginAttempts.delete(ident.ipHash);
   const token = crypto.randomBytes(24).toString('hex');
   adminSessions.set(token, Date.now() + 24 * 60 * 60 * 1000);
   res.setHeader('Set-Cookie', `st_admin=${token}; Path=/; Max-Age=86400; SameSite=Lax; HttpOnly`);
@@ -1467,6 +1596,7 @@ app.get('/watch/:videoId', (req, res) => res.sendFile(path.join(__dirname, 'publ
 app.get('/channel/:channelId', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/shorts', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/about', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/privacy', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/search', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 // Private admin list (Update 47 + 49) — serves public/admin.html. The page
 // itself only shows a login form until /api/admin/login succeeds; the

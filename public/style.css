@@ -12,6 +12,9 @@ body{margin:0;font-family:Roboto,Arial,Helvetica,sans-serif;background:var(--bg)
 .wordmark-tube{color:var(--accent)}
 .search{flex:1;display:flex}.search input{flex:1;max-width:560px;margin:0 auto;padding:9px 14px;border:1px solid var(--border);border-radius:20px;background:var(--bg);color:var(--text);font-size:15px}
 .theme-btn{background:var(--chip);border:1px solid var(--border);border-radius:50%;width:36px;height:36px;cursor:pointer;font-size:16px}
+/* Mobile search icon (Update 79): hidden on desktop — only shown at
+   <=640px, where the full search bar cannot fit the one-line header. */
+.search-icon-btn{display:none}
 main{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
 .layout{display:flex;gap:20px;max-width:1440px;margin:0 auto;align-items:flex-start}
 .layout main{flex:1;min-width:0}
@@ -26,10 +29,18 @@ main{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
 .featured h2{margin:0 0 8px;font-size:18px}
 .featured h3{margin:0 0 6px}
 .featured p{margin:6px 0;line-height:1.55}
+/* Featured pick in the sidebar (Update 80): same card as the old
+   top-of-feed version, sized to the 300px sidebar like the About box.
+   The sidebar is hidden by the Update 79 feed-wide rule once the
+   visitor scrolls past it on desktop, so the pick goes with the
+   About box — it is visible at the top of the feed, not while
+   scrolled deep. On mobile the sidebar stacks below the feed. */
+.featured-sidebar h2{font-size:16px}
+.featured-sidebar h3{font-size:15px}
+.featured-sidebar .chip{margin:2px 4px 2px 0}
 .channel-header{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
 .channel-header h1{margin:0 0 6px}
 @media(max-width:900px){.layout{flex-direction:column}.sidebar{width:100%;padding:0 20px 20px}}
-.tagline{color:var(--muted);margin:4px 0 14px}
 .filters{margin-bottom:16px}
 .filter-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .chip{border:1px solid var(--border);background:var(--chip);color:var(--text);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:14px}
@@ -39,6 +50,18 @@ select{padding:7px;border-radius:8px;border:1px solid var(--border);background:v
 .refresh{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 12px;cursor:pointer}
 .status{color:var(--muted);font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+/* Update 79: desktop main feed goes full-width once the visitor has
+   scrolled past the sidebar (About box + ad + New here box). Beside
+   the 300px sidebar the grid is 3 videos wide (auto-fill at ~280px);
+   with the sidebar hidden it becomes exactly 4 wide, using the freed
+   space. Desktop only (min-width 901px) — mobile stacks the sidebar
+   below the feed and is unchanged. The class is toggled by
+   syncFeedWide() in app.js; the grid rule covers both the videos tab
+   and the channels tab. */
+@media(min-width:901px){
+  .layout.feed-wide .sidebar{display:none}
+  .layout.feed-wide #videoGrid,.layout.feed-wide #channelGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer}
 .card img.thumb{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
 .card-body{padding:10px 12px}
@@ -59,7 +82,53 @@ select{padding:7px;border-radius:8px;border:1px solid var(--border);background:v
 .back{background:var(--chip);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 12px;cursor:pointer;margin-bottom:12px}
 footer{border-top:1px solid var(--border);padding:16px 20px;color:var(--muted);font-size:13px;text-align:center}
 footer a{color:var(--muted)}
-@media(max-width:640px){.topbar{flex-wrap:wrap}.search{order:3;flex-basis:100%}}
+@media(max-width:640px){
+  /* Update 77: the whole top row must fit on ONE line on mobile —
+     logo + Shorts + Contact us + theme toggle. Root cause: at 16px
+     gaps + 20px padding + 20px logo + 36px toggle the row was ~420px
+     wide on a ~390px phone, so flex-wrap pushed the toggle onto a
+     second line. Tighten gaps/padding/fonts and shrink the toggle so
+     the four items fit; nothing is dropped or hidden. The search keeps
+     its own full-width row below (order 3).
+     Measured live (Chromium, 2026-12-04): at 390px the row fits;
+     at 360px it was still 355px vs 336px available, so the ≤640px
+     tier below is tighter still (gap 6, 16px logo, 15px nav). */
+  .topbar{flex-wrap:wrap;gap:5px;padding:8px 8px}
+  .logo{font-size:16px;gap:5px;flex-shrink:0}
+  .logo-tv{height:18px}
+  .nav-link{padding:8px 5px;font-size:15px;flex-shrink:0}
+  /* .suggest-btn sets font:inherit in the base rules (later in the
+     file), which beats .nav-link at the same specificity — target it
+     directly so Contact us actually shrinks on mobile. */
+  .nav-link.suggest-btn{font-size:15px}
+  .theme-btn{width:30px;height:30px;font-size:14px;flex-shrink:0}
+  /* Update 79: the full search bar leaves the one-line header on
+     mobile — it is hidden, and the compact search icon (same 30px
+     circle as the toggle) sits in the row instead. Tapping the icon
+     adds .search-open to the topbar, which shows the SAME search field
+     as a dropdown below the bar (same input, suggestions and handlers
+     — no second input). The overlay is absolute, so the header stays
+     one line tall while it is open. */
+  .search-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--chip);color:var(--text);cursor:pointer;flex-shrink:0}
+  .search-icon-btn svg{width:15px;height:15px}
+  .search{display:none}
+  .topbar.search-open .search{display:flex;position:absolute;top:100%;left:0;right:0;padding:8px 10px;background:var(--surface);border-bottom:1px solid var(--border);box-shadow:var(--shadow);z-index:30}
+  .search input{min-width:0}
+}
+@media(max-width:360px){
+  /* Smallest phones (360px and under): squeeze a little more so the
+     same four items still fit on one line. Measured: at 320px the row
+     was still ~338px vs 304px available, mostly the Contact us button
+     (its font:inherit kept it at 16px) — the tighter type below plus
+     the .suggest-btn override above closes the gap. */
+  .topbar{gap:3px;padding:8px 6px}
+  .logo{font-size:14px;gap:4px}
+  .logo-tv{height:16px}
+  .nav-link{padding:8px 3px;font-size:14px}
+  .nav-link.suggest-btn{font-size:14px}
+  .theme-btn{width:28px;height:28px}
+  .search-icon-btn{width:26px;height:26px}
+}
 .rating{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
 .rating-label{font-weight:600}
 .rate-btn{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 14px;font-size:15px;cursor:pointer}
@@ -95,6 +164,19 @@ footer a{color:var(--muted)}
 .suggest-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:10px 14px;border:none;background:none;color:var(--text);cursor:pointer;font-size:15px}
 .suggest-item:hover{background:var(--surface-muted)}
 .suggest-all{border-top:1px solid var(--border);color:var(--accent)}
+/* Search-type selector (Update 78): a small button built into the search
+   bar, left of the input — "Both" / "Channels" / "Videos". Opens a
+   dropdown with "Channels and videos" (default), "Channels only",
+   "Videos only". Applies to the results page and to live suggestions. */
+.search-type-wrap{position:relative;flex-shrink:0;display:flex;align-items:center}
+.search-type-btn{padding:9px 10px;border:1px solid var(--border);border-right:none;border-radius:20px 0 0 20px;background:var(--surface-muted);color:var(--text);font-size:14px;white-space:nowrap;cursor:pointer}
+.search-type-btn:hover{background:var(--surface)}
+.search-type-btn[aria-expanded="true"]{background:var(--surface)}
+.search-type-wrap + #searchInput{border-radius:0 20px 20px 0}
+.search-type-menu{position:absolute;top:calc(100% + 4px);left:0;min-width:190px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);z-index:60;overflow:hidden}
+.search-type-menu button{display:block;width:100%;text-align:left;padding:10px 14px;border:none;background:none;color:var(--text);cursor:pointer;font-size:15px}
+.search-type-menu button:hover{background:var(--surface-muted)}
+.search-type-menu button[aria-checked="true"]{font-weight:700;color:var(--accent)}
 /* Database setup banner (Update 28) — reminder only, never a gate. */
 .db-banner{background:#fff8e1;border-bottom:1px solid #f0c36d;color:#5d4037;font-size:14px;padding:10px 20px}
 .db-banner summary{cursor:pointer;list-style:none}
@@ -111,8 +193,15 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 .suggest-btn{background:none;border:none;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
 .suggest-icon{height:16px;width:16px;flex-shrink:0}
 
-/* Setup banner, two items (Updates 28 + 48). The container is the
-   yellow bar; each item is a <details> that hides itself once done. */
+/* Setup banner (Updates 28 + 48, consolidated Update 78). The container
+   is ONE yellow bar; clicking it expands a dropdown listing every
+   reminder item. Each item is a <details> that hides itself once done
+   (except About, which only Justin dismisses by hand, and Promotion /
+   Reddit, which never hide). When zero setup items remain, the whole
+   bar hides. */
+.db-banner-toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:0;border:none;background:none;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.db-banner-arrow{font-size:13px;flex-shrink:0}
+.db-banner-list{margin-top:8px}
 .db-banner-title{font-weight:700;margin:0}
 .db-banner details{margin-top:6px}
 .db-banner details summary{font-weight:600}
@@ -132,8 +221,12 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 .modal-box{position:relative;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);max-width:520px;width:100%;max-height:82vh;overflow:auto;padding:20px 22px;box-sizing:border-box}
 .modal-box h2{margin:0 0 12px;font-size:20px}
 .modal-close{position:absolute;top:10px;right:12px;background:none;border:none;font-size:18px;cursor:pointer;color:var(--muted);padding:6px}
-.suggest-tabs{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px;font-weight:600}
-.suggest-tabs label{cursor:pointer}
+/* Update 78: the three Contact Us options stack VERTICALLY (one per
+   line, in order: suggest a channel, comment, report an issue) — the
+   old row layout let "Report an issue / bug" wrap off to the right of
+   "Make a comment / suggestion". */
+.suggest-tabs{display:flex;flex-direction:column;gap:10px;flex-wrap:nowrap;margin-bottom:14px;font-weight:600}
+.suggest-tabs label{cursor:pointer;display:flex;align-items:center;gap:6px}
 .form-label{display:block;margin-bottom:12px;font-weight:600;font-size:14px}
 .form-label input,.form-label select,.form-label textarea{display:block;width:100%;margin-top:5px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;box-sizing:border-box}
 .form-hint{font-weight:400;color:var(--muted);font-size:13px}
@@ -168,27 +261,50 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 .short-info a{color:#fff}
 .short-info .short-rating{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);padding:8px 10px;margin:8px 0;font-size:13px}
 .short-info .short-rating .rate-btn{padding:4px 10px;font-size:13px}
-/* Fullscreen Shorts (Update 69): the button puts #shortsWrap (feed +
-   nav) on screen via the Fullscreen API. In fullscreen the feed is
-   the whole viewport, the header/sidebar vanish (they are outside the
-   wrapper), and the nav buttons stay visible because they live INSIDE
-   the wrapper. Esc or the button exits; JS re-scrolls to the current
-   Short since the feed height changes. */
-.shorts-wrap:fullscreen{background:#000;border-radius:0}
-.shorts-wrap:fullscreen .shorts-feed{height:100dvh;min-height:0;border-radius:0}
-.shorts-wrap:fullscreen .short-item{padding:0}
-.shorts-wrap:fullscreen .short-player{border-radius:0}
-.shorts-wrap:fullscreen .shorts-nav{right:24px}
-.shorts-wrap:-webkit-full-screen{background:#000}
-.shorts-wrap:-webkit-full-screen .shorts-feed{height:100vh;min-height:0;border-radius:0}
+/* Shorts near-fullscreen (Update 77) — OUR OWN fullscreen, NOT the
+   browser / YouTube native fullscreen. Root cause of the live bug:
+   native fullscreen hands the video to the YouTube iframe, which traps
+   it — wheel, arrow keys, the on-screen buttons and swipe all stop
+   reaching SmallTube, so the viewer cannot move to the next Short.
+   Instead the .shorts-full class expands #shortsWrap itself to fill
+   almost the whole viewport (fixed, with a small inset + border/frame
+   so it is clearly our player, not the browser's native fullscreen).
+   The feed, its wheel/scroll handlers, the document key handler and
+   the nav buttons are the SAME elements and the SAME code path as the
+   normal panel, so all four navigation modes keep working. Esc or the
+   button exits; JS re-scrolls to the current Short on enter/exit since
+   the feed height changes. No requestFullscreen is called anywhere for
+   Shorts, and the Shorts iframes no longer carry allowfullscreen, so
+   YouTube's own fullscreen button is not offered either. */
+.shorts-wrap.shorts-full{position:fixed;inset:6px;z-index:100;background:#000;border:1px solid #444;border-radius:12px;padding:6px;box-sizing:border-box;display:flex;flex-direction:column}
+.shorts-wrap.shorts-full .shorts-feed{flex:1;height:auto;min-height:0;border-radius:8px}
+.shorts-wrap.shorts-full .short-item{padding:0}
+.shorts-wrap.shorts-full .short-player{border-radius:8px}
+.shorts-wrap.shorts-full .shorts-nav{right:30px}
+body.shorts-full-active{overflow:hidden}
 .shorts-nav{position:fixed;right:24px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:20}
 .shorts-nav button{width:48px;height:48px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:20px;cursor:pointer}
 .shorts-end{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;text-align:center;margin-top:16px}
 .shorts-end h2{margin:0 0 12px;font-size:18px}
 @media(max-width:900px){
-  .short-item{flex-direction:column;gap:8px;padding:8px}
-  .short-player{height:80%;width:auto;max-width:100%}
-  .short-info{width:100%;max-width:420px}
+  .short-item{flex-direction:column;gap:8px;padding:8px;position:relative} /* relative: anchors the overlaid .short-info below */
+  /* Update 77 — mobile player size (live bug: the video was only ~51%
+     of viewport height / ~31% of screen area at 390px, 45% / 24% at
+     360px — "about a quarter of the screen"). Root cause: the info
+     panel below the player is ~180px tall, so in the column layout it
+     competes with the player for the item's height and flex-shrink
+     squeezes the player from 80% down to ~68%. Fix: the info becomes
+     an overlay at the bottom of the video (the standard mobile-Shorts
+     pattern, like TikTok/YouTube), so the player can be 100% of the
+     item — about 75dvh tall, same immersive sizing as desktop — with
+     the Categories toolbar still visible above the feed. The overlay
+     itself ignores pointer events (clicks on empty overlay area reach
+     the YouTube controls underneath); its links and rating buttons
+     re-enable them so they stay clickable. Desktop is unchanged
+     (info stays beside the player). */
+  .short-player{height:100%;width:auto;max-width:100%}
+  .short-info{position:absolute;left:12px;right:12px;bottom:12px;width:auto;max-width:520px;pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0));padding:32px 12px 10px;border-radius:0 0 12px 12px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+  .short-info a,.short-info button,.short-info .rating{pointer-events:auto}
   .shorts-nav{right:12px}
   .shorts-feed{height:calc(100dvh - 180px);min-height:520px}
 }
@@ -196,10 +312,10 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
    Shorts forces a full-screen video with no category access. Here the
    player is three quarters of the viewport on landing (75dvh), with the
    Categories + Filters toolbar still listed at the top, and the
-   fullscreen button still there for true fullscreen. The big title,
-   the long detection note, the seen line, the setup banner and the top
-   ad are hidden while watching Shorts — the toolbar stays, and the
-   site header stays so the logo still goes home. The replay note is
+   fullscreen button still there for our own near-fullscreen (Update 77).
+   The big title, the long detection note, the seen line, the setup banner
+   and the top ad are hidden while watching Shorts — the toolbar stays, and
+   the site header stays so the logo still goes home. The replay note is
    NOT hidden (its Back button is the way out of replay mode). */
 body.shorts-immersive #dbBanner{display:none}
 body.shorts-immersive #topAdBanner{display:none}
