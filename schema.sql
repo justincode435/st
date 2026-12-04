@@ -64,12 +64,23 @@ CREATE INDEX IF NOT EXISTS votes_user_id_idx ON votes (user_id);
 
 CREATE TABLE IF NOT EXISTS durations (
   video_id TEXT PRIMARY KEY,
-  seconds INTEGER NOT NULL CHECK (seconds > 0),
+  -- Update 71: seconds is nullable now — a video can have a view count
+  -- before its duration is known (and vice versa). CHECK still forbids
+  -- seconds <= 0; NULL passes a CHECK, so only the NOT NULL had to go.
+  seconds INTEGER CHECK (seconds IS NULL OR seconds > 0),
   source TEXT,                         -- 'api' | 'page'
   fetched_at TIMESTAMPTZ,
   failures INTEGER NOT NULL DEFAULT 0,
-  last_tried_at TIMESTAMPTZ
+  last_tried_at TIMESTAMPTZ,
+  views BIGINT CHECK (views IS NULL OR views >= 0),
+  views_source TEXT,                   -- 'api' | 'page'
+  views_fetched_at TIMESTAMPTZ
 );
+-- Update 71: migrate databases created before view counts existed.
+ALTER TABLE durations ADD COLUMN IF NOT EXISTS views BIGINT;
+ALTER TABLE durations ADD COLUMN IF NOT EXISTS views_source TEXT;
+ALTER TABLE durations ADD COLUMN IF NOT EXISTS views_fetched_at TIMESTAMPTZ;
+ALTER TABLE durations ALTER COLUMN seconds DROP NOT NULL;
 
 CREATE TABLE IF NOT EXISTS ip_day (
   day DATE NOT NULL,
@@ -117,16 +128,17 @@ CREATE INDEX IF NOT EXISTS seen_shorts_viewer_idx ON seen_shorts (viewer_hash);
 -- DISCORD_WEBHOOK_URL is set in Render.
 CREATE TABLE IF NOT EXISTS suggestions (
   id SERIAL PRIMARY KEY,
-  type TEXT NOT NULL CHECK (type IN ('channel', 'comment')),
-  channel_name TEXT,                 -- suggested channel name (if given)
+  type TEXT NOT NULL CHECK (type IN ('channel', 'comment', 'bug')),
+  channel_name TEXT,                 -- only from old cached clients (Update 70 removed the name field)
   channel_url TEXT,                  -- handle or YouTube URL (if given)
   genre TEXT,                        -- sub-genre from the site taxonomy
-  message TEXT,                      -- "why it fits" / general comment
+  message TEXT,                      -- "why it fits" / general comment / bug description
+  where_happened TEXT,               -- Update 70: bug report's "Where it happened" (page / video / link)
   name TEXT,                         -- visitor name (optional)
   email TEXT,                        -- visitor contact email (optional)
   ip_hash TEXT,                      -- SHA-256 hash of the sender IP (never the raw IP)
-  channel_key TEXT,                  -- Update 65: normalised suggested-channel identity
-                                     -- ('uc:<UC id>' | 'handle:<lower handle>' | 'name:<normalised name>')
+  channel_key TEXT,                  -- Update 65, reworked Update 70: normalised suggested-channel identity
+                                     -- ('uc:<UC id>' | 'handle:<lower handle>') — from the URL only, never the name
   cookie_hash TEXT,                  -- Update 65: SHA-256 hash of the sender's st_voter cookie (never the raw cookie)
   subs_check INTEGER,                -- server-checked sub count, NULL = not checked (Justin verifies by hand)
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'reviewed')),
@@ -142,6 +154,15 @@ CREATE INDEX IF NOT EXISTS suggestions_created_idx ON suggestions (created_at DE
 -- status <> 'rejected') and answers with the friendly message instead.
 ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS channel_key TEXT;
 ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS cookie_hash TEXT;
+-- Update 70: migrate databases created before 'bug' / where_happened
+-- existed. The type CHECK cannot be altered by ADD COLUMN, so a
+-- pre-Update-70 table still rejects 'bug' rows at the CHECK level;
+-- Postgres databases created before Update 70 need this one manual
+-- step in the Neon SQL Editor (new databases get the CHECK above):
+--   ALTER TABLE suggestions DROP CONSTRAINT suggestions_type_check;
+--   ALTER TABLE suggestions ADD CONSTRAINT suggestions_type_check
+--     CHECK (type IN ('channel', 'comment', 'bug'));
+ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS where_happened TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS suggestions_channel_person_idx
   ON suggestions (channel_key, ip_hash)
   WHERE channel_key IS NOT NULL AND status <> 'rejected';

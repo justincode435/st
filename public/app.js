@@ -2,7 +2,7 @@ let allVideos = [], allChannels = [], activeTab = 'videos';
 // Clean toolbar state (Update 53): multi-select genre + subscriber sets.
 // Empty = no filtering. Feed selections live in memory (only length is in
 // the URL, per Update 51); /shorts selections live in the URL (Update 40).
-const feedGenres = new Set(); // sub-genre values, e.g. 'true-crime-interrogation'
+const feedGenres = new Set(); // Category tokens (Update 76): sub-genre slugs, e.g. 'true-crime-interrogation', and parent tokens, e.g. 'parent:rc' (a parent token means every subcategory under that parent; both count as 1 toward the Categories button total)
 const feedSubs = new Set(); // subscriber "up to" caps, e.g. 10000, 250000
 const shortsGenres = new Set();
 const shortsSubs = new Set();
@@ -14,6 +14,9 @@ const MIN_VOTES = 10; // % liked only shows at/above this (server enforces the s
 
 const $ = (id) => document.getElementById(id);
 const fmtSubs = (n) => n >= 1000 ? (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1).replace(/\.0$/, '') + 'K' : String(n);
+// Update 71 — view counts: exact counts with commas ("12,345 views"),
+// never abbreviated, never invented. Unknown (null) = not shown, never 0.
+const fmtViews = (n) => Number(n).toLocaleString('en-US') + (Number(n) === 1 ? ' view' : ' views');
 const timeAgo = (d) => { if (!d) return ''; const s = (Date.now() - new Date(d)) / 1000; if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' hours ago'; const days = Math.round(s / 86400); return days === 1 ? '1 day ago' : days + ' days ago'; };
 function navigate(path) { history.pushState({}, '', path); route(); }
 const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -58,6 +61,7 @@ let feedHasMore = true;
 let feedLoading = false;
 let feedTotal = 0;
 let feedGraduatedOnly = false; // Filters panel: "Graduated channels only"
+let feedShowShorts = false; // Filters panel: "Show Shorts" — main feed default is OFF (Update 69b): long-form only unless opted in
 let channelVideos = []; // current channel page's accumulated videos
 let channelOffset = 0;
 let channelHasMore = true;
@@ -91,12 +95,63 @@ function descPreview(text) {
   if (words.length <= 10) return words.join(' ');
   return words.slice(0, 10).join(' ') + ' …';
 }
-function expandableDescHtml(v) {
-  const full = descTextFor(v);
+function expandableDescHtmlForText(full) {
   if (!full) return '';
-  const words = full.split(/\s+/).filter(Boolean);
+  const words = String(full).split(/\s+/).filter(Boolean);
   if (words.length <= 10) return `<p class="desc">${escapeHtml(full)}</p>`;
-  return `<p class="desc"><span class="desc-preview">${escapeHtml(descPreview(full))}</span><span class="desc-full hidden">${escapeHtml(full)}</span> <button type="button" class="desc-toggle" aria-expanded="false" aria-label="Expand description">▸</button></p>`;
+  // Update 71: a clearly clickable control — "Show more" text plus a
+  // larger chevron, on a real button-sized tap target (see .desc-toggle
+  // in style.css). Same behaviour: preview ~10 words, click expands to
+  // the full description, click again collapses; the delegated click
+  // handler below flips the label and chevron.
+  return `<p class="desc"><span class="desc-preview">${escapeHtml(descPreview(full))}</span><span class="desc-full hidden">${escapeHtml(full)}</span> <button type="button" class="desc-toggle" aria-expanded="false" aria-label="Expand description"><span class="desc-toggle-label">Show more</span> <span class="desc-chevron" aria-hidden="true">▸</span></button></p>`;
+}
+function expandableDescHtml(v) {
+  return expandableDescHtmlForText(descTextFor(v));
+}
+// ---------- Watch-page single description (Update 71) ----------
+// The watch page shows EXACTLY ONE description block. Previously
+// watchAbout printed "About {channel}:" + the channel blurb AND
+// watchDesc fell back to the same blurb when the video had no RSS
+// description, so the channel text appeared twice. Rule:
+//  - video has its own RSS description -> show it once, heading
+//    "Actual video description" (Update 71 follow-up: renamed from
+//    "About this video").
+//  - video description is identical / near-identical to the channel
+//    blurb, or contains it verbatim -> it IS the channel text, so show
+//    it once under "About {channel}" instead (never render both).
+//  - video has no description -> show the channel blurb once, heading
+//    "About {channel}".
+//  - neither exists -> no description block. Nothing is invented.
+function normDescText(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+}
+function descDuplicatesBlurb(videoDesc, blurb) {
+  const a = normDescText(videoDesc), b = normDescText(blurb);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.includes(b) || b.includes(a)) return true; // blurb verbatim inside the video description (or vice versa)
+  // Near-identical: word overlap (Jaccard) >= 0.8. Length alone is NOT
+  // enough — two different texts of similar length must not count.
+  const setA = new Set(a.split(' ')), setB = new Set(b.split(' '));
+  let inter = 0;
+  setA.forEach((w) => { if (setB.has(w)) inter++; });
+  const union = setA.size + setB.size - inter;
+  return union > 0 && inter / union >= 0.8;
+}
+function watchDescHtml(v, ch) {
+  const videoDesc = (v.description || '').trim();
+  const blurb = ((ch && (ch.blurb || ch.description)) || '').trim();
+  if (videoDesc && descDuplicatesBlurb(videoDesc, blurb)) {
+    return `<h2>About ${escapeHtml(ch.name)}</h2>` + expandableDescHtmlForText(videoDesc);
+  }
+  if (videoDesc) {
+    return `<h2>Actual video description</h2>` + expandableDescHtmlForText(videoDesc);
+  }
+  if (blurb) {
+    return `<h2>About ${escapeHtml(ch.name)}</h2>` + expandableDescHtmlForText(blurb);
+  }
+  return '';
 }
 
 // ---------- SmallTube ratings ----------
@@ -131,7 +186,6 @@ async function mountRating(container, kind, id, label) {
       <button class="rate-btn${r.userVote === 'up' ? ' active' : ''}" data-vote="up" aria-label="Thumbs up">👍 ${r.up}</button>
       <button class="rate-btn${r.userVote === 'down' ? ' active' : ''}" data-vote="down" aria-label="Thumbs down">👎 ${r.down}</button>
       <span class="rating-text">${escapeHtml(r.display ? `${r.pct}% liked · ${r.total} votes` : ratingLine(r))}</span>
-      <span class="rating-text">1 vote per IP address.</span>
       ${r.frozen ? '<span class="rating-text">Voting frozen on this item.</span>' : ''}`;
     container.querySelectorAll('.rate-btn').forEach((b) => b.onclick = async (e) => {
       e.stopPropagation();
@@ -220,7 +274,7 @@ async function showSearch(q) {
   const noResults = !d.channels.length && !d.totalVideos;
   $('searchEmpty').classList.toggle('hidden', !noResults);
   $('searchEmpty').innerHTML = noResults
-    ? `No creators found for "${escapeHtml(q)}" — try a genre filter instead. <button class="chip" id="searchEmptyBtn">Browse all videos →</button>`
+    ? `No creators found for "${escapeHtml(q)}" — try a category filter instead. <button class="chip" id="searchEmptyBtn">Browse all videos →</button>`
     : '';
   const eb = $('searchEmptyBtn'); if (eb) eb.onclick = () => { $('searchInput').value = ''; navigate('/'); };
   $('searchChannelsTitle').classList.toggle('hidden', !d.channels.length);
@@ -254,21 +308,42 @@ async function applyTopSort() {
 // Render, never in GitHub). Reminder only, never a gate:
 // everything works without any of them. No dismiss button on purpose — a
 // casual dismiss must not hide a reminder while setup is still missing.
+// 6. Promotion (dbBannerPromote) — a standing reminder about sharing new
+// categories in their niche communities and reaching out to featured
+// creators. It never auto-hides, and it keeps the banner up even once
+// all five setup items are done. 7. Reddit (dbBannerReddit) — same kind
+// of standing reminder, specifically about posting each category in the
+// subreddit for that niche.
 function showDbBanner(h) {
   const banner = $('dbBanner');
   if (!banner) return;
   const dbDone = h.db === 'postgres' && h.dbOk;
   const notifyDone = !!h.notificationsConfigured;
   const secretsDone = !!h.adminEnabled && !!h.websubSecretConfigured;
+  const apiKeyDone = !!h.apiKeyConfigured; // Update 71: 4th banner item
+  const adsenseDone = !!h.adsenseConfigured; // AdSense banner item: publisher ID set in Render
   $('dbBannerDb').classList.toggle('hidden', dbDone);
   $('dbBannerNotify').classList.toggle('hidden', notifyDone);
   $('dbBannerSecrets').classList.toggle('hidden', secretsDone);
-  if (dbDone && notifyDone && secretsDone) { banner.classList.add('hidden'); return; }
+  $('dbBannerApiKey').classList.toggle('hidden', apiKeyDone);
+  $('dbBannerAdsense').classList.toggle('hidden', adsenseDone);
+  $('dbBannerPromote').classList.remove('hidden'); // Promotion reminder: never auto-hides — Justin's standing reminder, on his own terms
+  $('dbBannerReddit').classList.remove('hidden'); // Reddit reminder: never auto-hides either
+  const titleEl = $('dbBannerTitle');
+  if (dbDone && notifyDone && secretsDone && apiKeyDone && adsenseDone) {
+    // All setup done — the banner stays up for the promotion reminder only
+    titleEl.textContent = '⚠ SmallTube — a reminder for later:';
+    banner.classList.remove('hidden');
+    return;
+  }
   banner.classList.remove('hidden');
+  titleEl.innerHTML = '⚠ Finish setting up SmallTube — <span id="setupRemaining"></span>';
   const left = [];
   if (!dbDone) left.push('database');
   if (!notifyDone) left.push('suggestion notifications');
   if (!secretsDone) left.push('secrets');
+  if (!apiKeyDone) left.push('YouTube API key');
+  if (!adsenseDone) left.push('AdSense setup');
   $('setupRemaining').textContent = left.length === 1 ? left[0] + ' left:' : left.length + ' things left:';
   const err = $('dbBannerError');
   if (h.dbConfigured && h.dbError && !dbDone) {
@@ -279,10 +354,11 @@ function showDbBanner(h) {
   }
 }
 
-// ---------- Suggest modal (Update 47) ----------
-// Header Suggest button -> modal with two options (radio tabs): suggest
-// a channel, or leave a comment. Submits to POST /api/suggest; on
-// success shows the Thanks panel. Nothing here is published publicly.
+// ---------- Contact us modal (Update 47, reworked + renamed Update 70) ----------
+// Header Contact us button -> modal with three options (radio tabs): suggest
+// a channel (YouTube URL only — no channel-name field), leave a comment,
+// or report an issue / bug. Submits to POST /api/suggest; on success
+// shows the Thanks panel. Nothing here is published publicly.
 function buildSuggestGenreOptions() {
   const sel = $('suggestGenre');
   if (!sel) return;
@@ -290,7 +366,7 @@ function buildSuggestGenreOptions() {
   // (Update 42): options come from channels.json, so a genre picked here
   // means the same thing everywhere else on the site.
   const subs = [...new Set(allChannels.map((c) => c.sub_genre).filter(Boolean))].sort();
-  sel.innerHTML = '<option value="">— pick a sub-genre (optional) —</option>' + subs.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(subLabel(g))}</option>`).join('');
+  sel.innerHTML = '<option value="">— pick a category (optional) —</option>' + subs.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(subLabel(g))}</option>`).join('');
 }
 function suggestType() {
   return (document.querySelector('input[name="suggestType"]:checked') || {}).value || 'channel';
@@ -303,7 +379,8 @@ function openSuggestModal() {
   const t = suggestType();
   $('suggestChannelFields').classList.toggle('hidden', t !== 'channel');
   $('suggestCommentFields').classList.toggle('hidden', t !== 'comment');
-  (t === 'channel' ? $('suggestChannelName') : $('suggestMessage')).focus();
+  $('suggestBugFields').classList.toggle('hidden', t !== 'bug');
+  (t === 'channel' ? $('suggestChannelUrl') : t === 'bug' ? $('suggestBugMessage') : $('suggestMessage')).focus();
 }
 function closeSuggestModal() { $('suggestModal').classList.add('hidden'); }
 async function submitSuggestForm(e) {
@@ -311,15 +388,19 @@ async function submitSuggestForm(e) {
   const err = $('suggestError');
   err.classList.add('hidden');
   const t = suggestType();
+  // Update 70: channel suggestions send a YouTube URL only — the
+  // channel-name field was removed. Bug reports have their own
+  // description / where / contact inputs (separate IDs from the
+  // comment tab, so the two tabs never share a field).
   const payload = {
     type: t,
     website: $('suggestWebsite').value, // honeypot — normally empty
-    channel_name: $('suggestChannelName').value,
-    channel_url: $('suggestChannelUrl').value,
-    genre: $('suggestGenre').value,
-    message: t === 'channel' ? $('suggestWhy').value : $('suggestMessage').value,
-    name: $('suggestName').value,
-    email: $('suggestEmail').value,
+    channel_url: t === 'channel' ? $('suggestChannelUrl').value : '',
+    genre: t === 'channel' ? $('suggestGenre').value : '',
+    message: t === 'channel' ? $('suggestWhy').value : t === 'bug' ? $('suggestBugMessage').value : $('suggestMessage').value,
+    where_happened: t === 'bug' ? $('suggestBugWhere').value : '',
+    name: t === 'bug' ? $('suggestBugName').value : t === 'comment' ? $('suggestName').value : '',
+    email: t === 'bug' ? $('suggestBugEmail').value : t === 'comment' ? $('suggestEmail').value : '',
   };
   try {
     const r = await fetch('/api/suggest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -342,6 +423,16 @@ async function load() {
   // feed page loads through render() -> fetchFeedPage().
   const cRes = await fetch('/api/channels');
   allChannels = await cRes.json() || [];
+  // Categories from the URL (Update 76): ?genre= / ?genres= on the
+  // homepage, so a shared / refreshed filtered view restores its
+  // selections — a subcategory slug pre-selects that subcategory (and
+  // auto-expands its parent), a parent token ('parent:rc', or the bare
+  // id 'rc') pre-selects the whole parent. Parsed BEFORE
+  // buildFilterPanels so the checkboxes render checked.
+  {
+    const gp = new URLSearchParams(location.search);
+    [...(gp.get('genres') || '').split(','), ...(gp.get('genre') || '').split(',')].map((s) => s.trim()).filter(Boolean).forEach((t) => feedGenres.add(normaliseGenreToken(t)));
+  }
   buildFilterPanels(); buildSuggestGenreOptions(); syncToolbarLabels();
   // Length filter from the URL (?length=...), so a shared / refreshed
   // filtered view restores its ranges (Update 51).
@@ -349,105 +440,365 @@ async function load() {
   syncLengthChips();
   route(); // render() loads the first feed page; buildFeatured runs once it lands
 }
-// ---------- Clean toolbar panels (Update 53 + 57 + 58) ----------
-// Genres panel: grouped multi-select sub-genre checkboxes with counts,
-// plus a search box at the top (Update 58) — live, case-insensitive,
-// partial matches; selected genres stay visible even when they don't
-// match the search text; "No genres match" state with a Clear search
-// button. Filters panel: subscriber-count multi-select checkboxes +
-// the length multi-select chips (Update 51). Selections apply
-// immediately; counts show on the buttons only (syncToolbarLabels).
-// Panels close on Done / outside click / Esc. The same specific
-// sub-genre taxonomy is used on the main feed and /shorts (Update 41):
-// one builder fills both panels from channels.json, so a genre picked
-// in one place means the same thing in the other. No new broad buckets
-// invented just for /shorts.
+// ---------- Clean toolbar panels (Update 53 + 57 + 58, regrouped Update 76) ----------
+// Categories panel: parent categories with collapsible subcategories.
+// See CATEGORIES_TREE below: ONE mapping, on top of the existing data —
+// NO channel record is rewritten and NO sub_genre value is changed.
+// Parents and subcategories are BOTH directly selectable, each with its
+// own checkbox, each counting once toward the Categories button total
+// (a parent token counts as 1, a subcategory as 1). A parent token means
+// "every subcategory under this parent"; a subcategory token means just
+// that lane. Selections are stored as tokens in feedGenres /
+// shortsGenres: sub-genre slugs ('rc-drag-cars') and parent tokens
+// ('parent:rc'). Cross-listed subcategories (one slug under two
+// parents, e.g. 'car-racing' under both Cars and Racing) are the SAME
+// token in both places, so picking it in one place checks it in the
+// other and it counts once. Subcategories start COLLAPSED — they appear
+// only when their parent is expanded, selected, or matched by the panel
+// search. Search is word-based (every query word must be a prefix of
+// some word in the parent name, subcategory label/slug or
+// CATEGORY_ALIASES). A
+// matching subcategory shows once under EACH parent it lives under,
+// with that parent visible and expanded, so the visitor always sees
+// where it lives. Selected rows stay visible during a search; clearing
+// the search restores the full collapsed list. The same builder fills
+// the homepage panel and the /shorts panel, so both behave identically.
+// The server only understands sub-genre slugs: the client expands
+// parent tokens to their subcategory slugs (expandGenreTokens) before
+// calling /api/videos or /api/shorts, so no server change was needed.
 // TEST-MARKER2-START
-// Group sub-genres under their broad genre for the Genres panel:
-// grouped, alphabetical, with channel counts — so 30+ entries stay
-// scannable. Each sub-genre has ONE home: its channel's first broad
-// genre. Channels are sorted first so the home is deterministic even
-// when a sub-genre's channels list different broad genres first.
-function groupSubGenres(channels) {
-  const sorted = [...(channels || [])].filter((c) => c && c.sub_genre).sort((a, b) => (a.sub_genre < b.sub_genre ? -1 : a.sub_genre > b.sub_genre ? 1 : (a.name || '') < (b.name || '') ? -1 : 1));
-  const byBroad = new Map();
-  const home = new Map(); // sub_genre -> its one entry; first-seen (in sorted order) decides the home broad, every channel still counts toward it
-  for (const c of sorted) {
-    let entry = home.get(c.sub_genre);
-    if (!entry) {
-      const broad = (c.genres && c.genres[0]) || 'Other';
-      if (!byBroad.has(broad)) byBroad.set(broad, new Map());
-      entry = { value: c.sub_genre, label: subLabel(c.sub_genre), count: 0 };
-      byBroad.get(broad).set(c.sub_genre, entry);
-      home.set(c.sub_genre, entry);
-    }
-    entry.count++;
+// Update 76 — parent-category tree. Each parent lists its subcategory
+// slugs; a slug may appear under more than one parent (cross-listed —
+// see the list below). Slugs with no channels yet (the new full-size car
+// lanes from cluster H, plus rc-reviews) are listed anyway with a count
+// of 0, so the panel is ready when those channels land — no code change
+// needed then. Any sub_genre in channels.json that is in NO parent below
+// is NOT dropped: buildCategoryGroups puts it under "Other categories"
+// as a standalone top-level entry. New lanes added later therefore
+// always show up, even before anyone edits this tree.
+//   'cars' (the existing generic lane, 22 channels) lives under Vehicles —
+//   it is plainly car content, not a parent of its own.
+//   'rc-racing' is NOT a lane: there is no such sub_genre in
+//   channels.json. The RC racing lanes are rc-drag-cars and
+//   rc-drift-cars; both are cross-listed under RC and Racing.
+//   'podcast-true-crime' lives under Podcasts AND True Crime; the other
+//   podcast-* lanes live under Podcasts and, where they genuinely fit,
+//   under their topic parent too (Comedy / Gaming / Music / Sports).
+//   'local-history-walks' lives under Travel AND History.
+//   'retro-gaming-repair' lives under Gaming AND Tech;
+//   'vintage-tech-restoration' lives under Tech AND DIY & Home.
+const CATEGORIES_TREE = [
+  { id: 'art-comics', label: 'Art & Comics', subs: ['art-design', 'independent-comics'] },
+  { id: 'cars', label: 'Vehicles', subs: ['cars', 'car-reviews', 'car-racing', 'drag-racing', 'classic-cars', 'car-restoration', 'car-modifications', 'car-detailing', 'circle-track-stock-car', 'rally-racing', 'car-drifting'] },
+  { id: 'comedy', label: 'Comedy', subs: ['comedy-sketch', 'stand-up-comedy', 'podcast-stand-up', 'podcast-comedy-conversational', 'podcast-comedy-interview'] },
+  { id: 'diy-home', label: 'DIY & Home', subs: ['diy-cabin-builds', 'diy-home', 'gardening', 'community-gardening', 'farm-life', 'beekeeping', 'aquaponics', 'off-grid-living', 'tiny-house-living', 'diesel-heaters', 'traditional-boat-building', 'model-railroad', 'vintage-tech-restoration'] },
+  { id: 'food', label: 'Food', subs: ['cooking-bbq-griddle', 'cooking-home-recipes', 'cooking-outdoor-fire', 'cooking-weeknight-budget', 'food-review', 'foraging', 'small-time-coffee-roasting'] },
+  { id: 'gaming', label: 'Gaming', subs: ['gaming-fortnite', 'gaming-indie-reviews', 'gaming-variety-retro', 'retro-gaming-repair', 'board-game-deep-dives', 'podcast-gaming-pokemon'] },
+  { id: 'history', label: 'History', subs: ['history-ancient-civilisations', 'history-general', 'history-medieval-castles', 'history-ww2-relic-hunting', 'local-history-walks'] },
+  { id: 'kids-storytelling', label: 'Kids & Storytelling', subs: ['kids', 'storytelling-kids', 'storytelling'] },
+  { id: 'music', label: 'Music', subs: ['music-celtic-relaxation', 'music-chill-curation', 'music-indie-artist', 'music-production', 'podcast-music-interview-collector'] },
+  { id: 'podcasts', label: 'Podcasts', subs: ['podcast-comedy-conversational', 'podcast-comedy-interview', 'podcast-gaming-pokemon', 'podcast-interview', 'podcast-music-interview-collector', 'podcast-sports-nfl-team-fan', 'podcast-stand-up', 'podcast-true-crime'] },
+  { id: 'pranks', label: 'Pranks', subs: ['prank-bushman', 'prank-challenge', 'prank-public'] },
+  { id: 'racing', label: 'Racing', subs: ['car-racing', 'drag-racing', 'rally-racing', 'circle-track-stock-car', 'car-drifting', 'rc-drag-cars', 'rc-drift-cars', 'sports-track-field'] },
+  { id: 'rc', label: 'RC', subs: ['rc-bashing', 'rc-crawling', 'rc-drag-cars', 'rc-drift-cars', 'rc-modifications', 'rc-reviews', 'rc-unboxing'] },
+  { id: 'science', label: 'Science', subs: ['science-marine-biology', 'science-space-physics'] },
+  { id: 'sports', label: 'Sports', subs: ['sports-basketball-1v1', 'sports-track-field', 'podcast-sports-nfl-team-fan'] },
+  { id: 'tech', label: 'Tech', subs: ['tech-ai-education', 'tech-electronics-maker', 'tech-gadgets', 'unboxing-tech', 'vintage-tech-restoration', 'retro-gaming-repair'] },
+  { id: 'travel', label: 'Travel', subs: ['travel-europe-city-guides', 'travel-malta-guides', 'travel-vlog', 'travel-walking-tours', 'solo-travel', 'slow-travel', 'van-life', 'overlanding', 'neurodivergent-travel', 'local-history-walks', 'urban-exploration'] },
+  { id: 'true-crime', label: 'True Crime', subs: ['true-crime-behavioural-analysis', 'true-crime-contemporary-reporting', 'true-crime-documentary', 'true-crime-interrogation', 'true-crime-long-form-investigation', 'true-crime-long-form-legal', 'true-crime-missing-persons', 'police-bodycam', 'podcast-true-crime'] },
+];
+// Search-only synonyms (Update 76): extra words a visitor might type
+// that do not appear in the label or slug. Never shown as labels, never
+// changes what a lane is — they only make the panel search find it.
+// The big one is "racing": every racing lane carries it as an alias, so
+// searching "racing" surfaces Racing itself plus car racing, drag
+// racing, RC drag/drift racing, rally, stock-car, drifting and track.
+const CATEGORY_ALIASES = {
+  'rc-drag-cars': 'racing rc racing', 'rc-drift-cars': 'racing rc racing drifting',
+  'rc-crawling': 'rock crawling off road', 'rc-unboxing': 'unboxing', 'rc-modifications': 'mods upgrades',
+  'car-racing': 'racing motorsport', 'drag-racing': 'racing car', 'rally-racing': 'racing car',
+  'circle-track-stock-car': 'racing car nascar stock car', 'car-drifting': 'racing drifting',
+  'car-reviews': 'car review', 'car-modifications': 'mods tuning', 'car-detailing': 'cleaning',
+  'classic-cars': 'vintage old cars', 'car-restoration': 'restoring classic', 'cars': 'automobile vehicle',
+  'sports-track-field': 'racing running athletics sprints', 'sports-basketball-1v1': 'basketball',
+  'podcast-true-crime': 'true crime', 'true-crime-behavioural-analysis': 'psychology criminal',
+  'true-crime-missing-persons': 'missing', 'police-bodycam': 'police law enforcement',
+  'retro-gaming-repair': 'repair fix', 'vintage-tech-restoration': 'repair restoration retro',
+  'unboxing-tech': 'unboxing', 'model-railroad': 'trains model trains',
+  'traditional-boat-building': 'boats wooden boat', 'film-tv-animation': 'movies tv shows',
+  'documentary': 'documentaries', 'kids': 'children', 'storytelling-kids': 'children stories bedtime',
+  'storytelling': 'stories', 'minimalist-living': 'minimalism simple living',
+  'tiny-house-living': 'tiny home small house', 'off-grid-living': 'homestead self sufficient',
+  'farm-life': 'homestead farming', 'community-gardening': 'garden allotment',
+  'gardening': 'garden plants', 'urban-exploration': 'urbex abandoned places',
+  'local-history-walks': 'walking tours history', 'travel-walking-tours': 'walking tours',
+  'neurodivergent-travel': 'accessible travel', 'tech-ai-education': 'artificial intelligence ai',
+  'tech-electronics-maker': 'electronics maker diy circuits', 'music-celtic-relaxation': 'relaxing celtic',
+  'music-chill-curation': 'lofi chill relaxing', 'comedy-sketch': 'sketch funny',
+  'stand-up-comedy': 'standup comedian', 'podcast-stand-up': 'standup comedian',
+  'small-time-coffee-roasting': 'coffee', 'diesel-heaters': 'heater heating',
+  'aquaponics': 'fish farming hydroponics', 'beekeeping': 'bees honey',
+  'foraging': 'mushrooms wild food', 'news': 'current affairs',
+  'finance-business': 'money investing business', 'fitness-health': 'workout exercise health gym',
+  'beauty-fashion': 'makeup skincare style', 'pets-animals': 'dogs cats animals wildlife',
+  'education': 'learning school', 'vlog': 'daily life', 'challenges-entertainment': 'challenge',
+  'board-game-deep-dives': 'board games tabletop', 'art-design': 'art illustration painting',
+  'independent-comics': 'comics graphic novels', 'history-ww2-relic-hunting': 'world war 2 metal detecting',
+  'history-medieval-castles': 'medieval castles knights', 'history-ancient-civilisations': 'ancient history archaeology',
+  'science-space-physics': 'space astronomy physics universe', 'science-marine-biology': 'ocean sea marine',
+  'vintage-camera-collecting': 'cameras photography film cameras', 'cooking-bbq-griddle': 'barbecue grilling',
+  'cooking-outdoor-fire': 'campfire cooking', 'cooking-weeknight-budget': 'budget meals cheap',
+  'food-review': 'food restaurant eating', 'solo-travel': 'travelling alone',
+  'slow-travel': 'slow travelling', 'travel-europe-city-guides': 'europe cities',
+  'travel-malta-guides': 'malta', 'drama': 'drama series',
+};
+// Parent-name synonyms, also search-only: e.g. "motorsport" finds the
+// Racing parent and everything under it; "remote control" finds RC.
+const PARENT_ALIASES = {
+  rc: 'remote control', cars: 'automobile auto', racing: 'race races motorsport',
+  'diy-home': 'do it yourself home improvement', travel: 'trips holidays vacation',
+  food: 'recipes eating', tech: 'technology gadgets', science: 'space',
+  history: 'past', gaming: 'games video games', music: 'songs',
+  comedy: 'funny humour humor', sports: 'athletics', pranks: 'prank funny',
+  'kids-storytelling': 'children stories', 'art-comics': 'art comics',
+  podcasts: 'audio shows', 'true-crime': 'crime',
+};
+const parentToken = (id) => 'parent:' + id;
+// All sub-genre slugs the tree knows (including the 0-channel ones).
+const ALL_TREE_SUBS = new Set(CATEGORIES_TREE.flatMap((p) => p.subs));
+// parentIdOfToken: the parent id for a token, or null. 'parent:rc' and the
+// bare id 'rc' both mean the RC parent — EXCEPT 'cars', which is both a
+// parent id and the generic 'cars' sub-genre slug: as a bare token it
+// means the lane, never the parent (the parent needs 'parent:cars').
+function parentIdOfToken(t) {
+  if (typeof t !== 'string' || !t) return null;
+  if (t.startsWith('parent:')) {
+    const id = t.slice('parent:'.length);
+    return CATEGORIES_TREE.some((p) => p.id === id) ? id : null;
   }
-  return [...byBroad.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([broad, m]) => ({
-    broad,
-    subs: [...m.values()].sort((a, b) => a.value.localeCompare(b.value)),
-  }));
+  if (ALL_TREE_SUBS.has(t)) return null;
+  return CATEGORIES_TREE.some((p) => p.id === t) ? t : null;
 }
-// TEST-MARKER2-END
-// A channel matches a selected sub-genre set via its primary sub-genre
-// OR its secondary tag (Update 42: secondary is a genuine second lane).
+// normaliseGenreToken: turn a raw URL / stored token into the canonical
+// form — bare parent ids become 'parent:<id>', sub-genre slugs and
+// unknown values (e.g. a broad genre like 'Documentary', which the
+// server matches) pass through unchanged.
+function normaliseGenreToken(t) {
+  const pid = parentIdOfToken(t);
+  return pid && t === pid ? parentToken(pid) : t;
+}
+// subGenreParents: every parent id a subcategory lives under
+// (cross-listed lanes return two or more). [] for standalone lanes.
+function subGenreParents(slug) {
+  return CATEGORIES_TREE.filter((p) => p.subs.includes(slug)).map((p) => p.id);
+}
+// Group the live channels under the tree: parents alphabetical, each
+// subcategory with its channel count (primary sub_genre only, as
+// before — a 0 count means the lane is in the tree but has no channels
+// yet). Lanes in channels.json that fit NO parent become standalone
+// top-level entries under "Other categories", so nothing is ever hidden.
+function buildCategoryGroups(channels) {
+  const counts = new Map();
+  for (const c of channels || []) if (c && c.sub_genre) counts.set(c.sub_genre, (counts.get(c.sub_genre) || 0) + 1);
+  const groups = CATEGORIES_TREE.map((p) => ({
+    id: p.id, label: p.label,
+    subs: [...p.subs].sort((a, b) => a.localeCompare(b)).map((v) => ({ value: v, label: subLabel(v), count: counts.get(v) || 0 })),
+  })).sort((a, b) => a.label.localeCompare(b.label));
+  const standalone = [...counts.keys()].filter((v) => !ALL_TREE_SUBS.has(v)).sort().map((v) => ({ value: v, label: subLabel(v), count: counts.get(v) }));
+  if (standalone.length) groups.push({ id: null, label: 'Other categories', standalone: true, subs: standalone });
+  return groups;
+}
+// Expand a token set to plain sub-genre slugs for the server, which
+// only understands slugs: a parent token becomes all its subcategory
+// slugs, a subcategory slug passes through, and anything unknown (a
+// broad genre) passes through for the server to match. Deduplicated, so
+// selecting both Racing and RC never double-counts a cross-listed lane.
+function expandGenreTokens(genresSet) {
+  const out = new Set();
+  for (const t of genresSet || []) {
+    const pid = parentIdOfToken(t);
+    if (pid) {
+      const parent = CATEGORIES_TREE.find((p) => p.id === pid);
+      if (parent) parent.subs.forEach((s) => out.add(s));
+      continue;
+    }
+    out.add(t);
+  }
+  return [...out];
+}
+// Human label for one token: parent label for a parent token, the
+// sub-genre label otherwise (used e.g. for the /shorts end state).
+function genreTokenLabel(token) {
+  const pid = parentIdOfToken(token);
+  if (pid) return (CATEGORIES_TREE.find((p) => p.id === pid) || {}).label || token;
+  return subLabel(token);
+}
+// A channel matches a selected token set via its primary sub-genre OR
+// its secondary tag (Update 42: secondary is a genuine second lane),
+// either directly or through a selected parent of that lane.
 function channelMatchesGenres(ch, genresSet) {
   if (!genresSet || !genresSet.size) return true;
-  return genresSet.has(ch.sub_genre) || genresSet.has(ch.secondary_sub_genre);
+  const subs = [ch.sub_genre, ch.secondary_sub_genre].filter(Boolean);
+  for (const s of subs) {
+    if (genresSet.has(s)) return true;
+    for (const pid of subGenreParents(s)) if (genresSet.has(parentToken(pid))) return true;
+  }
+  return false;
 }
+// TEST-MARKER2-END
+// The panel's token set: the homepage panel uses feedGenres, the
+// /shorts panel uses shortsGenres.
 let openPanelId = null;
+function panelGenresSet(panelEl) {
+  return panelEl && panelEl.id === 'shortsGenresPanel' ? shortsGenres : feedGenres;
+}
+// One subcategory row. data-search is the searchable text: label, slug,
+// aliases, and the parent name (+ parent aliases) — so a search for the
+// parent name also finds its children, and a cross-listed lane is
+// findable under each of its parents.
+function genreRowHtml(s, parent, genresSet) {
+  const searchText = [s.label, s.value, CATEGORY_ALIASES[s.value] || '', parent ? parent.label : '', parent ? (PARENT_ALIASES[parent.id] || '') : ''].join(' ');
+  return `<label class="panel-row" data-search="${escapeHtml(searchText)}"><input type="checkbox" data-sub="${escapeHtml(s.value)}" ${genresSet.has(s.value) ? 'checked' : ''}> <span>${escapeHtml(s.label)}</span> <span class="meta">${s.count}</span></label>`;
+}
+// Sync every checkbox in a panel from its token set. This is what keeps
+// a cross-listed subcategory in sync: both of its checkboxes read the
+// same token, so checking one checks the other. Also auto-expands any
+// parent holding a selection, so a selection (e.g. from a shared link)
+// is always visible; it never collapses anything.
 function syncGroupStates(panelEl) {
-  panelEl.querySelectorAll('.panel-group').forEach((g) => {
-    const boxes = [...g.querySelectorAll('.panel-row input[type=checkbox]')];
+  const set = panelGenresSet(panelEl);
+  const expanded = panelEl._expanded || (panelEl._expanded = new Set());
+  panelEl.querySelectorAll('.panel-group[data-parent]').forEach((g) => {
+    const pid = g.dataset.parent;
     const head = g.querySelector('.panel-group-head input[type=checkbox]');
-    if (!head || !boxes.length) return;
-    const n = boxes.filter((b) => b.checked).length;
-    head.checked = n === boxes.length;
-    head.indeterminate = n > 0 && n < boxes.length;
+    if (head) head.checked = set.has(parentToken(pid));
+    g.classList.toggle('parent-active', set.has(parentToken(pid)));
+    const boxes = [...g.querySelectorAll('.panel-row input[type=checkbox]')];
+    boxes.forEach((cb) => { cb.checked = set.has(cb.dataset.sub); });
+    if (set.has(parentToken(pid)) || boxes.some((cb) => cb.checked)) {
+      expanded.add(pid);
+      g.classList.remove('collapsed');
+      const t = g.querySelector('.group-toggle');
+      if (t) { t.textContent = '▾'; t.setAttribute('aria-expanded', 'true'); }
+    }
+  });
+  panelEl.querySelectorAll('.standalone-group .panel-row input[type=checkbox]').forEach((cb) => { cb.checked = set.has(cb.dataset.sub); });
+}
+// Apply the stored expanded/collapsed state (used after a search is
+// cleared and after Clear, so the list goes back to collapsed except
+// for parents holding a selection).
+function applyGroupExpansion(panelEl) {
+  const expanded = panelEl._expanded || new Set();
+  panelEl.querySelectorAll('.panel-group[data-parent]').forEach((g) => {
+    const open = expanded.has(g.dataset.parent);
+    g.classList.toggle('collapsed', !open);
+    const t = g.querySelector('.group-toggle');
+    if (t) { t.textContent = open ? '▾' : '▸'; t.setAttribute('aria-expanded', String(open)); }
   });
 }
+// Collapse every parent except ones holding a selection (Clear behaviour).
+function collapseUnselectedGroups(panelEl) {
+  const set = panelGenresSet(panelEl);
+  const expanded = panelEl._expanded || (panelEl._expanded = new Set());
+  expanded.clear();
+  panelEl.querySelectorAll('.panel-group[data-parent]').forEach((g) => {
+    const pid = g.dataset.parent;
+    const anySel = set.has(parentToken(pid)) || [...g.querySelectorAll('.panel-row input[type=checkbox]')].some((cb) => cb.checked);
+    if (anySel) expanded.add(pid);
+  });
+  applyGroupExpansion(panelEl);
+}
 function filterGenrePanel(panelEl, query) {
-  // Live search (Update 58): case-insensitive, partial match on the
-  // sub-genre label or value. Selected genres stay visible even when
-  // they don't match the search text.
-  const q = String(query || '').trim().toLowerCase();
+  // Live search (Update 58, word-based Update 76): case-insensitive;
+  // EVERY query word must be a PREFIX of some word in the row's
+  // searchable text (label / slug / aliases / parent name). Prefix, not
+  // raw substring — so "car" finds cars/car-racing/RC cars but not
+  // "skincare", and "rc" finds RC lanes but not "circle" or "circuits".
+  // So "racing" finds every racing lane, "rc racing" finds only the RC
+  // racing lanes, and "true crime" finds the True Crime parent and all
+  // its lanes. Selected rows stay visible even when they don't match
+  // the search text. A matching subcategory shows once under EACH
+  // parent it lives under, with that parent visible and expanded.
+  const words = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const noMatch = panelEl.querySelector('.genre-no-match');
+  if (!words.length) {
+    // Clearing the search restores the full collapsed list.
+    panelEl.querySelectorAll('.panel-row').forEach((row) => row.classList.remove('hidden'));
+    panelEl.querySelectorAll('.panel-group').forEach((g) => g.classList.remove('hidden'));
+    if (noMatch) noMatch.classList.add('hidden');
+    applyGroupExpansion(panelEl);
+    return;
+  }
+  const matches = (text) => {
+    const tokens = String(text || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    return words.every((w) => tokens.some((tok) => tok.startsWith(w)));
+  };
   let visible = 0;
   panelEl.querySelectorAll('.panel-row').forEach((row) => {
     const cb = row.querySelector('input[type=checkbox]');
-    const keep = !q || (row.dataset.search || '').toLowerCase().includes(q) || cb.checked;
+    const keep = matches(row.dataset.search) || cb.checked;
     row.classList.toggle('hidden', !keep);
     if (keep) visible++;
   });
   panelEl.querySelectorAll('.panel-group').forEach((g) => {
+    const head = g.querySelector('.panel-group-head input[type=checkbox]');
+    const parentSelected = !!(head && head.checked);
     const anyVisible = [...g.querySelectorAll('.panel-row')].some((r) => !r.classList.contains('hidden'));
-    g.classList.toggle('hidden', !anyVisible);
+    const show = anyVisible || parentSelected;
+    g.classList.toggle('hidden', !show);
+    if (show && g.dataset.parent) {
+      g.classList.remove('collapsed');
+      const t = g.querySelector('.group-toggle');
+      if (t) { t.textContent = '▾'; t.setAttribute('aria-expanded', 'true'); }
+    }
   });
-  const noMatch = panelEl.querySelector('.genre-no-match');
   if (noMatch) noMatch.classList.toggle('hidden', visible > 0);
 }
 function buildGenresPanel(panelEl, listEl, searchEl, genresSet, onChange) {
-  const groups = groupSubGenres(allChannels);
-  listEl.innerHTML = groups.map((g) => `
-    <div class="panel-group">
-      <label class="panel-group-head"><input type="checkbox" data-group="${escapeHtml(g.broad)}"> <span>${escapeHtml(g.broad)}</span> <span class="meta">(${g.subs.reduce((n, s) => n + s.count, 0)})</span></label>
-      <div class="panel-rows">${g.subs.map((s) => `
-        <label class="panel-row" data-search="${escapeHtml(s.label + ' ' + s.value)}"><input type="checkbox" data-sub="${escapeHtml(s.value)}" ${genresSet.has(s.value) ? 'checked' : ''}> <span>${escapeHtml(s.label)}</span> <span class="meta">${s.count}</span></label>`).join('')}
+  const groups = buildCategoryGroups(allChannels);
+  panelEl._expanded = new Set();
+  listEl.innerHTML = groups.map((g) => {
+    if (g.standalone) {
+      return `<div class="panel-group standalone-group">
+      <div class="panel-group-head static"><span>${escapeHtml(g.label)}</span></div>
+      <div class="panel-rows">${g.subs.map((s) => genreRowHtml(s, null, genresSet)).join('')}</div>
+    </div>`;
+    }
+    const anySel = genresSet.has(parentToken(g.id)) || g.subs.some((s) => genresSet.has(s.value));
+    if (anySel) panelEl._expanded.add(g.id);
+    const total = g.subs.reduce((n, s) => n + s.count, 0);
+    return `<div class="panel-group${anySel ? '' : ' collapsed'}" data-parent="${escapeHtml(g.id)}">
+      <div class="panel-group-head">
+        <button type="button" class="group-toggle" aria-expanded="${anySel ? 'true' : 'false'}" aria-label="Show ${escapeHtml(g.label)} subcategories">${anySel ? '▾' : '▸'}</button>
+        <label class="group-check"><input type="checkbox" data-parent="${escapeHtml(g.id)}" ${genresSet.has(parentToken(g.id)) ? 'checked' : ''}> <span>${escapeHtml(g.label)}</span> <span class="meta">(${total})</span></label>
       </div>
-    </div>`).join('');
+      <div class="panel-rows">${g.subs.map((s) => genreRowHtml(s, g, genresSet)).join('')}</div>
+    </div>`;
+  }).join('');
   syncGroupStates(panelEl);
+  // Subcategory checkbox: toggles ONLY that subcategory token. The
+  // sync above re-checks the same slug under its other parent(s).
   listEl.querySelectorAll('.panel-row input[type=checkbox]').forEach((cb) => cb.addEventListener('change', () => {
     if (cb.checked) genresSet.add(cb.dataset.sub); else genresSet.delete(cb.dataset.sub);
     syncGroupStates(panelEl);
     onChange();
   }));
-  // Group checkbox toggles the whole broad genre at once.
+  // Parent checkbox: toggles ONLY the parent token — never the
+  // children's slugs. Picking the parent still filters to everything
+  // under it (channelMatchesGenres / expandGenreTokens), and the
+  // parent auto-expands so the visitor sees what it covers.
   listEl.querySelectorAll('.panel-group-head input[type=checkbox]').forEach((cb) => cb.addEventListener('change', () => {
-    cb.closest('.panel-group').querySelectorAll('.panel-row input[type=checkbox]').forEach((r) => {
-      r.checked = cb.checked;
-      if (cb.checked) genresSet.add(r.dataset.sub); else genresSet.delete(r.dataset.sub);
-    });
+    if (cb.checked) genresSet.add(parentToken(cb.dataset.parent)); else genresSet.delete(parentToken(cb.dataset.parent));
     syncGroupStates(panelEl);
     onChange();
+  }));
+  // Chevron: expand / collapse one parent, without changing any selection.
+  listEl.querySelectorAll('.group-toggle').forEach((btn) => btn.addEventListener('click', () => {
+    const g = btn.closest('.panel-group');
+    const pid = g.dataset.parent;
+    const expanded = panelEl._expanded || (panelEl._expanded = new Set());
+    if (expanded.has(pid)) { expanded.delete(pid); g.classList.add('collapsed'); btn.textContent = '▸'; btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', `Show ${g.querySelector('.group-check span') ? g.querySelector('.group-check span').textContent : pid} subcategories`); }
+    else { expanded.add(pid); g.classList.remove('collapsed'); btn.textContent = '▾'; btn.setAttribute('aria-expanded', 'true'); }
   }));
   if (searchEl) searchEl.addEventListener('input', () => filterGenrePanel(panelEl, searchEl.value));
   const clearSearch = panelEl.querySelector('.genre-no-match button');
@@ -463,7 +814,7 @@ function buildSubsPanel(listEl, subsSet, onChange) {
   }));
 }
 function buildFilterPanels() {
-  buildGenresPanel($('genresPanel'), $('genresList'), $('genreSearch'), feedGenres, () => { syncToolbarLabels(); resetFeed(); });
+  buildGenresPanel($('genresPanel'), $('genresList'), $('genreSearch'), feedGenres, () => { syncToolbarLabels(); syncFeedGenresUrl(); resetFeed(); });
   buildGenresPanel($('shortsGenresPanel'), $('shortsGenresList'), $('shortsGenreSearch'), shortsGenres, () => { syncToolbarLabels(); shortsFiltersChanged(); });
   buildSubsPanel($('subsList'), feedSubs, () => { syncToolbarLabels(); resetFeed(); });
   // Graduated filter (Update 63): a checkbox in the Filters panel —
@@ -472,6 +823,13 @@ function buildFilterPanels() {
   if (grad) {
     grad.checked = feedGraduatedOnly;
     grad.onchange = () => { feedGraduatedOnly = grad.checked; syncToolbarLabels(); resetFeed(); };
+  }
+  // "Show Shorts" toggle (Update 69b): opt-in only, default OFF.
+  // Counts toward the Filters button total so an opted-in feed is visible.
+  const sh = $('showShortsChk');
+  if (sh) {
+    sh.checked = feedShowShorts;
+    sh.onchange = () => { feedShowShorts = sh.checked; syncToolbarLabels(); resetFeed(); };
   }
   buildSubsPanel($('shortsSubsList'), shortsSubs, () => { syncToolbarLabels(); shortsFiltersChanged(); });
 }
@@ -482,18 +840,19 @@ function syncPanelChecks() {
   document.querySelectorAll('#shortsGenresList .panel-row input[type=checkbox]').forEach((cb) => { cb.checked = shortsGenres.has(cb.dataset.sub); });
   document.querySelectorAll('#subsList input[type=checkbox]').forEach((cb) => { cb.checked = feedSubs.has(Number(cb.dataset.subs)); });
   const grad = $('graduatedOnly'); if (grad) grad.checked = feedGraduatedOnly;
+  const sh = $('showShortsChk'); if (sh) sh.checked = feedShowShorts;
   document.querySelectorAll('#shortsSubsList input[type=checkbox]').forEach((cb) => { cb.checked = shortsSubs.has(Number(cb.dataset.subs)); });
   document.querySelectorAll('.filter-panel').forEach((p) => syncGroupStates(p));
 }
 function syncToolbarLabels() {
   // Active selections are summarised ONLY on the two buttons (Update 53),
   // not as a long row of chips across the page.
-  $('genresBtn').textContent = feedGenres.size ? `Genres (${feedGenres.size})` : 'Genres';
-  const fCount = feedSubs.size + selectedLengths.length + (feedGraduatedOnly ? 1 : 0);
+  $('genresBtn').textContent = feedGenres.size ? `Categories (${feedGenres.size})` : 'Categories';
+  const fCount = feedSubs.size + selectedLengths.length + (feedGraduatedOnly ? 1 : 0) + (feedShowShorts ? 1 : 0);
   $('filtersBtn').textContent = fCount ? `Filters (${fCount})` : 'Filters';
-  $('shortsGenresBtn').textContent = shortsGenres.size ? `Genres (${shortsGenres.size})` : 'Genres';
+  $('shortsGenresBtn').textContent = shortsGenres.size ? `Categories (${shortsGenres.size})` : 'Categories'; // Update 74: user-facing "Genres" is now "Categories" on /shorts
   $('shortsFiltersBtn').textContent = shortsSubs.size ? `Filters (${shortsSubs.size})` : 'Filters';
-  const anyFeed = feedGenres.size || feedSubs.size || selectedLengths.length || feedGraduatedOnly || ($('searchInput') && $('searchInput').value.trim());
+  const anyFeed = feedGenres.size || feedSubs.size || selectedLengths.length || feedGraduatedOnly || feedShowShorts || ($('searchInput') && $('searchInput').value.trim());
   $('clearFiltersBtn').classList.toggle('hidden', !anyFeed);
 }
 function openPanel(id) {
@@ -619,17 +978,36 @@ function setLengths(ranges, { renderNow = true } = {}) {
 }
 
 // ---------- Infinite scroll feed (Update 64) ----------
-// One mixed feed: Shorts + long-form together, newest first, graduated
-// videos at the very end (server orders them that way — Update 63).
+// Main feed (Update 69b): long-form only by default, newest first,
+  // graduated videos at the very end (server orders them that way —
+  // Update 63). Shorts are excluded server-side unless feedShowShorts
+  // is on (?shorts=1). Channel pages / search are unaffected — they
+  // still show a channel's Shorts.
 // The server filters + sorts + pages; the client only accumulates the
 // chunks and renders them. Filters / sort / search reset to page 1.
+// Homepage category selections live in the URL too (Update 76, same
+// idea as ?length=): ?genres=rc-drag-cars,parent:cars — replaceState,
+// no reload — so a filtered homepage view is shareable and
+// refresh-safe. Parent tokens are written as-is ('parent:rc').
+function syncFeedGenresUrl() {
+  const url = new URL(location.href);
+  if (feedGenres.size) url.searchParams.set('genres', [...feedGenres].join(','));
+  else url.searchParams.delete('genres');
+  history.replaceState(null, '', url);
+}
 function feedQueryParams() {
   const q = new URLSearchParams();
   q.set('limit', String(FEED_PAGE_SIZE));
-  if (feedGenres.size) q.set('genres', [...feedGenres].join(','));
+  // Update 76: expand parent tokens to their subcategory slugs — the
+  // server only understands slugs (see expandGenreTokens).
+  if (feedGenres.size) q.set('genres', expandGenreTokens(feedGenres).join(','));
   if (feedSubs.size) q.set('subs', [...feedSubs].sort((a, b) => a - b).join(','));
   if (selectedLengths.length) q.set('length', selectedLengths.join(','));
   if (feedGraduatedOnly) q.set('graduated', '1');
+  // Update 69b (clarified): either opt-in includes Shorts — the toggle,
+  // or picking the Under-2-min length range (which means short videos).
+  // The server applies the same rule, so this param is belt-and-braces.
+  if (feedShowShorts || selectedLengths.includes('0-120')) q.set('shorts', '1');
   if (sortMode === 'top') q.set('sort', 'top');
   return q;
 }
@@ -651,7 +1029,7 @@ async function fetchFeedPage({ reset = false } = {}) {
     feedOffset += (d.videos || []).length;
     feedHasMore = !!d.hasMore;
     feedTotal = d.total || 0;
-    $('statusLine').textContent = `${feedTotal} videos · ${allChannels.length} channels · updated ${d.lastPollAt ? timeAgo(d.lastPollAt) : 'just now'}`;
+    $('statusLine').textContent = `${feedTotal} videos · ${allChannels.length} channels · updated ${d.lastPollAt ? timeAgo(d.lastPollAt) : 'just now'} · auto-updating in background`;
     if (reset) buildFeatured(); // featured pick comes from the loaded videos
   } catch (e) { /* feed keeps what it has; the sentinel retries on scroll */ }
   feedLoading = false;
@@ -672,9 +1050,11 @@ function renderFeedState() {
 function renderFeed() {
   const list = feedVideos;
   $('emptyMsg').classList.toggle('hidden', list.length > 0 || feedLoading);
+  // Update 69b (clarified): picking Under-2-min opts Shorts back in,
+  // so that range is NOT near-empty — no special empty message needed.
   $('emptyMsg').textContent = sortMode === 'top' && list.length === 0
     ? 'No videos have 10+ votes yet — be the first to rate one on its watch page.'
-    : 'No videos match those filters yet — try widening the subscriber filter or a different genre.';
+    : 'No videos match those filters yet — try widening the subscriber filter or a different category.';
   $('videoGrid').innerHTML = insertInFeedAds(list.map(videoCard)).join('');
   document.querySelectorAll('#videoGrid .card').forEach((el) => { if (!el.dataset.id) return; el.onclick = (e) => { if (e.target.closest('.desc-toggle')) return; const cl = e.target.closest('.channel-link'); if (cl) { e.preventDefault(); navigate('/channel/' + cl.dataset.channel); return; } navigate('/watch/' + el.dataset.id); }; });
   attachCardRatings();
@@ -700,12 +1080,24 @@ function looksLikeShort(v) {
   return false;
 }
 
+// Update 71 — meta lines with view counts. Cards show views first
+// ("12,345 views · Dec 3, 2026"); the watch page appends them after
+// date + duration. Unknown view count (null) is omitted, never 0.
+function cardMetaLine(v) {
+  return (v.viewCount != null ? fmtViews(v.viewCount) + ' · ' : '') + dateLine(v.publishedAt);
+}
+function watchMetaLine(v) {
+  return dateLine(v.publishedAt)
+    + (v.durationSeconds ? ' · ' + fmtDuration(v.durationSeconds) : '')
+    + (v.viewCount != null ? ' · ' + fmtViews(v.viewCount) : '');
+}
+
 function videoCard(v) {
   return `<article class="card" data-id="${v.videoId}">
     <div class="thumb-wrap"><img class="thumb" loading="lazy" src="${v.thumbnail}" alt="">${looksLikeShort(v) ? `<span class="short-badge">⚡ Short</span>` : ''}${v.durationSeconds ? `<span class="duration-badge">${fmtDuration(v.durationSeconds)}</span>` : ''}</div>
     <div class="card-body"><h3>${escapeHtml(v.title)}</h3>
     <p class="meta"><a href="/channel/${v.channelId}" class="channel-link" data-channel="${v.channelId}">${escapeHtml(v.channelName)}</a> · ${fmtSubs(v.subscribers)} subs ${graduatedBadgeHtml(channelById(v.channelId))}</p>
-    <p class="meta">${dateLine(v.publishedAt)}</p>
+    <p class="meta video-meta">${cardMetaLine(v)}</p>
     ${expandableDescHtml(v)}
     <p class="meta rating-line" data-rating-for="video:${v.videoId}"></p>
     ${(v.genres || []).map((g) => `<span class="badge">${escapeHtml(g)}</span>`).join('')}</div>
@@ -791,16 +1183,19 @@ async function showWatch(videoId) {
   $('watchTitle').textContent = v.title;
   currentWatch = v;
   $('watchChannel').innerHTML = `${escapeHtml(v.channelName)} · ${fmtSubs(v.subscribers)} subscribers ${graduatedBadgeHtml(ch)}`;
-  $('watchDate').textContent = dateLine(v.publishedAt) + (v.durationSeconds ? ' · ' + fmtDuration(v.durationSeconds) : '');
+  $('watchDate').textContent = watchMetaLine(v);
   $('watchLink').href = v.link;
   // Prominent "Similar to" box under the player — a core feature, not a tooltip.
   // Manual curation from channels.json (sub_genre + similar_to + why_similar);
   // RSS does not provide genre or similar-to.
+  // Update 71: the "About {channel}:" blurb paragraph is GONE from this
+  // box — the channel description now appears at most once, in the single
+  // description block below (watchDescHtml). Similar-to / sub-genre /
+  // why_similar / Watch first stay exactly as they were.
   $('watchAbout').innerHTML = ch ? `
     <h2>Similar to ${(ch.similar_to || []).map(escapeHtml).join(', ')}</h2>
-    <p><strong>Sub-genre:</strong> ${escapeHtml(subLabel(ch.sub_genre || ''))}</p>
+    <p><strong>Category:</strong> ${escapeHtml(subLabel(ch.sub_genre || ''))}</p>
     <p>${escapeHtml(ch.why_similar || '')}</p>
-    <p><strong>About ${escapeHtml(ch.name)}:</strong> ${escapeHtml(ch.blurb || ch.description || '')}</p>
     <p><em>Watch first:</em> ${escapeHtml(ch.watch_first || '')}</p>
     <p class="meta">${escapeHtml(ch.name)} · ${escapeHtml(ch.handle || '')} · ${fmtSubs(ch.subscribers)} subscribers ${graduatedBadgeHtml(ch)} (checked ${escapeHtml(ch.subscribers_checked || '2026-12-03')}) · ${(ch.genres || []).map(escapeHtml).join(', ')}</p>` : '';
   // Related videos: same channel first, then other channels in the same
@@ -808,10 +1203,13 @@ async function showWatch(videoId) {
   const sameChannel = allVideos.filter((x) => x.channelId === v.channelId && x.videoId !== videoId).slice(0, 6);
   const sameGenre = ch ? allVideos.filter((x) => x.channelId !== v.channelId && (allChannels.find((c) => c.channel_id === x.channelId) || {}).sub_genre === ch.sub_genre).slice(0, 6) : [];
   $('relatedSameChannel').innerHTML = sameChannel.length ? sameChannel.map(videoCard).join('') : '<p class="empty">No other videos from this channel cached yet.</p>';
-  $('relatedSameGenre').innerHTML = sameGenre.length ? sameGenre.map(videoCard).join('') : '<p class="empty">No other videos in this sub-genre cached yet.</p>';
+  $('relatedSameGenre').innerHTML = sameGenre.length ? sameGenre.map(videoCard).join('') : '<p class="empty">No other videos in this category cached yet.</p>';
   document.querySelectorAll('#related .card').forEach((el) => el.onclick = (e) => { if (e.target.closest('.desc-toggle')) return; const cl = e.target.closest('.channel-link'); if (cl) { e.preventDefault(); navigate('/channel/' + cl.dataset.channel); return; } navigate('/watch/' + el.dataset.id); });
   attachCardRatings();
-  $('watchDesc').innerHTML = expandableDescHtml(v) ? `<h2>About this video</h2>` + expandableDescHtml(v) : '';
+  // Update 71: exactly ONE description block (see watchDescHtml) — the
+  // video's own description under "Actual video description", or the
+  // channel blurb once under "About {channel}" when there is none.
+  $('watchDesc').innerHTML = watchDescHtml(v, ch);
   mountRating($('watchRating'), 'video', videoId, 'Rate this video:');
   if (ch) mountRating($('watchChannelRating'), 'channel', ch.channel_id, `Rate ${ch.name}:`);
   showSection('watchView');
@@ -823,7 +1221,9 @@ async function fetchChannelPage({ reset = false } = {}) {
   channelLoading = true;
   renderChannelVideos();
   try {
-    const r = await fetch(`/api/videos?channel=${encodeURIComponent(currentChannelId)}&limit=${FEED_PAGE_SIZE}&offset=${channelOffset}`);
+    // Channel pages always include that channel's Shorts (Update 69b) —
+    // the main-feed default exclusion must never apply here.
+    const r = await fetch(`/api/videos?channel=${encodeURIComponent(currentChannelId)}&shorts=1&limit=${FEED_PAGE_SIZE}&offset=${channelOffset}`);
     const d = await r.json();
     const known = new Set(channelVideos.map((v) => v.videoId));
     for (const v of (d.videos || [])) if (!known.has(v.videoId)) channelVideos.push(v);
@@ -947,8 +1347,7 @@ function shortItemHtml(v) {
     <div class="short-info">
       <h3>${escapeHtml(v.title)}</h3>
       <p class="meta"><a href="/channel/${v.channelId}" class="channel-link" data-channel="${v.channelId}">${escapeHtml(v.channelName)}</a> · ${fmtSubs(v.subscribers)} subs</p>
-      <p class="meta">${dateLine(v.publishedAt)}${v.durationSeconds ? ' · ' + fmtDuration(v.durationSeconds) : ''}</p>
-      <p class="meta">${escapeHtml(subLabel(ch.sub_genre || ''))}</p>
+      <p class="meta">${dateLine(v.publishedAt)}${v.durationSeconds ? ' · ' + fmtDuration(v.durationSeconds) : ''} · ${escapeHtml(subLabel(ch.sub_genre || ''))}</p>
       <div id="short-rate-${v.videoId}" class="rating short-rating"></div>
       <p><a href="/watch/${v.videoId}" class="short-watch-link" data-id="${v.videoId}">Open watch page →</a></p>
     </div>
@@ -961,7 +1360,9 @@ async function showShorts() {
   // Legacy ?maxSubs= (single cap) is still parsed.
   const params = new URLSearchParams(location.search);
   shortsGenres.clear();
-  (params.get('genre') || '').split(',').map((s) => s.trim()).filter(Boolean).forEach((g) => shortsGenres.add(g));
+  // Update 76: ?genre= and ?genres= both parsed; bare parent ids
+  // ('rc') become parent tokens ('parent:rc').
+  [...(params.get('genre') || '').split(','), ...(params.get('genres') || '').split(',')].map((s) => s.trim()).filter(Boolean).forEach((g) => shortsGenres.add(normaliseGenreToken(g)));
   shortsSubs.clear();
   (params.get('subs') || '').split(',').map((s) => Number(s)).filter((n) => SUBS_OPTIONS.includes(n)).forEach((n) => shortsSubs.add(n));
   const legacyMax = Number(params.get('maxSubs') || '');
@@ -991,8 +1392,12 @@ async function fetchShortsPage() {
   if (shortsLoading || !shortsHasMore) return;
   shortsLoading = true;
   const q = new URLSearchParams();
-  if (shortsGenres.size === 1) q.set('genre', [...shortsGenres][0]);
-  if (shortsGenres.size > 1) q.set('genres', [...shortsGenres].join(','));
+  // Update 76: expand parent tokens to subcategory slugs for the
+  // server (which only understands slugs); the client-side re-filter
+  // below still uses the raw token set via channelMatchesGenres.
+  const expandedShorts = expandGenreTokens(shortsGenres);
+  if (expandedShorts.length === 1) q.set('genre', expandedShorts[0]);
+  if (expandedShorts.length > 1) q.set('genres', expandedShorts.join(','));
   if (shortsSubs.size) q.set('maxSubs', String(Math.max(...shortsSubs)));
   if (shortsReplay) q.set('includeSeen', '1');
   q.set('limit', '50');
@@ -1026,7 +1431,7 @@ function appendShortItems(videos) {
 }
 function updateShortsEndState() {
   // End state (Update 38): every Short in this filter has been seen.
-  const genreLabel = shortsGenres.size === 1 ? subLabel([...shortsGenres][0]) : '';
+  const genreLabel = shortsGenres.size === 1 ? genreTokenLabel([...shortsGenres][0]) : ''; // Update 76: a parent token shows its parent label, e.g. "RC", not "parent:rc"
   const allSeen = shortsTotalAll > 0 && shortsTotalUnseen === 0 && !shortsReplay;
   $('shortsEnd').classList.toggle('hidden', !allSeen);
   if (allSeen) {
@@ -1038,7 +1443,7 @@ function updateShortsEndState() {
   $('shortsEmpty').classList.toggle('hidden', shortsList.length > 0 || allSeen);
   $('shortsEmpty').textContent = shortsTotalAll === 0
     ? 'No Shorts found yet — durations are still being fetched for some videos; check back after the next poll.'
-    : 'No unseen Shorts match those filters — try a different sub-genre.';
+    : 'No unseen Shorts match those filters — try a different category.';
   $('shortsSeenLine').textContent = shortsSeenCount ? `Seen: ${shortsSeenCount} Short${shortsSeenCount === 1 ? '' : 's'} hidden from this feed.` : '';
   $('shortsReplayNote').classList.toggle('hidden', !shortsReplay);
 }
@@ -1097,10 +1502,11 @@ function stopShorts() {
   clearTimeout(shortsScrollTimer);
   document.querySelectorAll('#shortsFeed iframe').forEach((fr) => fr.removeAttribute('src'));
 }
-// Live duration updates (Update 21): every 60s, ask the server for the
-// durations of the videos currently on screen and patch the badges in
-// place — no page reload, no manual refresh. New videos appear with no
-// badge; the badge appears once the background fetch knows the length.
+// Live duration updates (Update 21) + view counts (Update 71): every
+// 60s, ask the server for the durations and view counts of the videos
+// currently on screen and patch the badges / meta lines in place — no
+// page reload, no manual refresh. New videos appear with no badge and no
+// view count; both appear once the background fetch knows them.
 async function refreshDurations() {
   if (document.hidden) return;
   const ids = [...new Set([...document.querySelectorAll('.card[data-id]')].map((el) => el.dataset.id))];
@@ -1127,16 +1533,56 @@ async function refreshDurations() {
         wrap.appendChild(s);
       }
     }
-    if (currentWatch && currentWatch.durationSeconds && location.pathname.startsWith('/watch/')) {
-      $('watchDate').textContent = dateLine(currentWatch.publishedAt) + ' · ' + fmtDuration(currentWatch.durationSeconds);
+    // Update 71: view counts arrive the same way — patch the cached
+    // video, the card's meta line, and the watch meta line in place.
+    // (Counts are as of the last server fetch, not live — the server
+    // re-fetches them daily via the API; no "as of" text is shown.)
+    for (const [id, info] of Object.entries(d.views || {})) {
+      const v = allVideos.find((x) => x.videoId === id);
+      if (v && v.viewCount == null) { v.viewCount = info.views; v.viewCountSource = info.source; }
+      if (currentWatch && currentWatch.videoId === id) { currentWatch.viewCount = info.views; currentWatch.viewCountSource = info.source; }
+      const meta = document.querySelector(`.card[data-id="${id}"] .video-meta`);
+      if (meta && v) meta.textContent = cardMetaLine(v);
+    }
+    if (currentWatch && location.pathname.startsWith('/watch/')) {
+      $('watchDate').textContent = watchMetaLine(currentWatch);
     }
     // A length range may newly match now that durations are known.
     if (changed && selectedLengths.length) resetFeed();
   } catch (e) { /* durations are optional — feed still works without them */ }
 }
 setInterval(refreshDurations, 60000);
+// "New videos" affordance (Update 69): the server polls in the
+// background on its own now, so an already-open feed can go stale.
+// Every 60s (same cadence as the duration check, no extra load worth
+// naming) ask /api/health how many videos are cached; if that grew
+// since this page loaded, show a pill — the page is NEVER auto-reloaded
+// under the visitor. Clicking the pill reloads the feed and re-baselines.
+let baselineVideosCached = null;
+async function checkForNewVideos() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch('/api/health');
+    const d = await r.json();
+    if (typeof d.videosCached !== 'number') return;
+    if (baselineVideosCached === null) { baselineVideosCached = d.videosCached; return; }
+    const btn = $('newVideosBtn');
+    if (!btn) return;
+    if (d.videosCached > baselineVideosCached && !$('feedView').classList.contains('hidden') && activeTab === 'videos') {
+      const n = d.videosCached - baselineVideosCached;
+      btn.classList.remove('hidden');
+      btn.textContent = `↑ ${n} new video${n === 1 ? '' : 's'} — refresh feed`;
+    }
+  } catch (e) { /* health check is optional — feed still works without it */ }
+}
+setInterval(checkForNewVideos, 60000);
+checkForNewVideos();
 function showSection(id) {
   ['watchView', 'channelView', 'aboutView', 'feedView', 'searchView', 'shortsView'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
+  // /shorts immersive layout (Update 74): three-quarter player with the
+  // Categories toolbar still on top — better than YouTube, which forces a
+  // full-screen video with no category access. Removed on every other view.
+  document.body.classList.toggle('shorts-immersive', id === 'shortsView');
   hideSuggestions();
   // Top banner: hidden on the homepage feed view so no ad ever sits above
   // the first videos; shown on watch / channel / search / about / shorts.
@@ -1168,8 +1614,16 @@ document.addEventListener('click', (e) => {
   const expanding = full.classList.contains('hidden');
   full.classList.toggle('hidden', !expanding);
   prev.classList.toggle('hidden', expanding);
-  t.textContent = expanding ? '▾' : '▸';
+  // Update 71: flip the "Show more" / "Show less" label and the chevron.
+  // (Falls back to the old plain-chevron text if the label spans are
+  // missing, e.g. HTML cached from before this update.)
+  const label = t.querySelector('.desc-toggle-label');
+  const chev = t.querySelector('.desc-chevron');
+  if (label) label.textContent = expanding ? 'Show less' : 'Show more';
+  if (chev) chev.textContent = expanding ? '▾' : '▸';
+  if (!label && !chev) t.textContent = expanding ? '▾' : '▸';
   t.setAttribute('aria-expanded', String(expanding));
+  t.setAttribute('aria-label', expanding ? 'Collapse description' : 'Expand description');
 });
 $('searchInput').addEventListener('input', () => { clearTimeout(suggestTimer); suggestTimer = setTimeout(updateSuggestions, 200); });
 $('searchInput').addEventListener('keydown', (e) => {
@@ -1183,9 +1637,9 @@ $('filtersBtn').onclick = () => togglePanel('filtersPanel');
 $('shortsGenresBtn').onclick = () => togglePanel('shortsGenresPanel');
 $('shortsFiltersBtn').onclick = () => togglePanel('shortsFiltersPanel');
 document.querySelectorAll('.panel-done').forEach((b) => b.onclick = closePanels);
-$('genresClearBtn').onclick = () => { feedGenres.clear(); syncPanelChecks(); syncGroupStates($('genresPanel')); syncToolbarLabels(); resetFeed(); };
-$('shortsGenresClearBtn').onclick = () => { shortsGenres.clear(); syncPanelChecks(); syncGroupStates($('shortsGenresPanel')); shortsFiltersChanged(); };
-$('filtersClearBtn').onclick = () => { feedSubs.clear(); feedGraduatedOnly = false; syncPanelChecks(); setLengths([], { renderNow: false }); syncToolbarLabels(); resetFeed(); };
+$('genresClearBtn').onclick = () => { feedGenres.clear(); syncPanelChecks(); collapseUnselectedGroups($('genresPanel')); syncToolbarLabels(); syncFeedGenresUrl(); resetFeed(); };
+$('shortsGenresClearBtn').onclick = () => { shortsGenres.clear(); syncPanelChecks(); collapseUnselectedGroups($('shortsGenresPanel')); shortsFiltersChanged(); };
+$('filtersClearBtn').onclick = () => { feedSubs.clear(); feedGraduatedOnly = false; feedShowShorts = false; syncPanelChecks(); setLengths([], { renderNow: false }); syncToolbarLabels(); resetFeed(); };
 $('shortsFiltersClearBtn').onclick = () => { shortsSubs.clear(); syncPanelChecks(); shortsFiltersChanged(); };
 // Panels close on outside click / Esc (Done buttons close their own).
 document.addEventListener('click', (e) => { if (openPanelId && !e.target.closest('.toolbar-wrap')) closePanels(); });
@@ -1200,16 +1654,24 @@ $('clearLengthBtn').onclick = () => setLengths([]);
 $('sortSelect').addEventListener('change', async (e) => { sortMode = e.target.value; await applyTopSort(); resetFeed(); });
 $('clearFiltersBtn').onclick = () => {
   $('searchInput').value = '';
-  feedGenres.clear(); feedSubs.clear(); feedGraduatedOnly = false;
+  feedGenres.clear(); feedSubs.clear(); feedGraduatedOnly = false; feedShowShorts = false;
   syncPanelChecks();
-  document.querySelectorAll('.filter-panel').forEach((p) => syncGroupStates(p));
+  collapseUnselectedGroups($('genresPanel'));
   setLengths([], { renderNow: false });
   $('sortSelect').value = 'newest'; sortMode = 'newest'; topVideoOrder = []; topChannelOrder = [];
   syncToolbarLabels();
+  syncFeedGenresUrl();
   resetFeed();
 };
 document.querySelectorAll('input[name="tab"]').forEach((r) => r.addEventListener('change', (e) => { activeTab = e.target.value; render(); }));
 $('refreshBtn').onclick = async () => { $('statusLine').textContent = 'Refreshing…'; await fetch('/api/refresh', { method: 'POST' }); setTimeout(load, 5000); };
+$('newVideosBtn').onclick = async () => {
+  $('newVideosBtn').classList.add('hidden');
+  resetFeed();
+  // Re-baseline against the fresh cache so the pill does not reappear
+  // for the videos just loaded.
+  try { const d = await (await fetch('/api/health')).json(); if (typeof d.videosCached === 'number') baselineVideosCached = d.videosCached; } catch (e) { baselineVideosCached = null; }
+};
 $('backBtn').onclick = () => { navigate('/'); };
 $('channelBackBtn').onclick = () => { navigate('/'); };
 $('aboutBackBtn').onclick = () => { navigate('/'); };
@@ -1240,10 +1702,48 @@ document.addEventListener('keydown', (e) => {
 });
 $('shortsPrev').onclick = () => shortStep(-1);
 $('shortsNext').onclick = () => shortStep(1);
+// Shorts fullscreen (Update 69): Fullscreen API on #shortsWrap — the
+// wrapper holds the feed AND the nav buttons, so swipe, wheel, arrow
+// keys and the on-screen buttons all keep working in fullscreen (they
+// are bound to the feed / document, which stay live). Esc or the button
+// exits; position is kept by re-scrolling to the current Short, since
+// the feed height changes when fullscreen starts/ends. Browsers
+// without the API get the button hidden instead of a dead control.
+function shortsFullscreenSupported() {
+  const el = $('shortsWrap');
+  return !!(el && (el.requestFullscreen || el.webkitRequestFullscreen) && document.fullscreenEnabled !== false);
+}
+function toggleShortsFullscreen() {
+  const el = $('shortsWrap');
+  if (!el) return;
+  if (document.fullscreenElement) { document.exitFullscreen && document.exitFullscreen(); return; }
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req) { const p = req.call(el); if (p && p.catch) p.catch(() => { /* user denied / not allowed — stay in normal view */ }); }
+}
+function syncShortsFullscreenBtn() {
+  const btn = $('shortsFullscreenBtn');
+  if (!btn) return;
+  if (!shortsFullscreenSupported()) { btn.classList.add('hidden'); return; }
+  btn.classList.remove('hidden');
+  const on = !!document.fullscreenElement;
+  btn.textContent = on ? '✕' : '⛶';
+  btn.setAttribute('aria-label', on ? 'Exit fullscreen' : 'Fullscreen Shorts player');
+  btn.title = on ? 'Exit fullscreen (Esc)' : 'Fullscreen';
+}
+$('shortsFullscreenBtn').onclick = toggleShortsFullscreen;
+document.addEventListener('fullscreenchange', () => {
+  syncShortsFullscreenBtn();
+  // The feed is taller in fullscreen, so re-scroll to the current Short
+  // instead of leaving the viewer stranded between two.
+  if (!$('shortsView').classList.contains('hidden')) {
+    setTimeout(() => { const feed = $('shortsFeed'); if (feed) feed.scrollTop = currentShortIndex * feed.clientHeight; }, 60);
+  }
+});
+syncShortsFullscreenBtn();
 $('shortsReplayBtn').onclick = () => { shortsReplay = true; showShorts(); };
 $('shortsResetBtn').onclick = () => resetSeenList();
 $('shortsResetSeenBtn').onclick = () => resetSeenList();
-$('shortsEndAllBtn').onclick = () => { shortsReplay = false; shortsGenres.clear(); shortsSubs.clear(); syncPanelChecks(); navigate('/shorts'); };
+$('shortsEndAllBtn').onclick = () => { shortsReplay = false; shortsGenres.clear(); shortsSubs.clear(); syncPanelChecks(); collapseUnselectedGroups($('shortsGenresPanel')); navigate('/shorts'); };
 $('shortsBackBtn').onclick = () => { shortsReplay = false; showShorts(); };
 $('aboutBtn2').onclick = () => { navigate('/about'); };
 // Suggest modal (Update 47) — header button, modal preferred over a
@@ -1257,6 +1757,7 @@ document.querySelectorAll('input[name="suggestType"]').forEach((r) => r.addEvent
   const t = suggestType();
   $('suggestChannelFields').classList.toggle('hidden', t !== 'channel');
   $('suggestCommentFields').classList.toggle('hidden', t !== 'comment');
+  $('suggestBugFields').classList.toggle('hidden', t !== 'bug');
 }));
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('suggestModal').classList.contains('hidden')) closeSuggestModal();

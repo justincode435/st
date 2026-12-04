@@ -1,0 +1,72 @@
+[
+  {
+    "type": "channel",
+    "channel_name": "Test Kitchen",
+    "channel_url": "https://www.youtube.com/@testkitchen",
+    "genre": "cooking-weeknight-budget",
+    "message": "Great weeknight recipes",
+    "name": null,
+    "email": null,
+    "ip_hash": "417a2f459de861f2f566eff33c51bed9be34ebcb77b923be1c41e32fd2e9d214",
+    "subs_check": null,
+    "id": 1796332249840,
+    "status": "pending",
+    "created_at": "2026-12-03T21:10:49.009Z"
+  },
+  {
+    "type": "comment",
+    "channel_name": null,
+    "channel_url": null,
+    "genre": "vlog",
+    "message": "hello",
+    "name": null,
+    "email": null,
+    "ip_hash": "417a2f459de861f2f566eff33c51bed9be34ebcb77b923be1c41e32fd2e9d214",
+    "subs_check": null,
+    "id": 1796332249202,
+    "status": "pending",
+    "created_at": "2026-12-03T21:10:49.071Z"
+  },
+  {
+    "type": "comment",
+    "channel_name": null,
+    "channel_url": null,
+    "genre": null,
+    "message": "rate test 1",
+    "name": null,
+    "email": null,
+    "ip_hash": "417a2f459de861f2f566eff33c51bed9be34ebcb77b923be1c41e32fd2e9d214",
+    "subs_check": null,
+    "id": 1796332249181,
+    "status": "pending",
+    "created_at": "2026-12-03T21:10:49.134Z"
+  },
+  {
+    "type": "comment",
+    "channel_name": null,
+    "channel_url": null,
+    "genre": null,
+    "message": "rate test 2",
+    "name": null,
+    "email": null,
+    "ip_hash": "417a2f459de861f2f566eff33c51bed9be34ebcb77b923be1c41e32fd2e9d214",
+    "subs_check": null,
+    "id": 1796332249390,
+    "status": "pending",
+    "created_at": "2026-12-03T21:10:49.176Z"
+  },
+  {
+    "type": "comment",
+    "channel_name": null,
+    "channel_url": null,
+    "genre": null,
+    "message": "rate test 3",
+    "name": null,
+    "email": null,
+    "ip_hash": "417a2f459de861f2f566eff33c51bed9be34ebcb77b923be1c41e32fd2e9d214",
+    "subs_check": null,
+    "id": 1796332249897,
+    "status": "approved",
+    "created_at": "2026-12-03T21:10:49.273Z"
+  }
+]

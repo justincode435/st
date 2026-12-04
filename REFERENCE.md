@@ -19,7 +19,7 @@ are separate, each with its own reference creators.
 
 **Update (research merge, 2026-12-03):** food-review (4 channels), kids (4)
 and vlog (4) now have verified channels — see the per-sub-genre table in
-`VERIFICATION.md`. The map below now has **65 keys**; the new keys added in
+`VERIFICATION.md`. The map below now has **82 keys**; the new keys added in
 the merge are listed in the "New keys (research merge)" section at the end.
 
 ## Prank
@@ -52,6 +52,7 @@ the merge are listed in the "New keys (research merge)" section at the end.
 - **history-medieval-castles** — Shadiversity (~1.6M), Kings and Generals (~4.23M)
 - **history-ww2-relic-hunting** — WWII METAL DETECTING (~611K), Metal Detecting WWII Battlegrounds (~609K)
 - **diy-cabin-builds** — My Self Reliance (~2.21M), Erik Grankvist (~1.68M)
+- **farm-life** — Ballerina Farm (~2.25M), Justin Rhodes (~1.13M), Gold Shaw Farm (~940K), Roots and Refuge Farm (~646K)
 
 ## Gaming / Travel / Music
 - **gaming-indie-reviews** — Splattercatgaming (~994K), Northernlion (~1.39M)
@@ -102,6 +103,11 @@ All verified 2026-12-03; counts approximate. Sources in `big_creators.json`.
 ### Travel / cooking / music (specific lanes)
 - **travel-vlog** — Kara and Nate (~4.56M), Lost LeBlanc (~2.29M), Drew Binsky (~7.58M)
 - **travel-walking-tours** — Prowalk Tours (~768K), 4K Urban Life (~359K), World Wanderings: 4K Walking Tours (~261K)
+- **van-life** — Eamon & Bec (~1.33M), Flying The Nest (~1.25M), Kombi Life (~510K)
+- **tiny-house-living** — Living Big In A Tiny House (~4.79M), Exploring Alternatives (~2.68M), Tiny House Giant Journey (~2M)
+- **overlanding** — 4WD 24-7 (~1.51M), TrailRecon (~688K), Ronny Dahl (~602K)
+- **slow-travel** — Harald Baldr (~2.4M), Eva zu Beck (~1.93M), Sorelle Amore (~1.01M)
+- **urban-exploration** — Exploring With Josh (~4.85M), The Proper People (~1.59M), Steve Ronin (~1.06M)
 - **cooking-home-recipes** — Gordon Ramsay (~22M), Jamie Oliver (~6.23M), Binging with Babish (~10.5M, @BingingwithBabish — the brand is "Babish Culinary Universe")
 - **cooking-outdoor-fire** — Guga Foods (~5.94M), HowToBBQRight (~1.99M), Meat Church BBQ (~1.23M)
 - **music-chill-curation** — MrSuicideSheep (~12.7M), Chill Nation (~10.7M), NoCopyrightSounds (~34.4M). "The Vibe Guide" could not be verified — do not use it.
@@ -121,6 +127,50 @@ All verified 2026-12-03; counts approximate. Sources in `big_creators.json`.
 - **kids** — + Super Simple Songs - Kids Songs (~47.4M), Little Baby Bum - Nursery Rhymes & Kids Songs (~41.6M)
 - **food-review** — + The Food Ranger (~5.93M)
 - **cross-lane copies (same verified entry listed in two keys where the lanes overlap):** Joshua Weissman + Andy Cooks also in cooking-home-recipes; Binging with Babish + Jamie Oliver also in cooking-weeknight-budget; Kara and Nate also in travel-europe-city-guides and travel-walking-tours; Drew Binsky + Lost LeBlanc + Wolters World also in travel-walking-tours; Wolters World also in travel-vlog; Kings and Generals also in history-ancient-civilisations and history-general; OverSimplified + Simple History also in history-ancient-civilisations; MrSuicideSheep + Chill Nation + NoCopyrightSounds also in music-indie-artist; ESPN also in sports-track-field; NBA also in sports-basketball-1v1; Just For Laughs Gags + Nickxar also in prank-bushman; Binging with Babish also in cooking-outdoor-fire.
+
+### Tech / hobbies (new lanes, Update 73)
+- **vintage-tech-restoration** — Odd Tinkering (~2.83M), The 8-Bit Guy (~1.46M), Restoration EG (~561K)
+- **model-railroad** — Boulder Creek Railroad (~1.17M), Miniatur Wunderland (~939K), Sam'sTrains (~202K)
+- **off-grid-living** — Off Grid w/ Jake & Nicolle (~2.56M), OFF GRID with DOUG & STACY (~1.32M), Wild Wonderful Off-Grid (~1.13M)
+- **diesel-heaters** — Project Farm (~3.97M), UK Preppers Guide (~43.6K), John McK 47 (~22.4K)
+
+### Gardens / comics / boats (new lanes, Update 73)
+- **gardening** — Epic Gardening (~4.14M), Garden Answer (~2.07M), MIgardener (~1.4M)
+- **minimalist-living** — Matt D'Avella (~4.06M), The Minimalists (~702K), Joshua Becker (~350K)
+- **community-gardening** — GrowVeg (~1.15M), Huw Richards (~961K), Allotment Diary (~103K)
+- **independent-comics** — Mark Crilley (~2.98M), Comicstorian (~3.13M), KeshArt (~810K), ComicTropes (~275K)
+- **traditional-boat-building** — Sampson Boat Co (~597K), Acorn To Arabella (~171K), Tips from a Shipwright (~199K)
+
+### Board games / history walks / solo female travel (new lanes, Update 73)
+- **board-game-deep-dives** — Shut Up & Sit Down (~462K), Watch It Played (~432K), The Dice Tower (~364K)
+- **local-history-walks** — Rick Steves' Europe (~2.09M), HONEST GUIDE (~1.87M), Map Men (~1.83M)
+- **solo-travel** — Itchy Boots (~3.44M), Eva zu Beck (~1.93M), Sorelle Amore (~1.01M), Bald and Bankrupt (~4.55M), Indigo Traveller (~2.08M), Kurt Caz (~4.2M)
+
+### RC cars (new lanes, Update 73)
+- **rc-drift-cars** — RCDriftTok (~7.2M), The Motor Drift (~503K)
+- **rc-drag-cars** — Oval RC (~1.7M)
+- **rc-modifications** — Kevin Talbot (~3.6M), RCSparks Studio (~3.7M), RC HANDMADE (~799K)
+- **rc-crawling** — Berm Peak Express (~1.2M)
+- **rc-bashing** — Kevin Talbot (~3.6M), RCSparks Studio (~3.7M)
+
+### Unboxing (new lanes, Update 73)
+- **rc-unboxing** — Kevin Talbot (~3.63M), World of RC FANS (~2.37M), Oval RC (~1.74M)
+- **unboxing-tech** — Unbox Therapy (~25.7M), Mrwhosetheboss (~23.2M), iJustine (~7.05M), Andru Edwards (~720K)
+
+### Cameras / aquaponics / neurodivergent travel (new lanes, Update 73)
+- **vintage-camera-collecting** — Willem Verbeeck (~445K), grainydays (~295K), Teo Crawford (~405K)
+- **aquaponics** — Rob Bob's Aquaponics & Backyard Farm (~407K), Hoocho (~248K), Mahobi TM (~547K)
+- **neurodivergent-travel** — Morgan Foley (~595K), FatheringAutism (~732K), Auticate (~249K)
+
+### Storytelling (new lane, Update 73)
+- **storytelling** — The Moth (~196K), StoryCorps (~345K), Storied (~1.14M)
+
+### New lanes, Update 73 (beekeeping, retro-gaming-repair)
+- **beekeeping** — Texas Beeworks (~2.04M), Mr. Mrs. Bee Rescue (~1.03M), bees (~899K), Flow Hive (~398K), David Burns (~196K)
+- **retro-gaming-repair** — My Mate VINCE (~933K), The Retro Future (~654K), TronicsFix (~1.8M)
+- **small-time-coffee-roasting** — James Hoffmann (~2.58M), Morgan Eckroth (~1.46M), Seattle Coffee Gear (~693K)
+- **storytelling-kids** — Cool School (~2M), Little Fox - Kids Stories and Songs (~3.01M), StorylineOnline (~1.02M)
+- **foraging** — BlackForager (~1.51M), Learn Your Land (~602K), Feral Foraging (~556K)
 
 ## How to add a new channel (matching rule)
 1. Watch/read the channel and decide its **one specific sub-genre** from the list above (add a new sub-genre to this file only if you first research its big creators the same way).

@@ -65,12 +65,23 @@ CREATE INDEX IF NOT EXISTS votes_user_id_idx ON votes (user_id);
 
 CREATE TABLE IF NOT EXISTS durations (
   video_id TEXT PRIMARY KEY,
-  seconds INTEGER NOT NULL CHECK (seconds > 0),
+  -- Update 71: seconds is nullable now — a video can have a view count
+  -- before its duration is known (and vice versa). CHECK still forbids
+  -- seconds <= 0; NULL passes a CHECK, so only the NOT NULL had to go.
+  seconds INTEGER CHECK (seconds IS NULL OR seconds > 0),
   source TEXT,
   fetched_at TIMESTAMPTZ,
   failures INTEGER NOT NULL DEFAULT 0,
-  last_tried_at TIMESTAMPTZ
+  last_tried_at TIMESTAMPTZ,
+  views BIGINT CHECK (views IS NULL OR views >= 0),
+  views_source TEXT,
+  views_fetched_at TIMESTAMPTZ
 );
+-- Update 71: migrate databases created before view counts existed.
+ALTER TABLE durations ADD COLUMN IF NOT EXISTS views BIGINT;
+ALTER TABLE durations ADD COLUMN IF NOT EXISTS views_source TEXT;
+ALTER TABLE durations ADD COLUMN IF NOT EXISTS views_fetched_at TIMESTAMPTZ;
+ALTER TABLE durations ALTER COLUMN seconds DROP NOT NULL;
 
 CREATE TABLE IF NOT EXISTS ip_day (
   day DATE NOT NULL,
@@ -108,24 +119,30 @@ CREATE TABLE IF NOT EXISTS seen_shorts (
 );
 CREATE INDEX IF NOT EXISTS seen_shorts_viewer_idx ON seen_shorts (viewer_hash);
 
--- Suggestions (Update 47): channel suggestions + general feedback from
--- the header "Suggest" button. LIST-ONLY in v1 (Update 48): they sit in
--- the private admin list at /admin/suggestions for Justin to review.
--- Suggested channels are NEVER auto-added to the site — Justin checks
--- them (including the under-500K rule) and adds them to channels.json
--- himself. status: pending (new) | approved (Justin will add it) |
--- rejected | reviewed (read, no action). No email/Discord notification
--- is wired in v1 — see the TODO in server.js notifyNewSuggestion().
--- subs_check: subscriber count found by the server's optional YouTube
--- API check (only when YOUTUBE_API_KEY is set AND the suggestion gave a
--- UC channel ID); NULL means "not checked — Justin verifies by hand".
+-- Suggestions (Update 47, reworked Update 70): channel suggestions +
+-- general feedback + bug reports from the header "Suggest" button.
+-- LIST-ONLY in v1 (Update 48): they sit in the private admin list at
+-- /admin/suggestions for Justin to review. Suggested channels are NEVER
+-- auto-added to the site — Justin checks them (including the under-500K
+-- rule) and adds them to channels.json himself. status: pending (new) |
+-- approved (Justin will add it) | rejected | reviewed (read, no action).
+-- No email/Discord notification is wired in v1 — see the TODO in
+-- server.js notifyNewSuggestion(). subs_check: subscriber count found
+-- by the server's optional YouTube API check (only when
+-- YOUTUBE_API_KEY is set AND the suggestion gave a UC channel ID);
+-- NULL means "not checked — Justin verifies by hand".
+-- Update 70: type 'bug' added; where_happened holds a bug report's
+-- "Where it happened" (page / video / link). channel_name is kept only
+-- for suggestions sent by old cached clients — the form no longer asks
+-- for it and it is never used for validation or dedupe.
 CREATE TABLE IF NOT EXISTS suggestions (
   id SERIAL PRIMARY KEY,
-  type TEXT NOT NULL CHECK (type IN ('channel', 'comment')),
+  type TEXT NOT NULL CHECK (type IN ('channel', 'comment', 'bug')),
   channel_name TEXT,
   channel_url TEXT,
   genre TEXT,
   message TEXT,
+  where_happened TEXT,
   name TEXT,
   email TEXT,
   ip_hash TEXT,
@@ -135,6 +152,16 @@ CREATE TABLE IF NOT EXISTS suggestions (
 );
 CREATE INDEX IF NOT EXISTS suggestions_status_idx ON suggestions (status);
 CREATE INDEX IF NOT EXISTS suggestions_created_idx ON suggestions (created_at DESC);
+-- Update 70: migrate databases created before 'bug' / where_happened
+-- existed (CREATE TABLE IF NOT EXISTS does not alter an old table).
+-- The type CHECK cannot be altered by ADD COLUMN, so a pre-Update-70
+-- table still rejects 'bug' rows at the CHECK level; Postgres
+-- databases created before Update 70 need this one manual step in the
+-- Neon SQL Editor (new databases get the CHECK above):
+--   ALTER TABLE suggestions DROP CONSTRAINT suggestions_type_check;
+--   ALTER TABLE suggestions ADD CONSTRAINT suggestions_type_check
+--     CHECK (type IN ('channel', 'comment', 'bug'));
+ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS where_happened TEXT;
 `;
 
 let pool = null;
@@ -247,18 +274,22 @@ async function persistDurations(durationsMap) {
     const values = [];
     const params = [];
     entries.forEach(([id, d], i) => {
-      const o = i * 5;
-      values.push(`($${o + 1},$${o + 2},$${o + 3},$${o + 4},$${o + 5})`);
-      params.push(id, d.seconds || null, d.source || null, d.fetchedAt || null, d.failures || 0);
+      const o = i * 8;
+      values.push(`($${o + 1},$${o + 2},$${o + 3},$${o + 4},$${o + 5},$${o + 6},$${o + 7},$${o + 8})`);
+      params.push(id, d.seconds || null, d.source || null, d.fetchedAt || null, d.failures || 0,
+        d.views != null ? d.views : null, d.viewsSource || null, d.viewsFetchedAt || null);
     });
     await pool.query(
-      `INSERT INTO durations (video_id, seconds, source, fetched_at, failures)
+      `INSERT INTO durations (video_id, seconds, source, fetched_at, failures, views, views_source, views_fetched_at)
        VALUES ${values.join(',')}
        ON CONFLICT (video_id) DO UPDATE SET
          seconds = COALESCE(EXCLUDED.seconds, durations.seconds),
          source = COALESCE(EXCLUDED.source, durations.source),
          fetched_at = COALESCE(EXCLUDED.fetched_at, durations.fetched_at),
-         failures = EXCLUDED.failures`,
+         failures = EXCLUDED.failures,
+         views = COALESCE(EXCLUDED.views, durations.views),
+         views_source = COALESCE(EXCLUDED.views_source, durations.views_source),
+         views_fetched_at = COALESCE(EXCLUDED.views_fetched_at, durations.views_fetched_at)`,
       params);
     // Keep the videos table's duration columns in step (used by loadVideos).
     await pool.query(
@@ -272,10 +303,10 @@ async function persistDurations(durationsMap) {
 async function loadDurations() {
   if (!isPostgres()) return {};
   try {
-    const r = await pool.query('SELECT video_id, seconds, source, fetched_at, failures, last_tried_at FROM durations');
+    const r = await pool.query('SELECT video_id, seconds, source, fetched_at, failures, last_tried_at, views, views_source, views_fetched_at FROM durations');
     const out = {};
     for (const row of r.rows) {
-      out[row.video_id] = { seconds: row.seconds, source: row.source, fetchedAt: row.fetched_at ? new Date(row.fetched_at).toISOString() : null, failures: row.failures || 0, lastTriedAt: row.last_tried_at ? new Date(row.last_tried_at).toISOString() : null };
+      out[row.video_id] = { seconds: row.seconds, source: row.source, fetchedAt: row.fetched_at ? new Date(row.fetched_at).toISOString() : null, failures: row.failures || 0, lastTriedAt: row.last_tried_at ? new Date(row.last_tried_at).toISOString() : null, views: row.views != null ? Number(row.views) : null, viewsSource: row.views_source || null, viewsFetchedAt: row.views_fetched_at ? new Date(row.views_fetched_at).toISOString() : null };
     }
     return out;
   } catch (e) {
@@ -438,7 +469,8 @@ function saveSuggestionsFile(list) {
 function suggestionRow(r) {
   return {
     id: r.id, type: r.type, channel_name: r.channel_name || null, channel_url: r.channel_url || null,
-    genre: r.genre || null, message: r.message || null, name: r.name || null, email: r.email || null,
+    genre: r.genre || null, message: r.message || null, where_happened: r.where_happened || null,
+    name: r.name || null, email: r.email || null,
     subs_check: r.subs_check != null ? Number(r.subs_check) : null, status: r.status || 'pending',
     created_at: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
   };
@@ -447,10 +479,10 @@ async function saveSuggestion(s) {
   if (isPostgres()) {
     try {
       const r = await pool.query(
-        `INSERT INTO suggestions (type, channel_name, channel_url, genre, message, name, email, ip_hash, subs_check, channel_key, cookie_hash)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+        `INSERT INTO suggestions (type, channel_name, channel_url, genre, message, where_happened, name, email, ip_hash, subs_check, channel_key, cookie_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
         [s.type, s.channel_name || null, s.channel_url || null, s.genre || null, s.message || null,
-         s.name || null, s.email || null, s.ip_hash || null, s.subs_check != null ? s.subs_check : null,
+         s.where_happened || null, s.name || null, s.email || null, s.ip_hash || null, s.subs_check != null ? s.subs_check : null,
          s.channel_key || null, s.cookie_hash || null]);
       return suggestionRow(r.rows[0]);
     } catch (e) {
@@ -462,15 +494,13 @@ async function saveSuggestion(s) {
     }
   }
   const list = loadSuggestionsFile();
-  // File fallback dedupe (Update 65): same channel key (or same
-  // normalised channel name) + same person (IP hash or cookie hash),
-  // still open (pending/approved/reviewed).
-  const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
-  if (s.channel_key || s.channel_name) {
+  // File fallback dedupe (Update 65, reworked Update 70): same channel
+  // key (from the URL only — never the name) + same person (IP hash or
+  // cookie hash), still open (pending/approved/reviewed).
+  if (s.channel_key) {
     const dup = list.find((x) => x.status !== 'rejected'
       && (x.ip_hash === s.ip_hash || (s.cookie_hash && x.cookie_hash === s.cookie_hash))
-      && ((s.channel_key && x.channel_key === s.channel_key)
-        || (s.channel_name && normName(x.channel_name) === normName(s.channel_name))));
+      && x.channel_key === s.channel_key);
     if (dup) return { duplicate: true };
   }
   const row = { ...s, id: Date.now() + Math.floor(Math.random() * 1000), status: 'pending', created_at: new Date().toISOString() };
@@ -478,19 +508,17 @@ async function saveSuggestion(s) {
   saveSuggestionsFile(list);
   return suggestionRow(row);
 }
-// Update 65 — has this person (same IP hash OR same cookie hash)
-// already suggested this channel, with the suggestion still open
-// (pending / approved / reviewed — a rejected one may be suggested
-// again)? Matches on the normalised channel key OR, as a fallback for
-// name-only repeats, the normalised channel NAME. Used for the
-// pre-check; the DB unique index on (channel_key, ip_hash) is the
-// backstop for two identical submissions racing each other.
-async function findDuplicateSuggestion({ channelKey, nameKey, ipHash, cookieHash }) {
-  const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+// Update 65, reworked Update 70 — has this person (same IP hash OR
+// same cookie hash) already suggested this channel, with the suggestion
+// still open (pending / approved / reviewed — a rejected one may be
+// suggested again)? Matches on the normalised channel key (from the
+// URL only) only. Used for the pre-check; the DB unique index on
+// (channel_key, ip_hash) is the backstop for two identical submissions
+// racing each other.
+async function findDuplicateSuggestion({ channelKey, ipHash, cookieHash }) {
   const isDup = (row) => {
     if (!row || row.status === 'rejected') return false;
     if (channelKey && row.channel_key === channelKey) return true;
-    if (nameKey && normName(row.channel_name) === nameKey) return true;
     return false;
   };
   const matchesSubmitter = (row) => row.ip_hash === ipHash || (cookieHash && row.cookie_hash === cookieHash);

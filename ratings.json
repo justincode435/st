@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "items": {
+    "video:ocjKJEjmA04": {
+      "up": 1,
+      "down": 0,
+      "voters": {
+        "417a2f459de861f2f566eff33c51bed9be34ebcb77b923be1c41e32fd2e9d214": {
+          "vote": "up",
+          "changes": 0,
+          "cookieHash": "0dc1b52d4eca7a156e63680a20703f924c3f819991b3cf460f1cd86f6cf0d232",
+          "uaHash": "97ba6f3a451bdb6e794852fe9bff540ed54162a5235db03be4b6ca1e70cb130e"
+        }
+      },
+      "ipLastChange": {}
+    }
+  },
+  "ipDay": {
+    "2026-12-03": {
+      "417a2f459de861f2f566eff33c51bed9be34ebcb77b923be1c41e32fd2e9d214": 1
+    }
+  },
+  "meta": {
+    "spikes": [],
+    "admin": {}
+  }
+}

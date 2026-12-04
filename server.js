@@ -6,10 +6,17 @@
  *  1. WebSub push (Google hub, pubsubhubbub.appspot.com): YouTube pings us
  *     at POST /api/websub when a subscribed channel uploads / edits a video.
  *     Near-instant, zero polling. Subscriptions are renewed every 3 days.
- *  2. RSS polling as a backstop: every 60 minutes the server fetches every
- *     channel's RSS feed (staggered 1 second apart), so anything a push
- *     missed is still caught. Results are cached in memory — the site NEVER
- *     fetches RSS on a page view.
+ *  2. RSS polling as a backstop (Update 69 — rolling): the server cycles
+ *     through the channels in small slices (45 channels every 5 minutes,
+ *     ~1 request/second, 6h cooldown kept), so the whole list is re-checked
+ *     roughly once an hour but polling is ALWAYS running in the background
+ *     while the service is awake — no manual Refresh needed. A full sweep
+ *     still runs at startup (in the background) and on manual Refresh.
+ *     Results are cached in memory — the site NEVER fetches RSS on a page
+ *     view. NOTE: polling only runs while the service is awake. On
+ *     Render's free tier the service spins down after ~15 min idle, so
+ *     polling pauses until the next visit wakes it; Starter ($7/mo)
+ *     stays awake and polls continuously.
  *
  * Persistence (Update 26 + 31): votes, durations and the video cache live
  * in Postgres when DATABASE_URL is set and reachable (Neon free tier
@@ -37,8 +44,16 @@ app.set('trust proxy', true); // so req.ip is the real visitor IP behind Render'
 const PORT = process.env.PORT || 3000;
 const WEB_SUB_SECRET = process.env.WEB_SUB_SECRET || '';
 const HUB_URL = 'https://pubsubhubbub.appspot.com/subscribe';
-const POLL_INTERVAL_MS = 60 * 60 * 1000; // 60 minutes
+const POLL_INTERVAL_MS = 60 * 60 * 1000; // 60 minutes — full-cycle target for the rolling poller
 const STAGGER_MS = 1000; // 1 second between channel fetches
+// Rolling poller (Update 69): slice size / interval are env-overridable
+// ONLY so tests can use a short interval (POLL_SLICE_INTERVAL_MS,
+// POLL_SLICE_SIZE). Production defaults: 45 channels every 5 minutes —
+// 513 channels cycle in ~57 min at ~1 req/sec, same total YouTube load
+// as the old once-an-hour full sweep, but spread out so polling is
+// always running instead of idle for 51 minutes then busy for 9.
+const ROLLING_SLICE_INTERVAL_MS = Math.max(1000, parseInt(process.env.POLL_SLICE_INTERVAL_MS || '300000', 10) || 300000);
+const ROLLING_SLICE_SIZE = Math.max(1, parseInt(process.env.POLL_SLICE_SIZE || '45', 10) || 45);
 const RENEW_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
 // Cooldown (Update 67): once a channel's fetch finds a NEW video, that
 // channel is skipped by the RSS sweep for the next 6 hours — most
@@ -68,27 +83,44 @@ const IP_CHANGE_COOLDOWN_MS = parseInt(process.env.RATINGS_CHANGE_COOLDOWN_MS ||
 const SPIKE_THRESHOLD = parseInt(process.env.RATINGS_SPIKE_THRESHOLD || '20', 10); // votes on one item within 1 hour
 const RATING_SALT = WEB_SUB_SECRET || 'smalltube-v1';
 
-// ---------- Durations (Update 20 + 21) ----------
-// RSS gives no duration. Two sources, both optional and best-effort:
+// ---------- Durations + view counts (Update 20 + 21 + 71) ----------
+// RSS gives no duration and no view count. Two sources, both optional
+// and best-effort:
 //  PRIMARY: YouTube Data API key (YOUTUBE_API_KEY env) — videos.list
-//           part=contentDetails, batched 50 IDs per call, 1 quota unit
-//           per call. No key set = this path is skipped, site unaffected.
-//  FALLBACK: parse the watch page's ytInitialPlayerResponse lengthSeconds.
-//           Bounded (newest 30 missing videos per poll, 2s apart), cached,
-//           failures tolerated — never blocks the feed.
-// Durations are cached per video ID in durations.json (local mode) and in
-// the Postgres durations table when connected (Update 26) so they persist
-// across restarts / redeploys. A new video shows immediately with NO badge;
-// the badge appears in place once the background fetch succeeds. Never
-// invented, never 0:00.
+//           part=contentDetails,statistics, batched 50 IDs per call,
+//           1 quota unit per call — one call returns BOTH the duration
+//           and the viewCount for all 50 videos, so views cost no extra
+//           quota. No key set = this path is skipped, site unaffected.
+//  FALLBACK: parse the watch page's ytInitialPlayerResponse
+//           lengthSeconds / viewCount. Bounded (newest 30 missing videos
+//           per poll, 2s apart), cached, failures tolerated — never
+//           blocks the feed.
+// Durations AND view counts are cached per video ID in durations.json
+// (local mode) and in the Postgres durations table when connected
+// (Update 26) so they persist across restarts / redeploys. A new video
+// shows immediately with NO badge and NO view count; both appear in
+// place once the background fetch succeeds. Never invented, never 0:00,
+// never a 0 view count — unknown means "not shown".
+// Views CHANGE over time (durations don't), so cached view counts are
+// re-fetched every 24h via the API (VIEW_REFRESH_MS). A full refresh of
+// ~6,000 videos is ~120 API calls = ~120 quota units, well inside the
+// free 10,000/day. The page-parse fallback only fills views that are
+// missing entirely — stale views are refreshed by the API only, so the
+// fallback never grinds through thousands of pages a day.
 const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || '';
+// AdSense publisher ID (banner reminder only — see README "AdSense"):
+// when set in Render as ADSENSE_CLIENT_ID (ca-pub-...), the AdSense setup
+// item in the top banner auto-hides. No live ad code is wired to this
+// flag yet — that is a follow-up once Google approves the site.
+const ADSENSE_CLIENT_ID = process.env.ADSENSE_CLIENT_ID || '';
 // Test override for the YouTube API base URL (Update 63 test only —
 // defaults to the real API; a test can point it at a local mock).
 const YT_API_BASE = (process.env.YOUTUBE_API_BASE || 'https://www.googleapis.com/youtube/v3').replace(/\/+$/, '');
 
 // ---------- Suggestions (Update 47 + 48) ----------
-// The header "Suggest" button collects channel suggestions + general
-// feedback. LIST-ONLY in v1: they are stored (Postgres when connected,
+// The header "Contact us" button collects channel suggestions +
+// general feedback + bug reports. LIST-ONLY in v1: they are stored
+// (Postgres when connected,
 // suggestions.json fallback otherwise) and read in the private admin
 // list at /admin/suggestions. Suggested channels are NEVER auto-added.
 // Admin access: a simple password from the ADMIN_PASSWORD env var (set
@@ -106,6 +138,7 @@ const adminSessions = new Map(); // token -> expiryMs (24h)
 const DURATIONS_FILE = process.env.DURATIONS_FILE || path.join(__dirname, 'durations.json');
 const FALLBACK_MAX_PER_POLL = parseInt(process.env.DURATION_FALLBACK_MAX_PER_POLL || '30', 10);
 const FALLBACK_STAGGER_MS = 2000;
+const VIEW_REFRESH_MS = 24 * 60 * 60 * 1000; // re-fetch cached view counts daily via the API (Update 71)
 const DURATION_FALLBACK_ENABLED = process.env.DURATION_FALLBACK_ENABLED !== '0';
 
 const parser = new Parser({
@@ -173,6 +206,12 @@ let videos = new Map();
 let channelStatus = new Map(); // channel_id -> { lastFetched, lastOk, lastError, count }
 let lastPollAt = null;
 let lastPollOk = 0;
+let pollRunning = false; // guard: never run two polls/slices at once
+let lastSliceAt = null;
+let lastSliceChannels = 0;
+let lastSliceOk = 0;
+let rollingCursor = 0; // next channel index for the rolling poller
+let rollingCycles = 0; // full cycles through all channels completed
 let websubEvents = 0;
 
 // ---------- Ratings storage ----------
@@ -347,8 +386,33 @@ function markDurationFailed(videoId) {
   d.lastTriedAt = new Date().toISOString();
   durations.durations[videoId] = d;
 }
+// ---------- View counts (Update 71) ----------
+// Stored in the SAME per-video cache entry as the duration, so one
+// durations.json / Postgres row carries both. views=null means unknown
+// (never shown, never 0). viewsDue: no count yet, or the cached count is
+// older than VIEW_REFRESH_MS (24h) — views change, durations don't.
+function storeViews(videoId, views, source) {
+  if (views == null || !Number.isFinite(views) || views < 0) return false;
+  const d = durations.durations[videoId] || { seconds: null, source: null, fetchedAt: null, failures: 0 };
+  d.views = Math.floor(views);
+  d.viewsSource = source;
+  d.viewsFetchedAt = new Date().toISOString();
+  durations.durations[videoId] = d;
+  const v = videos.get(videoId);
+  if (v) { v.viewCount = d.views; v.viewCountSource = source; }
+  return true;
+}
+function viewsDue(videoId) {
+  const d = durations.durations[videoId];
+  if (!d || d.views == null) return true;
+  const at = d.viewsFetchedAt ? new Date(d.viewsFetchedAt).getTime() : 0;
+  return Date.now() - at >= VIEW_REFRESH_MS;
+}
 async function fetchDurationsApi(ids) {
-  // Batched, 50 IDs per call. Returns the IDs still missing afterwards.
+  // Batched, 50 IDs per call. Returns the IDs still missing durations
+  // afterwards. One call returns BOTH duration and viewCount for the
+  // whole batch (part=contentDetails,statistics) — same 1 quota unit,
+  // so view counts cost no extra quota (Update 71).
   const missing = [];
   for (let i = 0; i < ids.length; i += 50) {
     const batch = ids.slice(i, i + 50);
@@ -356,7 +420,7 @@ async function fetchDurationsApi(ids) {
       // Uses YT_API_BASE so the endpoint is overridable in tests
       // (default is the real Google API). Same base as the
       // graduation subscriber check.
-      const url = `${YT_API_BASE}/videos?part=contentDetails&id=${batch.join(',')}&key=${YOUTUBE_API_KEY}`;
+      const url = `${YT_API_BASE}/videos?part=contentDetails,statistics&id=${batch.join(',')}&key=${YOUTUBE_API_KEY}`;
       const res = await fetch(url);
       if (!res.ok) { console.warn(`[duration] API videos.list HTTP ${res.status} — will fall back to page parse for this batch`); missing.push(...batch); continue; }
       const data = await res.json();
@@ -364,6 +428,8 @@ async function fetchDurationsApi(ids) {
       for (const item of data.items || []) {
         const sec = parseISO8601Duration(item.contentDetails && item.contentDetails.duration);
         if (sec && sec > 0) { storeDuration(item.id, sec, 'api'); got.add(item.id); }
+        const vc = item.statistics && item.statistics.viewCount != null ? Number(item.statistics.viewCount) : null;
+        if (vc != null && Number.isFinite(vc) && vc >= 0) storeViews(item.id, vc, 'api');
       }
       for (const id of batch) if (!got.has(id)) missing.push(id);
     } catch (e) {
@@ -374,9 +440,21 @@ async function fetchDurationsApi(ids) {
   }
   return missing;
 }
+function parseViewCountFromWatchPage(html) {
+  // Best-effort only (Update 71): prefer the viewCount inside
+  // videoDetails (the VIDEO's count, not the channel's), bounded so a
+  // huge page cannot run away. Falls back to the first viewCount in the
+  // page. Returns a number or null — never guessed.
+  const m = html.match(/"videoDetails":[\s\S]{0,8000}?"viewCount":"?(\d+)"?/)
+    || html.match(/"viewCount":"?(\d+)"?/);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
 async function fetchDurationsFallback(ids) {
   // Bounded, slow, failure-tolerated watch-page parse. Only the newest
-  // missing videos, 2s apart, so YouTube is never hammered.
+  // missing videos, 2s apart, so YouTube is never hammered. One page
+  // fetch also yields the viewCount (Update 71) — no extra requests.
   const todo = ids.slice(0, FALLBACK_MAX_PER_POLL);
   for (const id of todo) {
     try {
@@ -389,6 +467,8 @@ async function fetchDurationsFallback(ids) {
       const sec = m ? parseInt(m[1], 10) : null;
       if (sec && sec > 0) storeDuration(id, sec, 'page');
       else markDurationFailed(id);
+      const vc = parseViewCountFromWatchPage(html);
+      if (vc != null) storeViews(id, vc, 'page');
     } catch (e) {
       markDurationFailed(id);
     }
@@ -400,31 +480,55 @@ function attachCachedDurations() {
   // Durations persist in durations.json across restarts, but video objects
   // are rebuilt on every poll — so re-attach cached durations each cycle.
   // Without this, a restart would lose every badge until a re-fetch.
+  // Same for cached view counts (Update 71).
   for (const [id, d] of Object.entries(durations.durations)) {
     const v = videos.get(id);
-    if (v && d && d.seconds && d.seconds > 0) { v.durationSeconds = d.seconds; v.durationSource = d.source; }
+    if (!v || !d) continue;
+    if (d.seconds && d.seconds > 0) { v.durationSeconds = d.seconds; v.durationSource = d.source; }
+    if (d.views != null && d.views >= 0) { v.viewCount = d.views; v.viewCountSource = d.viewsSource; }
   }
 }
+let durationsRunning = false;
 async function fetchDurations(reason) {
   // Runs in the background AFTER a poll — never delays the feed. New
   // videos appear immediately without a badge; badges appear in place
   // once these fetches succeed (frontend re-checks /api/durations).
-  attachCachedDurations();
-  const missing = sortedVideos().filter((v) => durationDue(v.videoId)).map((v) => v.videoId);
-  if (!missing.length) return;
-  console.log(`[duration] ${reason}: ${missing.length} videos need durations`);
-  let stillMissing = missing;
-  if (YOUTUBE_API_KEY) {
-    stillMissing = await fetchDurationsApi(missing);
-    console.log(`[duration] API path done, ${missing.length - stillMissing.length} durations found, ${stillMissing.length} still missing`);
-  } else if (reason === 'startup') {
-    console.log('[duration] no YOUTUBE_API_KEY set — API path skipped (duration badges will use the page-parse fallback only)');
-  }
-  if (stillMissing.length && DURATION_FALLBACK_ENABLED) {
-    await fetchDurationsFallback(stillMissing);
-  }
-  await saveDurations();
-  console.log(`[duration] done: ${Object.keys(durations.durations).filter((id) => durations.durations[id].seconds).length} durations cached`);
+  // Guard (Update 69): never run two duration fetches at once — the
+  // 2s-apart fallback can take ~60s, and overlapping runs would double
+  // the watch-page requests and race the cache writes.
+  if (durationsRunning) { console.log(`[duration] ${reason}: skipped — a duration fetch is already running`); return; }
+  durationsRunning = true;
+  try {
+    attachCachedDurations();
+    const missing = sortedVideos().filter((v) => durationDue(v.videoId)).map((v) => v.videoId);
+    // View counts: videos with NO count at all always need one; videos
+    // whose count is older than 24h need a refresh (API only — the
+    // fallback never re-fetches stale counts, see the header comment).
+    const all = sortedVideos();
+    const viewsMissing = all.filter((v) => durations.durations[v.videoId] == null || durations.durations[v.videoId].views == null).map((v) => v.videoId);
+    const viewsStale = all.filter((v) => !viewsMissing.includes(v.videoId) && viewsDue(v.videoId)).map((v) => v.videoId);
+    if (!missing.length && !viewsMissing.length && !viewsStale.length) return;
+    console.log(`[duration] ${reason}: ${missing.length} videos need durations, ${viewsMissing.length} need view counts, ${viewsStale.length} have stale view counts`);
+    let stillMissing = missing;
+    if (YOUTUBE_API_KEY) {
+      // One API pass over the union: a single videos.list call returns
+      // both duration and viewCount per video, so the stale-view refresh
+      // costs no extra quota beyond the calls already needed.
+      const union = [...new Set([...missing, ...viewsMissing, ...viewsStale])];
+      stillMissing = await fetchDurationsApi(union);
+      console.log(`[duration] API path done, ${missing.filter((id) => !stillMissing.includes(id)).length} durations found, ${stillMissing.length} still missing`);
+    } else if (reason === 'startup') {
+      console.log('[duration] no YOUTUBE_API_KEY set — API path skipped (duration badges will use the page-parse fallback only; view counts stay hidden until a key is set)');
+    }
+    // Fallback covers missing durations AND videos with no view count at
+    // all (one page fetch gives both). Stale view counts are API-only.
+    const fallbackIds = [...new Set([...stillMissing, ...viewsMissing.filter((id) => durations.durations[id] == null || durations.durations[id].views == null)])];
+    if (fallbackIds.length && DURATION_FALLBACK_ENABLED) {
+      await fetchDurationsFallback(fallbackIds);
+    }
+    await saveDurations();
+    console.log(`[duration] done: ${Object.keys(durations.durations).filter((id) => durations.durations[id].seconds).length} durations cached, ${Object.keys(durations.durations).filter((id) => durations.durations[id].views != null).length} view counts cached`);
+  } finally { durationsRunning = false; }
 }
 loadDurations();
 
@@ -470,6 +574,8 @@ async function fetchChannel(ch, { attempt = 1 } = {}) {
         updatedAt: item.isoDate || null,
         durationSeconds: (prev && prev.durationSeconds) || null,
         durationSource: (prev && prev.durationSource) || null,
+        viewCount: (prev && prev.viewCount) || null, // Update 71: preserved across polls like the duration; null = unknown, never shown
+        viewCountSource: (prev && prev.viewCountSource) || null,
         isShort,
       };
       videos.set(videoId, video);
@@ -573,21 +679,66 @@ async function checkGraduation(reason) {
 }
 
 async function pollAll(reason) {
+  // Update 69: guard — a rolling slice (or another full poll) already
+  // running means this call skips instead of doubling YouTube requests.
+  if (pollRunning) { console.log(`[poll] full poll (${reason}) skipped — a poll is already running`); return { ok: lastPollOk, skipped: 0, skippedRunning: true }; }
+  pollRunning = true;
   console.log(`[poll] starting full poll (${reason}), ${channels.length} channels, staggered ${STAGGER_MS}ms`);
   let ok = 0;
   let skipped = 0;
-  for (const ch of channels) {
-    // 6-hour cooldown: a channel that just had a new video found skips
-    // this sweep entirely — no request is made, so no stagger sleep either.
-    const until = cooldownUntil.get(ch.channel_id) || 0;
-    if (Date.now() < until) { skipped++; continue; }
-    const r = await fetchChannel(ch);
-    if (r.ok) ok++;
-    await sleep(STAGGER_MS);
-  }
-  lastPollAt = new Date().toISOString();
-  lastPollOk = ok;
-  console.log(`[poll] done: ${ok}/${channels.length} channels OK, ${skipped} skipped (6h cooldown), ${videos.size} videos cached`);
+  try {
+    for (const ch of channels) {
+      // 6-hour cooldown: a channel that just had a new video found skips
+      // this sweep entirely — no request is made, so no stagger sleep either.
+      const until = cooldownUntil.get(ch.channel_id) || 0;
+      if (Date.now() < until) { skipped++; continue; }
+      const r = await fetchChannel(ch);
+      if (r.ok) ok++;
+      await sleep(STAGGER_MS);
+    }
+    lastPollAt = new Date().toISOString();
+    lastPollOk = ok;
+    console.log(`[poll] done: ${ok}/${channels.length} channels OK, ${skipped} skipped (6h cooldown), ${videos.size} videos cached`);
+    return { ok, skipped };
+  } finally { pollRunning = false; }
+}
+
+// Rolling poller (Update 69): one slice of the channel list per tick.
+// Same ~1 req/sec and same 6h cooldown as a full sweep, but the work is
+// spread out — a slice every 5 minutes cycles through all 513 channels
+// in ~57 minutes, and polling is visibly running the whole time instead
+// of only once an hour. The cursor wraps; each wrap is one full cycle.
+async function pollSlice(reason) {
+  if (!channels.length) return { ok: 0, skipped: 0 };
+  if (pollRunning) { console.log(`[poll] slice (${reason}) skipped — a poll is already running`); return { ok: lastSliceOk, skipped: 0, skippedRunning: true }; }
+  pollRunning = true;
+  const start = rollingCursor;
+  const slice = [];
+  for (let i = 0; i < ROLLING_SLICE_SIZE; i++) slice.push(channels[(rollingCursor + i) % channels.length]);
+  const wrapped = start + slice.length >= channels.length;
+  rollingCursor = (rollingCursor + slice.length) % channels.length;
+  if (wrapped) rollingCycles++;
+  let ok = 0, skipped = 0, added = 0;
+  try {
+    console.log(`[poll] slice starting (${reason}): channels ${start + 1}-${start + slice.length} of ${channels.length} (cycle ${rollingCycles + 1})`);
+    for (const ch of slice) {
+      const until = cooldownUntil.get(ch.channel_id) || 0;
+      if (Date.now() < until) { skipped++; continue; }
+      const r = await fetchChannel(ch);
+      if (r.ok) ok++;
+      if (r.added) added += r.added;
+      await sleep(STAGGER_MS);
+    }
+    lastSliceAt = new Date().toISOString();
+    lastPollAt = lastSliceAt;
+    lastSliceChannels = slice.length;
+    lastSliceOk = ok;
+    console.log(`[poll] slice done (${reason}): ${ok}/${slice.length} OK, ${skipped} cooldown-skipped, ${added} new video(s), cursor ${rollingCursor}/${channels.length}, ${videos.size} videos cached`);
+    return { ok, skipped, added };
+  } finally { pollRunning = false; }
+  // Durations for any new videos are fetched by the caller (see the
+  // rolling interval in app.listen), not here — a slice must never be
+  // delayed by the slow 2s-apart duration fallback.
 }
 
 // ---------- WebSub ----------
@@ -715,8 +866,29 @@ app.get('/api/videos', (req, res) => {
   //  ?graduated=1 graduated videos only (default: all, graduated last)
   //  ?channel= one channel's videos | ?q= title/channel text search
   //  ?sort=top Top Rated (Wilson-smoothed, >= MIN_VOTES_TO_SHOW votes)
+  //  ?shorts=1 include Shorts (main feed only — see below)
+  //  Shorts on the MAIN feed (Update 69b, clarified): EXCLUDED by
+  //  default — the homepage shows ONLY videos longer than 2 minutes
+  //  unless the visitor opts in, in either of two ways: ?shorts=1
+  //  (the "Show Shorts" toggle in the Filters panel) OR selecting the
+  //  "Under 2 min" length range (?length= includes 0-120 — picking
+  //  that range obviously means the visitor wants short videos, so
+  //  it opts Shorts back in too). The
+  //  exclusion applies ONLY to the plain main-feed listing — NOT to a
+  //  channel page (?channel=, which must still show that channel's
+  //  Shorts) and NOT to a text search (?q=). Detection is the existing
+  //  best-effort rule: the stored isShort flag (duration <=120s at
+  //  ingest, #shorts, or /shorts/ link) OR isShortVideo() re-checked
+  //  against the video as it stands now (so a duration learned later
+  //  can newly qualify a video as a Short). /shorts and /api/shorts
+  //  are untouched — they still list Shorts.
   let list = sortedVideos();
   const { genre, genres, q, maxSubs, subs, length, graduated, channel, sort } = req.query;
+  const lengthRanges = String(req.query.length || '').split(',').map((s) => s.trim());
+  const wantsShorts = String(req.query.shorts) === '1' || lengthRanges.includes('0-120');
+  if (!channel && !q && !wantsShorts) {
+    list = list.filter((v) => !(v.isShort || isShortVideo(v)));
+  }
   if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || (byId.get(v.channelId) || {}).sub_genre === genre);
   if (genres) {
     const set = new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean));
@@ -771,7 +943,7 @@ app.get('/api/health', (req, res) => {
   // db drives the in-site setup banner: 'postgres' hides it, anything
   // else shows it. dbError is set only when DATABASE_URL was configured
   // but the connection failed, so the banner can say so.
-  res.json({ ok: true, site: 'SmallTube', channels: channels.length, graduated: channels.filter(isGraduated).length, videosCached: videos.size, lastPollAt, lastPollOk, websubEvents, ratingsItems: Object.keys(ratings.items).length, minVotesToShow: MIN_VOTES_TO_SHOW, db: dbMode, dbOk, dbConfigured, dbError: dbMode === 'postgres' ? null : dbError, notificationsConfigured: NOTIFY_RESEND || NOTIFY_DISCORD, notifications: { resend: NOTIFY_RESEND, discord: NOTIFY_DISCORD }, adminEnabled: !!ADMIN_PASSWORD, websubSecretConfigured: !!WEB_SUB_SECRET, uptimeSec: Math.round(process.uptime()) });
+  res.json({ ok: true, site: 'SmallTube', channels: channels.length, graduated: channels.filter(isGraduated).length, videosCached: videos.size, lastPollAt, lastPollOk, pollRunning, pollMode: 'rolling', pollSliceSize: ROLLING_SLICE_SIZE, pollSliceIntervalMs: ROLLING_SLICE_INTERVAL_MS, lastSliceAt, lastSliceChannels, lastSliceOk, rollingCursor, rollingCycles, websubEvents, ratingsItems: Object.keys(ratings.items).length, minVotesToShow: MIN_VOTES_TO_SHOW, db: dbMode, dbOk, dbConfigured, dbError: dbMode === 'postgres' ? null : dbError, notificationsConfigured: NOTIFY_RESEND || NOTIFY_DISCORD, notifications: { resend: NOTIFY_RESEND, discord: NOTIFY_DISCORD }, adminEnabled: !!ADMIN_PASSWORD, websubSecretConfigured: !!WEB_SUB_SECRET, apiKeyConfigured: !!YOUTUBE_API_KEY, adsenseConfigured: !!ADSENSE_CLIENT_ID, uptimeSec: Math.round(process.uptime()) });
 });
 
 // ---------- Ratings API ----------
@@ -803,6 +975,9 @@ app.get('/api/ratings/top', (req, res) => {
 });
 
 // POST /api/ratings/vote { kind: "video"|"channel", id, vote: "up"|"down" }
+// (Update 71) Client-facing vote errors are neutral — they never mention
+// IP addresses or vote limits per IP. Enforcement is unchanged (one counted
+// vote per IP per item, server-side); only the wording changed.
 // Rules (Updates 13 + 14, strongest practical v1 without accounts):
 // - ONE counted vote per IP per item. A second vote from the same IP on
 //   the same item is REJECTED, not counted — even from another browser,
@@ -839,10 +1014,10 @@ app.post('/api/ratings/vote', async (req, res) => {
   const lastChange = item.ipLastChange[ipHash] || 0;
   if (!existing) {
     if (Date.now() - lastChange < IP_CHANGE_COOLDOWN_MS) {
-      return res.status(429).json({ error: 'this IP changed its vote on this item recently — wait an hour before voting on it again' });
+      return res.status(429).json({ error: 'you changed your vote on this item recently — wait an hour before voting on it again' });
     }
     if ((ratings.ipDay[today][ipHash] || 0) >= MAX_VOTES_PER_IP_PER_DAY) {
-      return res.status(429).json({ error: `daily vote limit reached (${MAX_VOTES_PER_IP_PER_DAY} votes per IP per day)` });
+      return res.status(429).json({ error: 'daily vote limit reached — try again tomorrow' });
     }
     item[vote === 'up' ? 'up' : 'down']++;
     item.voters[ipHash] = { vote, changes: 0, cookieHash: ident.cookieHash, uaHash: ident.uaHash };
@@ -852,7 +1027,7 @@ app.post('/api/ratings/vote', async (req, res) => {
     // Same IP, different browser/device: the IP already has a counted vote
     // on this item. Rejected, not counted — this is the main anti-gaming
     // gate. (Shared Wi-Fi/NAT trade-off: see README.)
-    return res.status(409).json({ error: 'this IP address already has a vote on this item — one vote per IP per channel/video' });
+    return res.status(409).json({ error: "You've already voted on this video/channel" });
   } else if (existing.vote === vote) {
     // Clicking the same vote again removes it (and starts the 1h cooldown
     // for this IP on this item, so it can't be re-cast immediately).
@@ -861,7 +1036,7 @@ app.post('/api/ratings/vote', async (req, res) => {
     item.ipLastChange[ipHash] = Date.now();
   } else {
     if (Date.now() - lastChange < IP_CHANGE_COOLDOWN_MS) {
-      return res.status(429).json({ error: 'this IP changed its vote on this item recently — wait an hour before voting on it again' });
+      return res.status(429).json({ error: 'you changed your vote on this item recently — wait an hour before voting on it again' });
     }
     if ((existing.changes || 0) >= 1) {
       return res.status(400).json({ error: 'vote change limit reached: 1 change per item (tap the same vote again to remove it instead)' });
@@ -898,16 +1073,21 @@ app.get('/api/search', (req, res) => {
   res.json({ q, channels: matchedChannels, videos: matchedVideos, totalChannels: matchedChannels.length, totalVideos: allMatchedVideos.length, offset, limit, hasMore: offset + matchedVideos.length < allMatchedVideos.length });
 });
 
-// GET /api/durations?ids=ID1,ID2 — durations the server already knows,
-// for the frontend's live badge updates (no full video-list re-fetch).
+// GET /api/durations?ids=ID1,ID2 — durations AND view counts the server
+// already knows, for the frontend's live badge/count updates (no full
+// video-list re-fetch). Update 71: `views` rides along in the same
+// response — { views: { id: { views, source, fetchedAt } } } — so the
+// 60s refresh updates counts in place exactly like durations.
 app.get('/api/durations', (req, res) => {
   const ids = String(req.query.ids || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 200);
   const out = {};
+  const viewsOut = {};
   for (const id of ids) {
     const d = durations.durations[id];
     if (d && d.seconds && d.seconds > 0) out[id] = { seconds: d.seconds, source: d.source };
+    if (d && d.views != null && d.views >= 0) viewsOut[id] = { views: d.views, source: d.viewsSource, fetchedAt: d.viewsFetchedAt };
   }
-  res.json({ durations: out });
+  res.json({ durations: out, views: viewsOut });
 });
 
 // GET /api/shorts — newest Shorts first (Update 36 + 38 + 39 + 40).
@@ -978,32 +1158,40 @@ app.post('/api/shorts/seen/reset', async (req, res) => {
   res.json({ ok: true });
 });
 
-// ---------- Suggestions (Update 47 + 48) ----------
-// POST /api/suggest — from the header "Suggest" button (modal form).
-// Two types: { type: 'channel', channel_name?, channel_url?, genre?, message? }
-//            { type: 'comment', message, name?, email? }
+// ---------- Suggestions (Update 47 + 48, reworked Update 70) ----------
+// POST /api/suggest — from the header "Contact us" button (modal form).
+// Three types: { type: 'channel', channel_url, genre?, message? }
+//              { type: 'comment', message, name?, email? }
+//              { type: 'bug', message, where_happened?, name?, email? }
 // Rules:
 //  - Suggested channels are NEVER auto-added. They land in the admin
 //    list (/admin/suggestions) as status 'pending'; Justin checks each
 //    one — including that it is under 500K subscribers — and adds it to
 //    channels.json himself. Approving in the admin list only marks it.
-//  - Validation: channel suggestions need a name OR a handle/URL; a
-//    handle/URL must be a YouTube channel URL (youtube.com/@handle,
+//  - Validation (Update 70): channel suggestions need a YouTube URL
+//    ONLY — the channel-name field was removed from the form. The URL
+//    must be a YouTube channel URL (youtube.com/@handle,
 //    youtube.com/channel/UC..., youtube.com/c/... or youtube.com/user/...)
-//    or a bare @handle. Genre, if given, must be in the site taxonomy
-//    (a sub-genre, secondary sub-genre or broad genre from channels.json).
-//    Comments need a message. Length caps on every field.
+//    or a bare @handle. A channel_name sent by an old cached client is
+//    still stored if present, but is never required, never validated
+//    against, and never used for dedupe or already-listed checks.
+//    Genre, if given, must be in the site taxonomy (a sub-genre,
+//    secondary sub-genre or broad genre from channels.json).
+//    Comments need a message; bug reports need a description (message).
+//    An email, if given, must look valid. Length caps on every field.
 //  - Spam protection: honeypot field "website" (must stay empty — bots
 //    fill it; a filled honeypot gets a fake success and is NOT stored),
 //    max 5 accepted suggestions per IP per hour, no login needed.
-//  - Duplicate block (Update 65): same person (cookie + hashed IP)
-//    cannot suggest the same channel twice — second attempt gets a
-//    friendly "already suggested" message and NO second row. Different
-//    people CAN suggest the same channel. Suggesting a channel already
-//    listed on SmallTube is blocked too ("already on SmallTube").
-//    Dedupe key: normalised channel identity (UC ID > handle > name),
-//    stored as channel_key; enforced by a pre-check + a Postgres unique
-//    index (file fallback checks the same way in memory).
+//  - Duplicate block (Update 65, reworked Update 70): same person
+//    (cookie + hashed IP) cannot suggest the same channel twice —
+//    second attempt gets a friendly "already suggested" message and NO
+//    second row. Different people CAN suggest the same channel.
+//    Suggesting a channel already listed on SmallTube is blocked too
+//    ("already on SmallTube"). Dedupe key: normalised channel identity
+//    from the URL only (UC ID > handle), stored as channel_key;
+//    enforced by a pre-check + a Postgres unique index (file fallback
+//    checks the same way in memory). Comment and bug suggestions are
+//    NOT deduped.
 //  - Optional sub-count check: if YOUTUBE_API_KEY is set AND the
 //    suggestion gave a UC channel ID, the server looks up the channel's
 //    subscriber count (channels.list, 1 quota unit) and stores it as
@@ -1036,33 +1224,28 @@ function handleFromRef(ref) {
   const m = s.match(/@([A-Za-z0-9._-]{1,30})/);
   return m ? m[1].toLowerCase() : null;
 }
-function normaliseName(s) {
-  return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
-}
-// Dedupe key for a suggested channel (Update 65): the strongest identity
-// available — UC channel ID first, then handle, then normalised name.
-// Same channel suggested twice by the SAME person (same cookie + hashed
-// IP, the no-account identity from voting) is blocked; different people
-// may suggest the same channel. Returns null when nothing identifies it.
-function normaliseChannelKey(name, url) {
+// Dedupe key for a suggested channel (Update 65, reworked Update 70):
+// the strongest identity available from the URL — UC channel ID first,
+// then handle. The channel name is NOT part of the key (Update 70
+// removed the name field from the form). Same channel suggested twice
+// by the SAME person (same cookie + hashed IP, the no-account identity
+// from voting) is blocked; different people may suggest the same
+// channel. Returns null when nothing identifies it.
+function normaliseChannelKey(url) {
   const id = channelIdFromRef(url);
   if (id) return 'uc:' + id;
   const h = handleFromRef(url);
   if (h) return 'handle:' + h;
-  const n = normaliseName(name);
-  if (n) return 'name:' + n;
   return null;
 }
-// Is this channel already listed on SmallTube? (Update 65 — suggesting
-// an already-listed channel is blocked with a friendly message.)
-// Matches by UC ID, then handle, then normalised name.
-function findListedChannel(name, url) {
+// Is this channel already listed on SmallTube? (Update 65, reworked
+// Update 70 — suggesting an already-listed channel is blocked with a
+// friendly message.) Matches by UC ID, then handle — never by name.
+function findListedChannel(url) {
   const id = channelIdFromRef(url);
   if (id) { const c = byId.get(id); if (c) return c; }
   const h = handleFromRef(url);
   if (h) { const c = channels.find((x) => String(x.handle || '').replace(/^@/, '').toLowerCase() === h); if (c) return c; }
-  const n = normaliseName(name);
-  if (n) { const c = channels.find((x) => normaliseName(x.name) === n); if (c) return c; }
   return null;
 }
 async function checkSubsForChannel(channelId) {
@@ -1103,18 +1286,21 @@ app.post('/api/suggest', async (req, res) => {
   try { body = JSON.parse(req.body.toString('utf8') || '{}'); } catch (e) { return res.status(400).json({ error: 'invalid JSON body' }); }
   // Honeypot: the "website" field is hidden from humans. A bot that fills
   // it gets a fake success and the suggestion is silently dropped.
-  if (String(body.website || '').trim()) return res.json({ ok: true, message: 'Thanks — suggestion received.' });
-  const type = body.type === 'comment' ? 'comment' : 'channel';
+  if (String(body.website || '').trim()) return res.json({ ok: true, message: 'Thanks — message received.' });
+  const type = body.type === 'comment' ? 'comment' : body.type === 'bug' ? 'bug' : 'channel';
   const clean = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+  // Update 70: channel_name is only ever sent by an old cached client —
+  // stored if present, never required or used for validation/dedupe.
   const channelName = clean(body.channel_name, 120);
   const channelUrl = clean(body.channel_url, 200);
   const genre = clean(body.genre, 80);
   const message = clean(body.message, 2000);
+  const whereHappened = clean(body.where_happened, 200);
   const name = clean(body.name, 100);
   const email = clean(body.email, 150);
   if (type === 'channel') {
-    if (!channelName && !channelUrl) return res.status(400).json({ error: 'give a channel name or a handle / YouTube URL' });
-    if (channelUrl && !validChannelRef(channelUrl)) return res.status(400).json({ error: 'that handle / URL does not look like a YouTube channel — use youtube.com/@handle, youtube.com/channel/UC…, or a bare @handle' });
+    if (!channelUrl) return res.status(400).json({ error: 'give a YouTube URL for the channel' });
+    if (!validChannelRef(channelUrl)) return res.status(400).json({ error: 'that handle / URL does not look like a YouTube channel — use youtube.com/@handle, youtube.com/channel/UC…, or a bare @handle' });
     if (genre) {
       const known = new Set();
       for (const c of channels) {
@@ -1122,8 +1308,11 @@ app.post('/api/suggest', async (req, res) => {
         if (c.secondary_sub_genre) known.add(c.secondary_sub_genre);
         for (const g of c.genres || []) known.add(g);
       }
-      if (!known.has(genre)) return res.status(400).json({ error: 'unknown sub-genre — pick one from the list' });
+      if (!known.has(genre)) return res.status(400).json({ error: 'unknown category — pick one from the list' });
     }
+  } else if (type === 'bug') {
+    if (!message) return res.status(400).json({ error: 'describe the issue or bug first' });
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'that email address does not look valid' });
   } else {
     if (!message) return res.status(400).json({ error: 'write your comment / suggestion first' });
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'that email address does not look valid' });
@@ -1138,17 +1327,12 @@ app.post('/api/suggest', async (req, res) => {
   //    again (only pending/approved/reviewed block).
   const ident = voterIdentity(req);
   if (type === 'channel') {
-    const listed = findListedChannel(channelName, channelUrl);
+    const listed = findListedChannel(channelUrl);
     if (listed) return res.status(409).json({ error: `This channel is already on SmallTube — "${listed.name}" is listed under ${listed.sub_genre}. Thanks for thinking of it!` });
-    const channelKey = normaliseChannelKey(channelName, channelUrl);
-    // Name fallback: a name-only repeat of a channel already suggested
-    // by handle/URL (or vice versa) has a different channelKey, so the
-    // pre-check also compares the normalised channel NAME for this
-    // submitter — otherwise the same person could re-suggest the same
-    // channel once by handle and once by name.
-    const nameKey = normaliseName(channelName);
-    if (channelKey || nameKey) {
-      const dup = await store.findDuplicateSuggestion({ channelKey, nameKey, ipHash: ident.ipHash, cookieHash: ident.cookieHash });
+    // Update 70: dedupe key comes from the URL only (UC ID > handle).
+    const channelKey = normaliseChannelKey(channelUrl);
+    if (channelKey) {
+      const dup = await store.findDuplicateSuggestion({ channelKey, ipHash: ident.ipHash, cookieHash: ident.cookieHash });
       if (dup) return res.status(409).json({ error: "You've already suggested this channel — thanks! Justin will review it." });
     }
   }
@@ -1163,9 +1347,10 @@ app.post('/api/suggest', async (req, res) => {
   const subsCheck = type === 'channel' ? await checkSubsForChannel(channelIdFromRef(channelUrl)) : null;
   const row = await store.saveSuggestion({
     type, channel_name: channelName || null, channel_url: channelUrl || null,
-    genre: genre || null, message: message || null, name: name || null,
+    genre: genre || null, message: message || null, where_happened: whereHappened || null,
+    name: name || null,
     email: email || null, ip_hash: ident.ipHash, subs_check: subsCheck,
-    channel_key: type === 'channel' ? normaliseChannelKey(channelName, channelUrl) : null,
+    channel_key: type === 'channel' ? normaliseChannelKey(channelUrl) : null,
     cookie_hash: ident.cookieHash,
   });
   if (row && row.duplicate) {
@@ -1176,7 +1361,7 @@ app.post('/api/suggest', async (req, res) => {
   // Notifications are list-only in v1 — this is a no-op until Update 48's
   // TODO above is wired up. Never blocks the response either way.
   notifyNewSuggestion(row).catch((e) => console.warn('[suggest] notification failed (suggestion was still saved):', e.message));
-  res.json({ ok: true, message: 'Thanks — suggestion received.' });
+  res.json({ ok: true, message: 'Thanks — message received.' });
 });
 
 // ---------- Admin: private suggestions list (Update 47 + 49) ----------
@@ -1329,14 +1514,41 @@ app.listen(PORT, async () => {
   } else {
     console.log('[db] DATABASE_URL is not set — running in local-file mode (everything works; see README "Database" to make votes and videos survive redeploys)');
   }
+  // Re-attach cached durations AND view counts to any videos loaded from
+  // Postgres / local files, so cards and watch pages show them from the
+  // first request instead of waiting for the next fetch cycle (Update 71).
+  attachCachedDurations();
   watchChannelsFile(base);
-  await pollAll('startup');
-  fetchDurations('startup').catch((e) => console.warn('[duration]', e.message));
+  // Update 69 — ROOT CAUSE FIX: the timers used to be created only AFTER
+  // `await pollAll('startup')` finished. That startup sweep takes ~9 min
+  // for 513 channels at 1/sec, so the first scheduled poll did not even
+  // exist until ~69 min after boot — and on Render's free tier
+  // (render.yaml: plan free) the service spins down after ~15 min idle,
+  // so while asleep no timer fired at all. A visit woke the service, the
+  // startup poll ran once, and nothing happened again until the visitor
+  // clicked Refresh — which is exactly what Justin saw. Fix: create ALL
+  // timers FIRST, then run the startup poll in the background (not
+  // awaited). The rolling poller below keeps polling every 5 minutes
+  // while the service is awake; slices that fire while the startup poll
+  // is still running are skipped by the pollRunning guard (logged) and
+  // resume on the next tick. Manual Refresh stays as a backstop only.
   // Subscribe to WebSub a little after boot so the callback is up.
   setTimeout(() => subscribeAll(base).catch((e) => console.warn(e)), 15000);
-  setInterval(async () => { await pollAll('scheduled 60-min poll'); fetchDurations('scheduled poll').catch((e) => console.warn('[duration]', e.message)); }, POLL_INTERVAL_MS);
+  setInterval(() => {
+    pollSlice('rolling slice').then((r) => {
+      // Only fetch durations after a slice that actually ran — a slice
+      // skipped by the pollRunning guard must not start one (found in
+      // testing: skipped slices were still triggering duration fetches).
+      if (r && !r.skippedRunning) fetchDurations('rolling slice').catch((e) => console.warn('[duration]', e.message));
+    }).catch((e) => console.warn('[poll]', e.message));
+  }, ROLLING_SLICE_INTERVAL_MS);
+  console.log(`[poll] rolling poller started: ${ROLLING_SLICE_SIZE} channels every ${Math.round(ROLLING_SLICE_INTERVAL_MS / 1000)}s (~${Math.ceil(channels.length / ROLLING_SLICE_SIZE)} slices per full cycle, ~1 req/sec, 6h cooldown kept)`);
   // Graduation re-check (Update 63): once a day, via the YouTube API
   // when YOUTUBE_API_KEY is set; skipped (logged) without a key.
   setInterval(() => checkGraduation('daily').catch((e) => console.warn('[graduated]', e.message)), 24 * 60 * 60 * 1000);
   setInterval(() => subscribeAll(base).catch((e) => console.warn(e)), RENEW_INTERVAL_MS);
+  // Startup sweep in the background — does NOT block the timers above.
+  pollAll('startup').then(() => {
+    fetchDurations('startup').catch((e) => console.warn('[duration]', e.message));
+  }).catch((e) => console.warn('[poll]', e.message));
 });

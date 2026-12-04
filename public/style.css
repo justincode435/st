@@ -70,7 +70,13 @@ footer a{color:var(--muted)}
 .rating-line:empty{display:none}
 .card h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .desc{font-size:14px;line-height:1.55;color:var(--text);white-space:pre-line}
-.desc-toggle{border:none;background:none;color:var(--accent);cursor:pointer;font-size:14px;padding:0 2px}
+/* Update 71: the description expand control is a real, obviously clickable
+   button — labelled "Show more" / "Show less" with a larger chevron — not
+   the old bare 14px ▸ triangle. Used on feed, channel, search, related
+   cards and the watch page (expandableDescHtml in app.js). */
+.desc-toggle{display:inline-flex;align-items:center;gap:6px;min-height:36px;border:1px solid var(--border);background:var(--surface);color:var(--accent);cursor:pointer;font-size:14px;font-weight:600;padding:6px 12px;border-radius:999px;margin-top:6px}
+.desc-toggle:hover{border-color:var(--accent)}
+.desc-chevron{font-size:16px;line-height:1}
 .channel-link{color:var(--text);text-decoration:none;font-weight:600}
 .channel-link:hover{text-decoration:underline;color:var(--accent)}
 .thumb-wrap{position:relative}
@@ -99,9 +105,9 @@ footer a{color:var(--muted)}
 html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color:#6d4c00}
 .nav-link{color:var(--text);text-decoration:none;font-weight:600;padding:8px 10px;border-radius:8px;white-space:nowrap}
 .nav-link:hover{background:var(--chip)}
-/* Suggest button (Update 47): same look as the Shorts nav link, plus a
-   small inline lightbulb SVG icon. It is a <button>, so reset the
-   button defaults to match the link. */
+/* Contact us button (Update 47, renamed Update 70): same look as the
+   Shorts nav link, plus a small inline lightbulb SVG icon. It is a
+   <button>, so reset the button defaults to match the link. */
 .suggest-btn{background:none;border:none;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
 .suggest-icon{height:16px;width:16px;flex-shrink:0}
 
@@ -112,13 +118,14 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 .db-banner details summary{font-weight:600}
 .db-banner details summary::-webkit-details-marker{display:none}
 
-/* Suggest modal (Update 47). Modal preferred over a separate page so
-   the visitor stays where they were. Backdrop click / ✕ / Esc closes. */
+/* Contact us modal (Update 47, renamed Update 70). Modal preferred
+   over a separate page so the visitor stays where they were. Backdrop
+   click / ✕ / Esc closes. */
 /* Update 68: .modal.hidden must beat .modal — both are single-class
    selectors, and .modal (display:flex) comes AFTER .hidden (display:none)
    in this file, so the later rule won and the modal showed on every page
    load even with the hidden class. This two-class rule outranks it, so
-   the modal stays shut until the Suggest button opens it. */
+   the modal stays shut until the Contact us button opens it. */
 .modal{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px 16px}
 .modal.hidden{display:none}
 .modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.55)}
@@ -140,29 +147,67 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 .ad-card{cursor:default}
 .ad-card .ad-thumb{aspect-ratio:16/9;background:var(--chip);border-bottom:1px dashed var(--muted);display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .ad-label{display:inline-block;border:1px solid var(--muted);border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
-/* /shorts vertical player (Updates 36-37) — full-screen 9:16, scroll-snap. */
+/* /shorts vertical player (Updates 36-37, enlarged Update 69) —
+   near-full-viewport 9:16, scroll-snap. The feed is now almost as tall
+   as the viewport (was 100dvh - 230px), so the player dominates and the
+   side info is a slim strip — title + channel + date only, no long
+   description (the genre line was merged into the date line in
+   shortItemHtml). On mobile the player is 80% of the feed height
+   (was 62%), so Shorts no longer look like small thumbnails. */
+.shorts-wrap{position:relative}
 .shorts-head{margin-bottom:12px}
 .shorts-head h1{margin:0 0 6px}
-.shorts-feed{height:calc(100dvh - 230px);min-height:480px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;border-radius:12px;background:#000}
+.shorts-feed{height:calc(100dvh - 150px);min-height:620px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;border-radius:12px;background:#000}
 .shorts-feed::-webkit-scrollbar{display:none}
-.short-item{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;gap:20px;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+.short-item{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;gap:12px;align-items:center;justify-content:center;padding:8px;box-sizing:border-box}
 .short-player{height:100%;aspect-ratio:9/16;max-width:100%;background:#000;border-radius:12px;overflow:hidden}
 .short-player iframe{width:100%;height:100%;border:0;display:block}
-.short-info{width:300px;flex-shrink:0;color:#f1f1f1}
-.short-info h3{margin:0 0 8px;font-size:16px;line-height:1.4}
-.short-info .meta{color:#aaa}
+.short-info{width:260px;flex-shrink:0;color:#f1f1f1}
+.short-info h3{margin:0 0 6px;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.short-info .meta{color:#aaa;font-size:12px}
 .short-info a{color:#fff}
-.short-info .short-rating{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
+.short-info .short-rating{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);padding:8px 10px;margin:8px 0;font-size:13px}
+.short-info .short-rating .rate-btn{padding:4px 10px;font-size:13px}
+/* Fullscreen Shorts (Update 69): the button puts #shortsWrap (feed +
+   nav) on screen via the Fullscreen API. In fullscreen the feed is
+   the whole viewport, the header/sidebar vanish (they are outside the
+   wrapper), and the nav buttons stay visible because they live INSIDE
+   the wrapper. Esc or the button exits; JS re-scrolls to the current
+   Short since the feed height changes. */
+.shorts-wrap:fullscreen{background:#000;border-radius:0}
+.shorts-wrap:fullscreen .shorts-feed{height:100dvh;min-height:0;border-radius:0}
+.shorts-wrap:fullscreen .short-item{padding:0}
+.shorts-wrap:fullscreen .short-player{border-radius:0}
+.shorts-wrap:fullscreen .shorts-nav{right:24px}
+.shorts-wrap:-webkit-full-screen{background:#000}
+.shorts-wrap:-webkit-full-screen .shorts-feed{height:100vh;min-height:0;border-radius:0}
 .shorts-nav{position:fixed;right:24px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:20}
 .shorts-nav button{width:48px;height:48px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:20px;cursor:pointer}
 .shorts-end{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;text-align:center;margin-top:16px}
 .shorts-end h2{margin:0 0 12px;font-size:18px}
 @media(max-width:900px){
-  .short-item{flex-direction:column;gap:12px;padding:12px}
-  .short-player{height:62%;width:auto;max-width:100%}
+  .short-item{flex-direction:column;gap:8px;padding:8px}
+  .short-player{height:80%;width:auto;max-width:100%}
   .short-info{width:100%;max-width:420px}
   .shorts-nav{right:12px}
+  .shorts-feed{height:calc(100dvh - 180px);min-height:520px}
 }
+/* /shorts immersive layout (Update 74) — better than YouTube: YouTube
+   Shorts forces a full-screen video with no category access. Here the
+   player is three quarters of the viewport on landing (75dvh), with the
+   Categories + Filters toolbar still listed at the top, and the
+   fullscreen button still there for true fullscreen. The big title,
+   the long detection note, the seen line, the setup banner and the top
+   ad are hidden while watching Shorts — the toolbar stays, and the
+   site header stays so the logo still goes home. The replay note is
+   NOT hidden (its Back button is the way out of replay mode). */
+body.shorts-immersive #dbBanner{display:none}
+body.shorts-immersive #topAdBanner{display:none}
+body.shorts-immersive .shorts-head h1{display:none}
+body.shorts-immersive .shorts-head>p.meta:not(#shortsReplayNote){display:none}
+body.shorts-immersive .shorts-head .toolbar-row2{display:none}
+body.shorts-immersive .shorts-head{margin-bottom:8px}
+body.shorts-immersive .shorts-feed{height:75dvh;min-height:480px}
 
 /* ---------- Clean toolbar + filter panels (Update 53 + 57 + 58) ---------- */
 /* One clean row: Genres button, Filters button, Sort dropdown. Panels are
@@ -183,6 +228,18 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 .panel-list{padding:2px 0}
 .panel-group{margin:8px 0}
 .panel-group-head{display:flex;gap:8px;align-items:center;font-weight:700;cursor:pointer;padding:4px 0}
+/* Update 76: parent categories — collapsible, with their own checkbox.
+   .collapsed hides the subcategory rows until the parent is expanded,
+   selected, or matched by the panel search. The chevron is a separate
+   button from the checkbox/label, so expanding never (de)selects. */
+.panel-group.collapsed .panel-rows{display:none}
+.panel-group-head .group-toggle{background:none;border:1px solid var(--border);border-radius:6px;color:var(--text);cursor:pointer;font-size:13px;line-height:1;padding:4px 8px;flex-shrink:0}
+.panel-group-head .group-toggle:hover{border-color:var(--accent);color:var(--accent)}
+.panel-group-head .group-check{display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:700}
+.panel-group-head .group-check input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
+.panel-group-head.static{cursor:default;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.panel-group.parent-active>.panel-group-head .group-check>span:first-of-type{color:var(--accent)}
+.panel-hint{margin:2px 0 6px}
 .panel-row{display:flex;gap:8px;align-items:center;cursor:pointer;padding:4px 0 4px 22px}
 .panel-row:hover,.panel-group-head:hover{color:var(--accent)}
 .panel-row input[type=checkbox],.panel-group-head input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
@@ -207,6 +264,13 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
    loads; the end state says plainly when there is nothing more. */
 .feed-sentinel{height:1px}
 .feed-loading{display:flex;gap:10px;align-items:center;justify-content:center;color:var(--muted);padding:24px 0}
+/* Update 68b: same cascade bug as the Suggest modal — .feed-loading
+   (display:flex) comes after .hidden (display:none) and both are
+   single-class selectors, so the spinners could never hide. This
+   two-class rule outranks it, so the spinners stay shut until JS shows
+   them while the next chunk loads. Applies to #feedLoading,
+   #channelLoading and #searchLoading, which all use .feed-loading. */
+.feed-loading.hidden{display:none}
 .spinner{width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:st-spin .8s linear infinite}
 @keyframes st-spin{to{transform:rotate(360deg)}}
 .feed-end{color:var(--muted);text-align:center;padding:32px 0 40px}

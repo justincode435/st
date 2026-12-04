@@ -1675,6 +1675,800 @@
      "subscribers_approx": 1820000
     }
    ]
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@theballerinafarm",
+     "name": "Ballerina Farm",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@theballerinafarm/about/",
+     "subscribers_approx": 2250000
+    },
+    {
+     "handle": "@thejustinrhodesshow",
+     "name": "Justin Rhodes",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@thejustinrhodesshow/",
+     "subscribers_approx": 1130000
+    },
+    {
+     "handle": "@goldshawfarm",
+     "name": "Gold Shaw Farm",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@goldshawfarm/",
+     "subscribers_approx": 940000
+    },
+    {
+     "handle": "@rootsandrefugefarm",
+     "name": "Roots and Refuge Farm",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@rootsandrefugefarm/",
+     "subscribers_approx": 646000
+    }
+   ],
+   "sub_genre": "farm-life"
+  },
+  {
+   "big_creators": [
+    {
+     "handle": "@eamonandbec",
+     "name": "Eamon & Bec",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@eamonandbec/",
+     "subscribers_approx": 1330000
+    },
+    {
+     "handle": "@flyingthenest",
+     "name": "Flying The Nest",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@flyingthenest/",
+     "subscribers_approx": 1250000
+    },
+    {
+     "handle": "@kombilife",
+     "name": "Kombi Life",
+     "source_url": "https://vidiq.com/youtube-stats/channel/@kombilife/",
+     "subscribers_approx": 510000
+    }
+   ],
+   "sub_genre": "van-life"
+  },
+  {
+   "sub_genre": "vintage-tech-restoration",
+   "big_creators": [
+    {
+     "handle": "@oddtinkering",
+     "name": "Odd Tinkering",
+     "source": "vidIQ",
+     "subscribers_approx": 2830000
+    },
+    {
+     "handle": "@the8bitguy",
+     "name": "The 8-Bit Guy",
+     "source": "vidIQ",
+     "subscribers_approx": 1460000
+    },
+    {
+     "handle": "@reseg",
+     "name": "Restoration EG",
+     "source": "vidIQ",
+     "subscribers_approx": 561000
+    }
+   ]
+  },
+  {
+   "sub_genre": "model-railroad",
+   "big_creators": [
+    {
+     "handle": "@bouldercreekrailroad",
+     "name": "Boulder Creek Railroad",
+     "source": "SpeakRJ",
+     "subscribers_approx": 1170000
+    },
+    {
+     "handle": "@miniaturwunderlandofficial",
+     "name": "Miniatur Wunderland",
+     "source": "vidIQ",
+     "subscribers_approx": 939000
+    },
+    {
+     "handle": "@samstrains",
+     "name": "Sam'sTrains",
+     "source": "vidIQ",
+     "subscribers_approx": 202000
+    }
+   ]
+  },
+  {
+   "sub_genre": "tiny-house-living",
+   "big_creators": [
+    {
+     "handle": "@livingbig",
+     "name": "Living Big In A Tiny House",
+     "source": "vidIQ",
+     "subscribers_approx": 4790000
+    },
+    {
+     "handle": "@exploringalternatives",
+     "name": "Exploring Alternatives",
+     "source": "vidIQ",
+     "subscribers_approx": 2680000
+    },
+    {
+     "handle": "@tinyhousegiantjourney",
+     "name": "Tiny House Giant Journey",
+     "source": "vidIQ",
+     "subscribers_approx": 2000000
+    }
+   ]
+  },
+  {
+   "sub_genre": "overlanding",
+   "big_creators": [
+    {
+     "handle": "@4wd247",
+     "name": "4WD 24-7",
+     "source": "vidIQ",
+     "subscribers_approx": 1510000
+    },
+    {
+     "handle": "@trailrecon",
+     "name": "TrailRecon",
+     "source": "vidIQ",
+     "subscribers_approx": 688000
+    },
+    {
+     "handle": "@ronny_dahl",
+     "name": "Ronny Dahl",
+     "source": "vidIQ",
+     "subscribers_approx": 602000
+    }
+   ]
+  },
+  {
+   "sub_genre": "slow-travel",
+   "big_creators": [
+    {
+     "handle": "@haraldbaldr",
+     "name": "Harald Baldr",
+     "source": "vidIQ",
+     "subscribers_approx": 2400000
+    },
+    {
+     "handle": "@evazubeck",
+     "name": "Eva zu Beck",
+     "source": "vidIQ",
+     "subscribers_approx": 1930000
+    },
+    {
+     "handle": "@sorelleamore",
+     "name": "Sorelle Amore",
+     "source": "vidIQ",
+     "subscribers_approx": 1010000
+    }
+   ]
+  },
+  {
+   "sub_genre": "urban-exploration",
+   "big_creators": [
+    {
+     "handle": "@exploringwithjosh",
+     "name": "Exploring With Josh",
+     "source": "vidIQ",
+     "subscribers_approx": 4850000
+    },
+    {
+     "handle": "@theproperpeople",
+     "name": "The Proper People",
+     "source": "vidIQ",
+     "subscribers_approx": 1590000
+    },
+    {
+     "handle": "@steveronin",
+     "name": "Steve Ronin",
+     "source": "vidIQ",
+     "subscribers_approx": 1060000
+    }
+   ]
+  },
+  {
+   "sub_genre": "gardening",
+   "big_creators": [
+    {
+     "handle": "@epicgardening",
+     "name": "Epic Gardening",
+     "source": "vidIQ",
+     "subscribers_approx": 4140000
+    },
+    {
+     "handle": "@gardenanswer",
+     "name": "Garden Answer",
+     "source": "vidIQ",
+     "subscribers_approx": 2070000
+    },
+    {
+     "handle": "@migardener",
+     "name": "MIgardener",
+     "source": "vidIQ",
+     "subscribers_approx": 1400000
+    }
+   ]
+  },
+  {
+   "sub_genre": "minimalist-living",
+   "big_creators": [
+    {
+     "handle": "@mattdavella",
+     "name": "Matt D'Avella",
+     "source": "vidIQ",
+     "subscribers_approx": 4060000
+    },
+    {
+     "handle": "@theminimalists",
+     "name": "The Minimalists",
+     "source": "vidIQ",
+     "subscribers_approx": 702000
+    },
+    {
+     "handle": "@joshuabecker",
+     "name": "Joshua Becker",
+     "source": "vidIQ",
+     "subscribers_approx": 350000
+    }
+   ]
+  },
+  {
+   "sub_genre": "community-gardening",
+   "big_creators": [
+    {
+     "handle": "@growveg",
+     "name": "GrowVeg",
+     "source": "vidIQ",
+     "subscribers_approx": 1150000
+    },
+    {
+     "handle": "@huwrichards",
+     "name": "Huw Richards",
+     "source": "vidIQ",
+     "subscribers_approx": 961000
+    },
+    {
+     "handle": "@allotment-diaryuk",
+     "name": "Allotment Diary",
+     "source": "vidIQ",
+     "subscribers_approx": 103000
+    }
+   ]
+  },
+  {
+   "sub_genre": "independent-comics",
+   "big_creators": [
+    {
+     "handle": "@markcrilley",
+     "name": "Mark Crilley",
+     "source": "vidIQ",
+     "subscribers_approx": 2980000
+    },
+    {
+     "handle": "@comicstorian",
+     "name": "Comicstorian",
+     "source": "vidIQ",
+     "subscribers_approx": 3130000
+    },
+    {
+     "handle": "@keshart",
+     "name": "KeshArt",
+     "source": "vidIQ",
+     "subscribers_approx": 810000
+    },
+    {
+     "handle": "@ComicTropes",
+     "name": "ComicTropes",
+     "source": "vidIQ",
+     "subscribers_approx": 275000
+    }
+   ]
+  },
+  {
+   "sub_genre": "traditional-boat-building",
+   "big_creators": [
+    {
+     "handle": "@sampsonboatco",
+     "name": "Sampson Boat Co",
+     "source": "vidIQ",
+     "subscribers_approx": 597000
+    },
+    {
+     "handle": "@AcornToArabella",
+     "name": "Acorn To Arabella",
+     "source": "vidIQ",
+     "subscribers_approx": 171000
+    },
+    {
+     "handle": "@TipsfromaShipwrightvideos",
+     "name": "Tips from a Shipwright",
+     "source": "vidIQ",
+     "subscribers_approx": 199000
+    }
+   ]
+  },
+  {
+   "sub_genre": "off-grid-living",
+   "big_creators": [
+    {
+     "handle": "@offgridlife",
+     "name": "Off Grid w/ Jake & Nicolle",
+     "source": "vidIQ",
+     "subscribers_approx": 2560000
+    },
+    {
+     "handle": "@offgridwithdougstacy",
+     "name": "OFF GRID with DOUG & STACY",
+     "source": "vidIQ",
+     "subscribers_approx": 1320000
+    },
+    {
+     "handle": "@wildwonderfuloffgrid",
+     "name": "Wild Wonderful Off-Grid",
+     "source": "vidIQ",
+     "subscribers_approx": 1130000
+    }
+   ]
+  },
+  {
+   "sub_genre": "diesel-heaters",
+   "big_creators": [
+    {
+     "handle": "@projectfarm",
+     "name": "Project Farm",
+     "source": "vidIQ",
+     "subscribers_approx": 3970000
+    },
+    {
+     "handle": "@UKpreppersGuide",
+     "name": "UK Preppers Guide",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UC8Vn4ZtxZKVlACHj7GTQ8aA",
+     "subscribers_approx": 43642
+    },
+    {
+     "handle": "@johnmck1147",
+     "name": "John McK 47",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCLxP_AwzCecuipKsLK1uAvQ",
+     "subscribers_approx": 22400
+    }
+   ]
+  },
+  {
+   "sub_genre": "board-game-deep-dives",
+   "big_creators": [
+    {
+     "handle": "@shutupandsitdown",
+     "name": "Shut Up & Sit Down",
+     "source": "vidIQ",
+     "subscribers_approx": 462000
+    },
+    {
+     "handle": "@watchitplayed",
+     "name": "Watch It Played",
+     "source": "vidIQ",
+     "subscribers_approx": 432000
+    },
+    {
+     "handle": "@thedicetower",
+     "name": "The Dice Tower",
+     "source": "vidIQ",
+     "subscribers_approx": 364000
+    }
+   ]
+  },
+  {
+   "sub_genre": "local-history-walks",
+   "big_creators": [
+    {
+     "handle": "@ricksteveseuropeofficial",
+     "name": "Rick Steves' Europe",
+     "source": "vidIQ",
+     "subscribers_approx": 2090000
+    },
+    {
+     "handle": "@honestguide",
+     "name": "HONEST GUIDE",
+     "source": "vidIQ",
+     "subscribers_approx": 1870000
+    },
+    {
+     "handle": "@jayandmark",
+     "name": "Map Men",
+     "source": "vidIQ",
+     "subscribers_approx": 1830000
+    }
+   ]
+  },
+  {
+   "sub_genre": "solo-travel",
+   "big_creators": [
+    {
+     "handle": "@itchyboots",
+     "name": "Itchy Boots",
+     "source": "vidIQ",
+     "subscribers_approx": 3440000
+    },
+    {
+     "handle": "@evazubeck",
+     "name": "Eva zu Beck",
+     "source": "vidIQ",
+     "subscribers_approx": 1930000
+    },
+    {
+     "handle": "@sorelleamore",
+     "name": "Sorelle Amore",
+     "source": "vidIQ",
+     "subscribers_approx": 1010000
+    },
+    {
+     "handle": "@baldandbankrupt",
+     "name": "Bald and Bankrupt",
+     "source": "vidIQ",
+     "subscribers_approx": 4550000
+    },
+    {
+     "handle": "@indigotraveller",
+     "name": "Indigo Traveller",
+     "source": "vidIQ",
+     "subscribers_approx": 2080000
+    },
+    {
+     "handle": "@kurtcaz",
+     "name": "Kurt Caz",
+     "source": "vidIQ",
+     "subscribers_approx": 4200000
+    }
+   ]
+  },
+  {
+   "sub_genre": "rc-drift-cars",
+   "big_creators": [
+    {
+     "handle": "@rcdrifttok",
+     "name": "RCDriftTok",
+     "source": "vidIQ",
+     "subscribers_approx": 7170000
+    },
+    {
+     "handle": "@themotordrift",
+     "name": "The Motor Drift",
+     "source": "vidIQ",
+     "subscribers_approx": 503000
+    }
+   ]
+  },
+  {
+   "sub_genre": "rc-drag-cars",
+   "big_creators": [
+    {
+     "handle": "@ovalrc",
+     "name": "Oval RC",
+     "source": "vidIQ",
+     "subscribers_approx": 1740000
+    }
+   ]
+  },
+  {
+   "sub_genre": "rc-modifications",
+   "big_creators": [
+    {
+     "handle": "@kevintalbottv",
+     "name": "Kevin Talbot",
+     "source": "vidIQ",
+     "subscribers_approx": 3630000
+    },
+    {
+     "handle": "@therealrcsparks",
+     "name": "RCSparks Studio",
+     "source": "vidIQ",
+     "subscribers_approx": 3700000
+    },
+    {
+     "handle": "@rc.handmade",
+     "name": "RC HANDMADE",
+     "source": "vidIQ",
+     "subscribers_approx": 799000
+    }
+   ]
+  },
+  {
+   "sub_genre": "rc-crawling",
+   "big_creators": [
+    {
+     "handle": "@bermpeakexpress",
+     "name": "Berm Peak Express",
+     "source": "vidIQ",
+     "subscribers_approx": 1220000
+    }
+   ]
+  },
+  {
+   "sub_genre": "rc-bashing",
+   "big_creators": [
+    {
+     "handle": "@kevintalbottv",
+     "name": "Kevin Talbot",
+     "source": "vidIQ",
+     "subscribers_approx": 3630000
+    },
+    {
+     "handle": "@therealrcsparks",
+     "name": "RCSparks Studio",
+     "source": "vidIQ",
+     "subscribers_approx": 3700000
+    }
+   ]
+  },
+  {
+   "sub_genre": "vintage-camera-collecting",
+   "big_creators": [
+    {
+     "handle": "@willemverb",
+     "name": "Willem Verbeeck",
+     "source": "vidIQ",
+     "subscribers_approx": 445000
+    },
+    {
+     "handle": "@grainydaysss",
+     "name": "grainydays",
+     "source": "vidIQ",
+     "subscribers_approx": 295000
+    },
+    {
+     "handle": "@teocrawford",
+     "name": "Teo Crawford",
+     "source": "vidIQ",
+     "subscribers_approx": 405000
+    }
+   ]
+  },
+  {
+   "sub_genre": "aquaponics",
+   "big_creators": [
+    {
+     "handle": "@robsaquaponics",
+     "name": "Rob Bob's Aquaponics & Backyard Farm",
+     "source": "vidIQ",
+     "subscribers_approx": 407000
+    },
+    {
+     "handle": "@hoocho",
+     "name": "Hoocho",
+     "source": "vidIQ",
+     "subscribers_approx": 248000
+    },
+    {
+     "handle": "@kebunmahobi",
+     "name": "Mahobi TM",
+     "source": "vidIQ",
+     "subscribers_approx": 547000
+    }
+   ]
+  },
+  {
+   "sub_genre": "neurodivergent-travel",
+   "big_creators": [
+    {
+     "handle": "@morgaanfoley",
+     "name": "Morgan Foley",
+     "source": "vidIQ",
+     "subscribers_approx": 595000
+    },
+    {
+     "handle": "@fatheringautism",
+     "name": "FatheringAutism",
+     "source": "https://growwly.co/youtube-stats/channel/@fatheringautism",
+     "subscribers_approx": 732000
+    },
+    {
+     "handle": "@Auticate",
+     "name": "Auticate",
+     "source": "https://iqfluence.io/public/top-youtube-influencers/youtubers-with-autism",
+     "subscribers_approx": 249000
+    }
+   ]
+  },
+  {
+   "sub_genre": "storytelling",
+   "big_creators": [
+    {
+     "handle": "@themoth",
+     "name": "The Moth",
+     "source": "vidIQ",
+     "subscribers_approx": 196000
+    },
+    {
+     "handle": "@storycorps",
+     "name": "StoryCorps",
+     "source": "vidIQ",
+     "subscribers_approx": 345000
+    },
+    {
+     "handle": "@pbsstoried",
+     "name": "Storied",
+     "source": "vidIQ",
+     "subscribers_approx": 1140000
+    }
+   ]
+  },
+  {
+   "sub_genre": "rc-unboxing",
+   "big_creators": [
+    {
+     "handle": "@kevintalbottv",
+     "name": "Kevin Talbot",
+     "source": "vidIQ",
+     "subscribers_approx": 3630000
+    },
+    {
+     "handle": "@worldofrcfans",
+     "name": "World of RC FANS",
+     "source": "vidIQ",
+     "subscribers_approx": 2370000
+    },
+    {
+     "handle": "@ovalrc",
+     "name": "Oval RC",
+     "source": "vidIQ",
+     "subscribers_approx": 1740000
+    }
+   ]
+  },
+  {
+   "sub_genre": "unboxing-tech",
+   "big_creators": [
+    {
+     "handle": "@unboxtherapy",
+     "name": "Unbox Therapy",
+     "source": "vidIQ",
+     "subscribers_approx": 25700000
+    },
+    {
+     "handle": "@mrwhosetheboss",
+     "name": "Mrwhosetheboss",
+     "source": "vidIQ",
+     "subscribers_approx": 23200000
+    },
+    {
+     "handle": "@ijustine",
+     "name": "iJustine",
+     "source": "vidIQ",
+     "subscribers_approx": 7050000
+    },
+    {
+     "handle": "@andru",
+     "name": "Andru Edwards",
+     "source": "vidIQ",
+     "subscribers_approx": 720000
+    }
+   ]
+  },
+  {
+   "sub_genre": "beekeeping",
+   "big_creators": [
+    {
+     "handle": "@texasbeeworks",
+     "name": "Texas Beeworks",
+     "source": "vidIQ",
+     "subscribers_approx": 2040000
+    },
+    {
+     "handle": "@mr.mrs.beerescue",
+     "name": "Mr. Mrs. Bee Rescue",
+     "source": "vidIQ",
+     "subscribers_approx": 1030000
+    },
+    {
+     "handle": "@beescreator",
+     "name": "bees",
+     "source": "vidIQ",
+     "subscribers_approx": 899000
+    },
+    {
+     "handle": "@flowhive",
+     "name": "Flow Hive",
+     "source": "vidIQ",
+     "subscribers_approx": 398000
+    },
+    {
+     "handle": "@beek",
+     "name": "David Burns",
+     "source": "vidIQ",
+     "subscribers_approx": 196000
+    }
+   ]
+  },
+  {
+   "sub_genre": "retro-gaming-repair",
+   "big_creators": [
+    {
+     "handle": "@mymatevince",
+     "name": "My Mate VINCE",
+     "source": "vidIQ",
+     "subscribers_approx": 933000
+    },
+    {
+     "handle": "@theretrofuture",
+     "name": "The Retro Future",
+     "source": "vidIQ",
+     "subscribers_approx": 654000
+    },
+    {
+     "handle": "@tronicsfix",
+     "name": "TronicsFix",
+     "source": "https://tubeai.app/youtube/channels/tronicsfix",
+     "subscribers_approx": 1800000
+    }
+   ]
+  },
+  {
+   "sub_genre": "small-time-coffee-roasting",
+   "big_creators": [
+    {
+     "handle": "@jameshoffmann",
+     "name": "James Hoffmann",
+     "source": "vidIQ",
+     "subscribers_approx": 2580000
+    },
+    {
+     "handle": "@morgandrinkscoffee",
+     "name": "Morgan Eckroth",
+     "source": "vidIQ",
+     "subscribers_approx": 1460000
+    },
+    {
+     "handle": "@seattlecoffeegear",
+     "name": "Seattle Coffee Gear",
+     "source": "vidIQ",
+     "subscribers_approx": 693000
+    }
+   ]
+  },
+  {
+   "sub_genre": "storytelling-kids",
+   "big_creators": [
+    {
+     "handle": "@coolschool",
+     "name": "Cool School",
+     "source": "vidIQ",
+     "subscribers_approx": 2000000
+    },
+    {
+     "handle": "@littlefoxkids",
+     "name": "Little Fox - Kids Stories and Songs",
+     "source": "vidIQ",
+     "subscribers_approx": 3010000
+    },
+    {
+     "handle": "@storylineonline",
+     "name": "StorylineOnline",
+     "source": "vidIQ",
+     "subscribers_approx": 1020000
+    }
+   ]
+  },
+  {
+   "sub_genre": "foraging",
+   "big_creators": [
+    {
+     "handle": "@blackforager",
+     "name": "BlackForager",
+     "source": "vidIQ",
+     "subscribers_approx": 1510000
+    },
+    {
+     "handle": "@learnyourland",
+     "name": "Learn Your Land",
+     "source": "vidIQ",
+     "subscribers_approx": 602000
+    },
+    {
+     "handle": "@feralforaging",
+     "name": "Feral Foraging",
+     "source": "vidIQ",
+     "subscribers_approx": 556000
+    }
+   ]
   }
  ]
 }

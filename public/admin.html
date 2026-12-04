@@ -73,16 +73,26 @@ function esc(s) {
 function card(s) {
   const when = s.created_at ? new Date(s.created_at).toLocaleString() : '';
   const subs = s.subs_check != null ? Number(s.subs_check).toLocaleString() + ' subscribers (server-checked)' : 'subs not checked — verify by hand';
+  // Update 70: three types. Channel cards lead with the URL (the form
+  // no longer asks for a name) and show a name only if an old
+  // suggestion actually has one. Bug cards show the description, where
+  // it happened, and contact details if given.
+  const typeLabel = s.type === 'channel' ? 'Channel suggestion' : s.type === 'bug' ? 'Bug report' : 'Comment / feedback';
   const body = s.type === 'channel'
-    ? `<div class="field"><span class="label">Channel</span><br><strong>${esc(s.channel_name || '(no name given)')}</strong>${s.channel_url ? ' — ' + esc(s.channel_url) : ''}</div>
+    ? `<div class="field"><span class="label">YouTube URL</span><br><strong>${esc(s.channel_url || '(none given)')}</strong>${s.channel_name ? '<br><span class="label">Name (from an older suggestion)</span><br>' + esc(s.channel_name) : ''}</div>
        <div class="field"><span class="label">Sub-genre</span><br>${esc(s.genre || '(none given)')}</div>
        <div class="field"><span class="label">Why it fits</span><br>${esc(s.message || '(none given)')}</div>
        <div class="field"><span class="label">Subs check</span><br>${esc(subs)}</div>`
+    : s.type === 'bug'
+    ? `<div class="field"><span class="label">What happened?</span><br>${esc(s.message || '')}</div>
+       <div class="field"><span class="label">Where it happened</span><br>${esc(s.where_happened || '(not given)')}</div>
+       ${s.name ? `<div class="field"><span class="label">Name</span><br>${esc(s.name)}</div>` : ''}
+       ${s.email ? `<div class="field"><span class="label">Email</span><br>${esc(s.email)}</div>` : ''}`
     : `<div class="field"><span class="label">Comment</span><br>${esc(s.message || '')}</div>
        ${s.name ? `<div class="field"><span class="label">Name</span><br>${esc(s.name)}</div>` : ''}
        ${s.email ? `<div class="field"><span class="label">Email</span><br>${esc(s.email)}</div>` : ''}`;
   return `<div class="card ${esc(s.status)}">
-    <h2>${s.type === 'channel' ? 'Channel suggestion' : 'Comment / feedback'}<span class="pill ${esc(s.status)}">${esc(s.status)}</span></h2>
+    <h2>${typeLabel}<span class="pill ${esc(s.status)}">${esc(s.status)}</span></h2>
     <p class="meta">#${esc(s.id)} · ${esc(when)}</p>
     ${body}
     <p>
