@@ -57,9 +57,7 @@ the merge are listed in the "New keys (research merge)" section at the end.
 ## Gaming / Travel / Music
 - **gaming-indie-reviews** — Splattercatgaming (~994K), Northernlion (~1.39M)
 - **gaming-variety-retro** — Cinemassacre (~4.05M), LGR (~1.82M)
-- **gaming-fortnite** — Ninja (~23.5M), SypherPK (~10.6M)
 - **travel-europe-city-guides** — Rick Steves' Europe (~2.09M), Wolters World (~1.2M)
-- **travel-malta-guides** — Dabble and Travel (~647K, general travel with Malta guides). Thin lane: Alex in Malta (~150K) is itself the largest Malta-only guide channel found.
 - **music-celtic-relaxation** — Celtic Thunder (~661K). Thin lane: do not substitute general relaxation channels (Soothing Relaxation ~12.1M) — they are not Celtic.
 
 ## New keys (research merge, 2026-12-03)
@@ -87,7 +85,7 @@ All verified 2026-12-03; counts approximate. Sources in `big_creators.json`.
 - **tech-ai-education** (Update 67) — Two Minute Papers (~1.85M, vidIQ 2026-12-03), Matt Wolfe (~1.04M), AI Explained (~461K). Human-made AI education only — real people teaching how AI works, AI tools, AI news and tutorials. AI slop is rejected in this lane, as everywhere else.
 - **tech-electronics-maker** (Update 67) — ElectroBOOM (~8.7M), GreatScott! (~2.1M). Electronics/maker channels (PCB design, test gear, RF, microcontrollers, home-lab builds), distinct from gadget-review tech-gadgets.
 - **tech-gadgets** — Unbox Therapy (~25.6M), Mrwhosetheboss (~23M), MKBHD (~21.4M), Linus Tech Tips (~16.9M)
-- **gaming** — PewDiePie (~109M), MrBeast Gaming (~63.1M), Markiplier (~39M) — broad key; fortnite / indie-reviews / variety-retro lanes have their own keys above
+- **gaming** — PewDiePie (~109M), MrBeast Gaming (~63.1M), Markiplier (~39M), Ninja (~23.5M), SypherPK (~10.6M) — broad key; indie-reviews / variety-retro lanes have their own keys above
 
 ### Beauty / fitness / finance / cars / pets / film / news / art / challenges
 - **beauty-fashion** — James Charles (~23.6M), Jeffree Star (~15.5M), NikkieTutorials (~15.4M), Michelle Phan (~8.5M, vidIQ 2026-11-12)
@@ -106,7 +104,7 @@ All verified 2026-12-03; counts approximate. Sources in `big_creators.json`.
 - **van-life** — Eamon & Bec (~1.33M), Flying The Nest (~1.25M), Kombi Life (~510K)
 - **tiny-house-living** — Living Big In A Tiny House (~4.79M), Exploring Alternatives (~2.68M), Tiny House Giant Journey (~2M)
 - **overlanding** — 4WD 24-7 (~1.51M), TrailRecon (~688K), Ronny Dahl (~602K)
-- **slow-travel** — Harald Baldr (~2.4M), Eva zu Beck (~1.93M), Sorelle Amore (~1.01M)
+- **living-abroad** (renamed from slow-travel 2026-12-04) — Harald Baldr (~2.4M), Eva zu Beck (~1.93M), Sorelle Amore (~1.01M)
 - **urban-exploration** — Exploring With Josh (~4.85M), The Proper People (~1.59M), Steve Ronin (~1.06M)
 - **cooking-home-recipes** — Gordon Ramsay (~22M), Jamie Oliver (~6.23M), Binging with Babish (~10.5M, @BingingwithBabish — the brand is "Babish Culinary Universe")
 - **cooking-outdoor-fire** — Guga Foods (~5.94M), HowToBBQRight (~1.99M), Meat Church BBQ (~1.23M)
@@ -168,7 +166,7 @@ All verified 2026-12-03; counts approximate. Sources in `big_creators.json`.
 ### New lanes, Update 73 (beekeeping, retro-gaming-repair)
 - **beekeeping** — Texas Beeworks (~2.04M), Mr. Mrs. Bee Rescue (~1.03M), bees (~899K), Flow Hive (~398K), David Burns (~196K)
 - **retro-gaming-repair** — My Mate VINCE (~933K), The Retro Future (~654K), TronicsFix (~1.8M)
-- **small-time-coffee-roasting** — James Hoffmann (~2.58M), Morgan Eckroth (~1.46M), Seattle Coffee Gear (~693K)
+- **specialty-coffee** (renamed from small-time-coffee-roasting 2026-12-04) — James Hoffmann (~2.58M), Morgan Eckroth (~1.46M), Seattle Coffee Gear (~693K)
 - **storytelling-kids** — Cool School (~2M), Little Fox - Kids Stories and Songs (~3.01M), StorylineOnline (~1.02M)
 - **foraging** — BlackForager (~1.51M), Learn Your Land (~602K), Feral Foraging (~556K)
 
@@ -225,7 +223,7 @@ All verified 2026-12-03; counts approximate. Sources in `big_creators.json`.
 ### Travel
 - **camping** — Outdoor Boys (~21.2M), Steve Wallis (~2.17M), The Outdoor Gear Review (~775K)
 - **sailing** — Sailing La Vagabonde (~2M), Sailing SV Delos (~1M), Gone with the Wynns (~723K)
-- **survival** — Canadian Prepper (~1.4M), City Prepping (~1.2M), Sensible Prepper (~895K), Black Scout Survival (~700K)
+- **prepping** (renamed from survival 2026-12-04) — Canadian Prepper (~1.4M), City Prepping (~1.2M), Sensible Prepper (~895K), Black Scout Survival (~700K)
 
 ### Vehicles
 - **aviation-planes** — Mentour Pilot (~2.6M), Captain Joe (~1.7M), 74 Gear (~1.4M)
@@ -259,9 +257,65 @@ All verified 2026-12-03; counts approximate. Sources in `big_creators.json`.
 
 ### Other categories
 - **aquariums** — SerpaDesign (~2.04M), CoralFish12g (~1.99M), The King of DIY (~1.67M), Aquarium Co-Op (~1.14M), MD Fish Tanks (~1.04M), Green Aqua (~617K)
+
+## New lanes, Update 88 (2026-12-04)
+83 new fully-vetted channels added (2,061 -> 2,144 total, 145 -> 171 lanes). 234 pending channels dropped for failing the channel-self word-of-mouth rule or other bars (see VERIFICATION.md). Two new parents: **Pets** (aquariums, pets-animals, dog-training, cat-care, bird-keeping, reptile-keeping) and **Crypto** (crypto-news, crypto-gaming — crypto-news has no vetted channels yet, so the lane is listed but empty). **Fortnite** is the single allowed single-game lane (Justin, 2026-12-04): exactly one Fortnite category in the whole site, under the Gaming parent alongside pc-gaming, 9 channels, **cap 25 creators** (stricter than the general 40-per-lane cap). The 9 Fortnite channels live there and nowhere else — not in gaming-variety-retro, not in the general pc-gaming lane. A full placement audit moved 62 existing channels to better-fitting lanes (see VERIFICATION.md); tiny-living now has 1 channel left (Jarrod Tocci) — dissolving the lane is an open decision for Justin. Storm-chasing-weather has 1 channel (Convective Chronicles); the three near-500K storm chasers (Brandon Copic, Live Storms Media, StormChasingVideo) all failed the WOM bar and were not merged. Mycology and fermentation lanes were not created (0 passes; psilocybin channels excluded outright under the standing no-psychoactive-drug rule). Motorcycles and book-reviews lanes were not created (0 passes). Homebrewing keeps all 15 that pass (not trimmed to ~10).
+
+### Pets
+- **bird-keeping** — Alen AxP (~1.06M), That Little Puff (~38.60M), The Dodo (~18.90M), ViralHog (~30.10M)
+- **cat-care** — Jackson Galaxy (~2.60M), Kitten Lady (~1.70M), Cole and Marmalade (~1.40M), Cat Man Chris (~939K)
+- **dog-training** — The Dodo (~18.90M), The Pet Collective (~9.59M), Dean Schneider (~11.30M), ViralHog (~30.10M)
+- **reptile-keeping** — Snake Discovery (~3.51M), Clint's Reptiles (~993K), New England Reptile Distributors (~885K), Kamp Kenan (~868K)
+
+### Crypto
+- **crypto-gaming** — Crypto Bros (~1.25M), Vortex: Next Gen (~1.60M)
+
+### Gaming
+- **fortnite** — Ninja (~23.50M), SypherPK (~10.60M)
+- **pc-gaming** — IGN (~19M), gameranx (~8.60M), jackfrags (~5M), The Gaming Merchant (~1.03M), Digital Foundry (~1.30M), Skill Up (~1.30M), LegacyKillaHD (~724K), Karmakut (~699K), The Salt Factory (~563K), RandomGaminginHD (~560K), GVMERS (~540K), Testing Games (~540K)
+- **sim-racing** — aarava (~869K), Tiametmarduk (~741K)
+
+### Sports
+- **archery** — Clay Hayes (~1.02M), World Archery (~652K), Lars Andersen (~638K)
+- **calisthenics** — ATHLEAN-X (~14.30M), MadFit (~11.70M), Jeff Nippard (~8.80M)
+- **trail-running** — Beau Miles (~876K), The Run Experience (~675K)
+- **yoga** — Yoga With Adriene (~13.70M), Breathe and Flow (~4.24M), Yoga with Kassandra (~3.36M), Charlie Follows (~1.49M), Yoga With Bird (~1.13M), Fightmaster Yoga (~738K), Travis Eliot (~572K), Yoga With Tim (~540K), Pamela Reif (~10.80M), Chloe Ting (~26.10M)
+
+### Travel
+- **rv-living** — Keep Your Daydream (~569K), Tiny House Giant Journey (~2M), Kirsten Dirksen (~2.20M), Kara and Nate (~4.56M), Lost LeBlanc (~2.29M)
+
+### DIY & Home
+- **bonsai** — Bonsai Tricks And a Lot More (~1.19M), Bonsai and Gardening Zone (~1.04M), Bonsai Empire (~567K), Herons Bonsai (~518K)
+- **home-cleaning-tidying** — Clean My Space (~2.16M), Clutterbug (~1.31M), Clean That Up (~1.41M), That Practical Mom (~1.35M), The Minimal Mom (~884K), Matt D'Avella (~4.06M), The Minimalists (~702K)
+- **home-repair** — This Old House (~2.30M), Everyday Home Repairs (~1.32M), See Jane Drill (~1.10M), Home Repair Tutor (~720K)
+
+### Crafts
+- **arts-crafts** — 5-Minute Crafts (~80.50M), Craft it Up (~18.90M), Blossom (~12.90M), Moriah Elizabeth (~10.98M)
+- **candle-soap-making** — Royalty Soaps (~931K), Bramble Berry (~697K)
+
+### Vehicles
+- **car-repair** — ChrisFix (~11.30M), Scotty Kilmer (~6.70M), EricTheCarGuy (~1.82M), 1A Auto (~2.90M), South Main Auto (~1.01M), carwow (~11.10M), Supercar Blondie (~22.40M)
+- **car-restoration** — Vice Grip Garage (~2.60M), Jay Leno's Garage (~4M), Hagerty (~3.89M), ChrisFix (~11.30M), carwow (~11.10M), Top Gear (~9.60M)
+
+### Food
+- **homebrewing** — Golden Hive Mead (~1.18M), Still It (~510K)
+
+### Science
+- **astrophotography** — AstroBackyard (~538K), Chuck's Astrophotography (~695K)
+- **rockhounding-geology** — The Crystal Collector (~689K), PioneerPauly (~939K), Michigan Rocks (~600K), Ask Jeff Williams (~527K), Atlas Pro (~1.28M), Dan Hurd (~1.52M)
+- **storm-chasing-weather** — Ryan Hall, Y'all (~3.57M), Max Velocity (~2.25M), Reed Timmer (~2.14M), Pecos Hank (~1.25M), The Weather Channel (~1.40M)
+
+### Tech
+- **pc-repair** — JayzTwoCents (~4.36M), Gamers Nexus (~2.75M), Greg Salazar (~900K), Tech YES City (~626K)
+- **pc-reviews** — Linus Tech Tips (~16.90M), JayzTwoCents (~4.40M), GamersNexus (~2.80M), Hardware Unboxed (~1.20M)
+
 ## How to add a new channel (matching rule)
 1. Watch/read the channel and decide its **one specific sub-genre** from the list above (add a new sub-genre to this file only if you first research its big creators the same way).
 2. Pick its `similar_to` **only** from that sub-genre's list in this file.
 3. Write a 2–3 sentence `why_similar` in your own words saying **what** is similar (format, tone, topics, guests) — not just the genre name.
 4. Write a short original `blurb` and a `watch_first` recommendation.
 5. Verify its subscriber count (< 500,000) and its RSS feed, and record both in `channels.json` / `VERIFICATION.md`.
+
+## Update 92 merge (2026-12-04/05): 16 new lanes, 84 channels, 2,385 total
+- New lanes: birdwatching (Science), djing-mixing (Music), golf (Sports), horse-riding-equestrian (Sports), jewelry-making (Crafts), lock-picking (DIY & Home), parenting-family-life (unparented — Other categories), skiing-snowboarding (Sports), sneaker-collecting (Collecting), speedcubing (Gaming), speedrunning (Gaming), study-productivity (Learning), surfing (Sports), tea-culture (Food), theatre-stage (Performing Arts), vinyl-collecting (Collecting). Sports parent now 16 subs (Justin-approved, over cap). Golf Sidekick moved sports-general → golf; Surf Simply, Barefoot Surf, Surfing With Noz moved sports-general → surfing.
+- Map notes: speedrunning anchors SmallAnt, Summoning Salt, Karl Jobst, ryukahr. Golf anchors Rick Shiels Golf, Good Good, Grant Horvat Golf, Bob Does Sports, Danny Maude, Peter Finch Golf, Bryan Bros Golf (Chris Ryan Golf / Mark Crossfield dropped at merge — barely over cap and not re-verifiable live). Tea-culture has NO >500K anchor — peer anchors Mei Leaf, Jesse's Teahouse, West China Tea. Vinyl anchors are nearest big music channels (The Needle Drop, Professor of Rock), not vinyl channels. Jewelry has one >500K anchor (Beadaholique) plus in-lane peers Nancy Hamilton and Perfectly Twisted Jewelry Tutorials.

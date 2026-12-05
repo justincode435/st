@@ -49,7 +49,7 @@ select{padding:7px;border-radius:8px;border:1px solid var(--border);background:v
 .tab-label{font-size:14px;cursor:pointer}
 .refresh{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 12px;cursor:pointer}
 .status{color:var(--muted);font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 /* Update 79: desktop main feed goes full-width once the visitor has
    scrolled past the sidebar (About box + ad + New here box). Beside
    the 300px sidebar the grid is 3 videos wide (auto-fill at ~280px);
@@ -64,10 +64,17 @@ select{padding:7px;border-radius:8px;border:1px solid var(--border);background:v
 }
 .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer}
 .card img.thumb{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
-.card-body{padding:10px 12px}
-.card-body h3{margin:0 0 6px;font-size:15px;line-height:1.35}
-.meta{color:var(--muted);font-size:13px;margin:2px 0}
-.badge{display:inline-block;background:var(--chip);border-radius:6px;padding:2px 7px;font-size:12px;margin:2px 4px 0 0}
+/* Update 83: video cards tightened — the thumbnail was under half the
+   card's height because the body below it carried generous padding and
+   default paragraph margins (the description preview alone added ~28px
+   of top/bottom margin). Same information, same text, just less air:
+   tighter body padding, title/meta/description spacing, and a shorter
+   Show more button, so the thumbnail is a bigger share of the card and
+   more cards fit on screen. */
+.card-body{padding:8px 10px}
+.card-body h3{margin:0 0 4px;font-size:15px;line-height:1.3}
+.meta{color:var(--muted);font-size:13px;margin:1px 0;line-height:1.35}
+.badge{display:inline-block;background:var(--chip);border-radius:6px;padding:2px 6px;font-size:12px;margin:2px 3px 0 0}
 .hidden{display:none}
 .empty{color:var(--muted);text-align:center;padding:40px 0}
 .watch .player-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
@@ -138,12 +145,12 @@ footer a{color:var(--muted)}
 .rating-note{font-size:13px;color:var(--muted);line-height:1.5}
 .rating-line:empty{display:none}
 .card h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.desc{font-size:14px;line-height:1.55;color:var(--text);white-space:pre-line}
+.desc{font-size:14px;line-height:1.45;color:var(--text);white-space:pre-line;margin:4px 0}
 /* Update 71: the description expand control is a real, obviously clickable
    button — labelled "Show more" / "Show less" with a larger chevron — not
    the old bare 14px ▸ triangle. Used on feed, channel, search, related
    cards and the watch page (expandableDescHtml in app.js). */
-.desc-toggle{display:inline-flex;align-items:center;gap:6px;min-height:36px;border:1px solid var(--border);background:var(--surface);color:var(--accent);cursor:pointer;font-size:14px;font-weight:600;padding:6px 12px;border-radius:999px;margin-top:6px}
+.desc-toggle{display:inline-flex;align-items:center;gap:6px;min-height:30px;border:1px solid var(--border);background:var(--surface);color:var(--accent);cursor:pointer;font-size:14px;font-weight:600;padding:4px 10px;border-radius:999px;margin-top:4px}
 .desc-toggle:hover{border-color:var(--accent)}
 .desc-chevron{font-size:16px;line-height:1}
 .channel-link{color:var(--text);text-decoration:none;font-weight:600}
@@ -155,6 +162,13 @@ footer a{color:var(--muted)}
    glance on the main feed / channel / search cards. Never on the /shorts
    page itself (redundant there). Best-effort hint, not a guarantee. */
 .short-badge{position:absolute;top:6px;left:6px;background:#e62117;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;letter-spacing:.02em;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+/* "NEW" badge (Update 96): small red pill BESIDE the card title, main
+   feed only, and only for the batch that just arrived when the user
+   pressed Refresh Feed in this session. Same red family as the Short
+   pill, but inline in the title line (not on the thumbnail) so the two
+   can never be confused. Session-only in-memory — a fresh page load
+   never renders it. */
+.new-badge{display:inline-block;background:var(--accent);color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;letter-spacing:.04em;vertical-align:2px;margin-left:6px;white-space:nowrap}
 /* Length filter — multi-select chips (Update 51). */
 .length-wrap{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .length-chips{display:inline-flex;gap:6px;flex-wrap:wrap}
@@ -164,19 +178,8 @@ footer a{color:var(--muted)}
 .suggest-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:10px 14px;border:none;background:none;color:var(--text);cursor:pointer;font-size:15px}
 .suggest-item:hover{background:var(--surface-muted)}
 .suggest-all{border-top:1px solid var(--border);color:var(--accent)}
-/* Search-type selector (Update 78): a small button built into the search
-   bar, left of the input — "Both" / "Channels" / "Videos". Opens a
-   dropdown with "Channels and videos" (default), "Channels only",
-   "Videos only". Applies to the results page and to live suggestions. */
-.search-type-wrap{position:relative;flex-shrink:0;display:flex;align-items:center}
-.search-type-btn{padding:9px 10px;border:1px solid var(--border);border-right:none;border-radius:20px 0 0 20px;background:var(--surface-muted);color:var(--text);font-size:14px;white-space:nowrap;cursor:pointer}
-.search-type-btn:hover{background:var(--surface)}
-.search-type-btn[aria-expanded="true"]{background:var(--surface)}
-.search-type-wrap + #searchInput{border-radius:0 20px 20px 0}
-.search-type-menu{position:absolute;top:calc(100% + 4px);left:0;min-width:190px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);z-index:60;overflow:hidden}
-.search-type-menu button{display:block;width:100%;text-align:left;padding:10px 14px;border:none;background:none;color:var(--text);cursor:pointer;font-size:15px}
-.search-type-menu button:hover{background:var(--surface-muted)}
-.search-type-menu button[aria-checked="true"]{font-weight:700;color:var(--accent)}
+/* Update 82: the header search-type selector was removed; the
+   search input is a plain full-width pill again (see .search input). */
 /* Database setup banner (Update 28) — reminder only, never a gate. */
 .db-banner{background:#fff8e1;border-bottom:1px solid #f0c36d;color:#5d4037;font-size:14px;padding:10px 20px}
 .db-banner summary{cursor:pointer;list-style:none}
@@ -273,14 +276,55 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
    the nav buttons are the SAME elements and the SAME code path as the
    normal panel, so all four navigation modes keep working. Esc or the
    button exits; JS re-scrolls to the current Short on enter/exit since
-   the feed height changes. No requestFullscreen is called anywhere for
-   Shorts, and the Shorts iframes no longer carry allowfullscreen, so
-   YouTube's own fullscreen button is not offered either. */
+   the feed height changes. At the time, no requestFullscreen was
+   called anywhere for Shorts, and the Shorts iframes no longer carry
+   allowfullscreen, so YouTube's own fullscreen button is not offered
+   either.
+   Update 95: the .shorts-full class is now the FALLBACK only. The
+   button first tries the browser's native Fullscreen API on
+   #shortsWrap itself (see setShortsFullscreen in app.js) — the
+   iframes still carry no allowfullscreen, so YouTube can never trap
+   the video, and the wrapper going native is what hides the browser
+   chrome (tabs, address bar, bookmarks bar). The :fullscreen rules
+   below lay the wrapper out edge-to-edge in that mode (no inset, no
+   border, no radius), while the fallback class keeps its 6px inset +
+   border frame. Both modes use the same feed/handlers, so scrolling,
+   wheel, arrow keys and the nav buttons work in either. */
 .shorts-wrap.shorts-full{position:fixed;inset:6px;z-index:100;background:#000;border:1px solid #444;border-radius:12px;padding:6px;box-sizing:border-box;display:flex;flex-direction:column}
 .shorts-wrap.shorts-full .shorts-feed{flex:1;height:auto;min-height:0;border-radius:8px}
 .shorts-wrap.shorts-full .short-item{padding:0}
 .shorts-wrap.shorts-full .short-player{border-radius:8px}
 .shorts-wrap.shorts-full .shorts-nav{right:30px}
+/* Update 95: native fullscreen on #shortsWrap — edge-to-edge, no inset,
+   no border, no radius, so the player genuinely fills the screen and
+   the browser chrome is hidden. Same flex-column layout as the fallback
+   so the feed fills the fullscreen height; the pills and nav ride along
+   inside the wrapper. -webkit-full-screen covers Safari. */
+#shortsWrap:fullscreen,#shortsWrap:-webkit-full-screen{position:fixed;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:0;background:#000;z-index:100;display:flex;flex-direction:column;box-sizing:border-box}
+#shortsWrap:fullscreen .shorts-feed,#shortsWrap:-webkit-full-screen .shorts-feed{flex:1;height:auto;min-height:0;border-radius:0}
+#shortsWrap:fullscreen .short-item,#shortsWrap:-webkit-full-screen .short-item{padding:0}
+#shortsWrap:fullscreen .short-player,#shortsWrap:-webkit-full-screen .short-player{border-radius:0}
+#shortsWrap:fullscreen .shorts-nav,#shortsWrap:-webkit-full-screen .shorts-nav{right:30px}
+#shortsWrap:fullscreen .shorts-sound-top,#shortsWrap:-webkit-full-screen .shorts-sound-top{top:16px;left:16px}
+#shortsWrap:fullscreen .shorts-fullscreen-top,#shortsWrap:-webkit-full-screen .shorts-fullscreen-top{top:16px;right:16px}
+/* Update 84: labelled fullscreen pill at the top of the Shorts player.
+   Absolutely positioned inside #shortsWrap (position:relative), so it
+   rides along into fullscreen too (native since Update 95, .shorts-full
+   fallback before that). Solid surface background with
+   a border and shadow so it reads on the black feed and on the pale
+   page background alike; the word "Fullscreen" is the point — the
+   bare ⛶ symbol in the side column was being missed entirely. */
+.shorts-fullscreen-top{position:absolute;top:10px;right:10px;z-index:35;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.shorts-fullscreen-top:hover{border-color:var(--accent)}
+/* Update 94: SmallTube sound toggle for Shorts — same pill style as
+   the fullscreen pill, mirrored at the top-left so the two never
+   collide. Label flips between "🔇 Muted" and "🔊 Sound on" and
+   drives the persisted sound preference (see app.js). Rides into
+   fullscreen with #shortsWrap like the fullscreen pill. */
+.shorts-sound-top{position:absolute;top:10px;left:10px;z-index:35;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.shorts-sound-top:hover{border-color:var(--accent)}
+.shorts-wrap.shorts-full .shorts-sound-top{top:16px;left:16px}
+.shorts-wrap.shorts-full .shorts-fullscreen-top{top:16px;right:16px}
 body.shorts-full-active{overflow:hidden}
 .shorts-nav{position:fixed;right:24px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:20}
 .shorts-nav button{width:48px;height:48px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:20px;cursor:pointer}
@@ -312,7 +356,8 @@ body.shorts-full-active{overflow:hidden}
    Shorts forces a full-screen video with no category access. Here the
    player is three quarters of the viewport on landing (75dvh), with the
    Categories + Filters toolbar still listed at the top, and the
-   fullscreen button still there for our own near-fullscreen (Update 77).
+   fullscreen button still there for fullscreen (native since Update
+   95, our own near-fullscreen before that).
    The big title, the long detection note, the seen line, the setup banner
    and the top ad are hidden while watching Shorts — the toolbar stays, and
    the site header stays so the logo still goes home. The replay note is

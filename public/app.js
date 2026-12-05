@@ -1,4 +1,12 @@
 let allVideos = [], allChannels = [], activeTab = 'videos';
+// Mobile-load fix (2026-12-04): the feed used to wait for the FULL
+// /api/channels response (3.5MB + its O(channels×videos) server cost)
+// before showing any video. Now the first paint uses a slim list
+// (?slim=1: id/name/handle/subs/lanes only, ~96KB gzipped) and the full
+// records (blurbs, Similar to, status) are merged in afterwards.
+let channelsFullLoaded = false; // full /api/channels records merged in yet?
+let fullChannelsPromise = null; // in-flight full-list fetch, shared by every caller
+let lastFeedPollAt = null; // lastPollAt from the latest feed page, for the status line
 // Clean toolbar state (Update 53): multi-select genre + subscriber sets.
 // Empty = no filtering. Feed selections live in memory (only length is in
 // the URL, per Update 51); /shorts selections live in the URL (Update 40).
@@ -6,6 +14,7 @@ const feedGenres = new Set(); // Category tokens (Update 76): sub-genre slugs, e
 const feedSubs = new Set(); // subscriber "up to" caps, e.g. 10000, 250000
 const shortsGenres = new Set();
 const shortsSubs = new Set();
+let shortsIncludeGraduated = false; // Shorts Filters: "Include graduated Shorts" — off by default (2026-12-04, Justin)
 const SUBS_OPTIONS = [1000, 10000, 25000, 50000, 100000, 250000, 500000]; // Update 77: under-1K tier first — order is under 1K, 10K, 25K, 50K, 100K, 250K, 500K; both Filters panels and /shorts URL parsing read this one list
 let sortMode = 'newest'; // homepage default is ALWAYS newest first (Update 10)
 let topVideoOrder = [], topChannelOrder = [];
@@ -19,6 +28,46 @@ const fmtSubs = (n) => n >= 1000 ? (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1).re
 const fmtViews = (n) => Number(n).toLocaleString('en-US') + (Number(n) === 1 ? ' view' : ' views');
 const timeAgo = (d) => { if (!d) return ''; const s = (Date.now() - new Date(d)) / 1000; if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' hours ago'; const days = Math.round(s / 86400); return days === 1 ? '1 day ago' : days + ' days ago'; };
 function navigate(path) { history.pushState({}, '', path); route(); }
+// Back-button fix (2026-12-04, Justin: first Back click on a watch page
+// only blacked the video out, second click went to the feed): setting
+// an iframe's src adds an entry to the iframe's own session history,
+// and the browser's Back button steps back through that iframe history
+// first — so the first Back just unloaded the YouTube embed (black
+// player) and only the second Back left the watch page. Loading the
+// embed with contentWindow.location.replace() instead navigates the
+// iframe WITHOUT adding a history entry, so one Back click goes
+// straight back to the feed. Falls back to src assignment if the
+// iframe window is not reachable yet.
+function setPlayerSrc(url) {
+  const p = $('player');
+  try {
+    if (p && p.contentWindow) { p.contentWindow.location.replace(url || 'about:blank'); return; }
+  } catch (e) { /* cross-origin / not ready — fall through to src */ }
+  if (p) p.src = url || '';
+}
+// Shorts back-button fix (2026-12-04, Justin: /shorts took THREE Back
+// clicks): the active Short AND its paused preload neighbour each had
+// their src assigned, adding one iframe-history entry each — so Back
+// stepped back through both iframes before leaving the page. Same
+// location.replace() trick as the watch player, but Shorts code reads
+// the iframe's src all over the place to know what is loaded, so the
+// loaded URL is tracked in data-loaded-src and read via shortsIframeSrc()
+// instead of getAttribute('src'). setShortsIframeSrc() records it there
+// and never assigns .src, except as a fallback if the iframe window is
+// not reachable yet.
+function shortsIframeSrc(fr) { return (fr && fr.dataset && fr.dataset.loadedSrc) || (fr && fr.getAttribute('src')) || ''; }
+function setShortsIframeSrc(fr, url) {
+  try {
+    if (fr && fr.contentWindow) { fr.contentWindow.location.replace(url); fr.dataset.loadedSrc = url; return; }
+  } catch (e) { /* cross-origin / not ready — fall through to src */ }
+  fr.setAttribute('src', url); fr.dataset.loadedSrc = url;
+}
+function clearShortsIframeSrc(fr) {
+  try {
+    if (fr && fr.contentWindow) fr.contentWindow.location.replace('about:blank');
+  } catch (e) { /* ignore */ }
+  if (fr) { delete fr.dataset.loadedSrc; fr.removeAttribute('src'); }
+}
 const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Subcategory display labels (Update 78): proper title case. The slugs
 // are all lowercase, so the label capitalises each word — display ONLY:
@@ -26,7 +75,7 @@ const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 // are already properly capitalised in CATEGORIES_TREE) never pass through
 // here. Acronyms/initialisms stay all-caps (DIY, RC, AI, TV, MMA, BBQ,
 // NFL, WW2); small words (and, of, the, …) stay lowercase mid-label.
-const SUB_LABEL_ACRONYMS = new Set(['diy', 'rc', 'ai', 'tv', 'mma', 'bbq', 'nfl', 'ww2']);
+const SUB_LABEL_ACRONYMS = new Set(['diy', 'rc', 'ai', 'tv', 'mma', 'bbq', 'nfl', 'ww2', 'pc']);
 const SUB_LABEL_SMALL = new Set(['and', 'of', 'the', 'for', 'in', 'a', 'an', 'to', 'with', 'on', 'at', 'by', 'or']);
 const subLabel = (s) => String(s || '').replace(/-/g, ' ').split(' ').filter(Boolean).map((w, i) => {
   const lw = w.toLowerCase();
@@ -73,6 +122,20 @@ let feedOffset = 0;
 let feedHasMore = true;
 let feedLoading = false;
 let feedTotal = 0;
+// Update 94 (third fix): one page buffered ahead, never more — a
+// fetched-but-not-yet-rendered page (30 videos) plus a flag for a
+// prefetch in flight. One buffered page is the target; two is the
+// absolute max, and this implementation uses exactly ONE.
+let feedBuffered = null;
+let feedBuffering = false;
+let feedPrefetchGen = 0; // bumped on reset — a prefetch from before the reset must not touch the new buffer/flag
+// Update 96: NEW-after-refresh — session-only, IN-MEMORY Set of video
+// IDs that arrived in the system since this user last loaded or
+// refreshed the main feed. Plain JS variable only — NOT localStorage,
+// NOT the server — so it dies on page reload, never leaks to other
+// users, and a fresh page load shows plain chronological order with
+// no NEW tags. Only populated by refreshFeedInPlace().
+let feedNewVideoIds = new Set();
 let feedGraduatedOnly = false; // Filters panel: "Graduated channels only"
 let feedShowShorts = false; // Filters panel: "Show Shorts" — main feed default is OFF (Update 69b): long-form only unless opted in
 let channelVideos = []; // current channel page's accumulated videos
@@ -223,18 +286,18 @@ async function attachCardRatings() {
 // Server-side search over channels.json + cached videos. Live dropdown
 // suggestions (matching channels + videos, with sub count) as you type;
 // Enter shows a results page: matching channels first, then matching
-// videos. Update 78: a type selector in the search bar ("Channels and
-// videos" default, "Channels only", "Videos only") applies to both the
-// results page and the suggestions; the results page also has the same
-// Categories/Filters toolbar as the homepage, applying to BOTH sections.
+// videos. Update 82: the old header type selector is gone — results
+// always show both sections (channels first, then videos). The results
+// page also has the same Categories/Filters toolbar as the homepage,
+// applying to BOTH sections.
 let suggestTimer = null;
 // Search-page filter state — separate from the homepage's selectedGenres /
 // selectedSubs / selectedLengths, because the two pages keep their own
-// selections. searchType is shared: it lives in the header search bar and
-// applies to the results page AND to live suggestions.
+// selections. searchType is 'both' unless a shared link carries ?type=.
 let searchGenres = new Set();
 let searchSubs = new Set();
 let searchLengths = [];
+let searchIncludeGraduated = false; // Search Filters: "Include graduated videos" — off by default (2026-12-04, Justin)
 let searchType = 'both'; // 'both' | 'channels' | 'videos'
 // Search ad cadence (Update 80): one in-feed ad card after every 20
 // videos on the search results video feed — after video 20, 40, 60, …,
@@ -255,34 +318,27 @@ function searchQueryParams(q) {
   if (searchGenres.size) p.set('genres', [...searchGenres].join(','));
   if (searchSubs.size) p.set('subs', [...searchSubs].join(','));
   if (searchLengths.length) p.set('length', searchLengths.join(','));
+  if (searchIncludeGraduated) p.set('graduated', '1');
   if (searchType !== 'both') p.set('type', searchType);
   if (sortMode === 'top') p.set('sort', 'top');
   return p;
 }
-function searchTypeLabel(t) { return t === 'channels' ? 'Channels' : t === 'videos' ? 'Videos' : 'Both'; }
-function syncSearchTypeUI() {
-  const btn = $('searchTypeBtn'); if (btn) { btn.textContent = searchTypeLabel(searchType) + ' ▾'; btn.setAttribute('aria-expanded', 'false'); }
-  document.querySelectorAll('#searchTypeMenu button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.type === searchType)));
-}
-function setSearchType(t) {
-  if (!['both', 'channels', 'videos'].includes(t)) return;
-  searchType = t;
-  syncSearchTypeUI();
-  closeTypeMenu();
-  const url = new URL(location.href);
-  if (searchType === 'both') url.searchParams.delete('type'); else url.searchParams.set('type', searchType);
-  history.replaceState(null, '', url);
-  if (!$('searchView').classList.contains('hidden') && currentSearchQ) refreshSearch();
-  else updateSuggestions();
-}
-function closeTypeMenu() { const m = $('searchTypeMenu'); if (m) m.classList.add('hidden'); }
+// Update 82: the header type selector ("Both ▾" / Channels and videos /
+// Channels only / Videos only) was removed — results always show both
+// sections, Channels then Videos. searchType stays 'both' unless a
+// shared link carries ?type=channels|videos (see showSearch).
 async function updateSuggestions() {
   const q = $('searchInput').value.trim();
   const box = $('searchSuggest');
   if (q.length < 2) { hideSuggestions(); return; }
+  const navBefore = location.href;
   try {
     const r = await fetch('/api/search?' + searchQueryParams(q) + '&limit=3');
     const d = await r.json();
+    // Update 85: the fetch above is async — if the visitor already
+    // navigated (e.g. pressed Enter), the stale response must not
+    // resurrect the dropdown over the results page.
+    if (location.href !== navBefore) { hideSuggestions(); return; }
     if (!$('searchInput').value.trim().startsWith(q)) { hideSuggestions(); return; }
     const chanList = searchType === 'videos' ? [] : (d.channels || []).slice(0, 5);
     const vidList = searchType === 'channels' ? [] : (d.videos || []).slice(0, 3);
@@ -338,7 +394,7 @@ function renderSearchVideos() {
 // syncToolbarLabels, but for the search page's own filter state.
 function syncSearchToolbarLabels() {
   const gb = $('searchGenresBtn'); if (gb) gb.textContent = searchGenres.size ? `Categories (${searchGenres.size})` : 'Categories';
-  const fb = $('searchFiltersBtn'); if (fb) { const n = searchSubs.size + searchLengths.length; fb.textContent = n ? `Filters (${n})` : 'Filters'; }
+  const fb = $('searchFiltersBtn'); if (fb) { const n = searchSubs.size + searchLengths.length + (searchIncludeGraduated ? 1 : 0); fb.textContent = n ? `Filters (${n})` : 'Filters'; }
   const lc = $('searchLengthCount'); if (lc) lc.textContent = searchLengths.length ? `Length: ${searchLengths.length} selected` : '';
   const clb = $('searchClearLengthBtn'); if (clb) clb.classList.toggle('hidden', searchLengths.length === 0);
   document.querySelectorAll('.search-length-chip').forEach((b) => b.classList.toggle('active', searchLengths.includes(b.dataset.range)));
@@ -350,8 +406,8 @@ function setSearchLengths(ranges) {
   refreshSearch();
 }
 // Re-fetch counts + channels + page 1 of videos with the CURRENT search
-// filters (Update 78). Called whenever a search filter, the type selector
-// or the sort changes while on /search — no full page reload.
+// filters (Update 78). Called whenever a search filter or the sort
+// changes while on /search — no full page reload.
 async function refreshSearch() {
   if (!currentSearchQ) return;
   $('searchTitle').textContent = `Results for "${currentSearchQ}"`;
@@ -376,11 +432,11 @@ async function refreshSearch() {
 async function showSearch(q) {
   currentSearchQ = q;
   $('searchInput').value = q;
-  // Type from the URL (?type=channels|videos) when navigating directly;
-  // otherwise keep the selector's current choice.
+  // Type from the URL (?type=channels|videos) when navigating directly
+  // via a shared link; otherwise searchType stays 'both' (no UI selector
+  // since Update 82).
   const tp = new URLSearchParams(location.search).get('type');
   if (['both', 'channels', 'videos'].includes(tp)) searchType = tp;
-  syncSearchTypeUI();
   showSection('searchView');
   // Channels (max 20) render at once; videos page in chunks of 30
   // (Update 64). refreshSearch does the counts + channels call
@@ -587,28 +643,85 @@ async function load() {
     if (lastHealth) showDbBanner(lastHealth);
     else $('dbBannerAbout').classList.add('hidden');
   };
-  // Update 64: the video list is paged server-side (30 at a time) — the
-  // client no longer fetches the whole multi-thousand-video list up
-  // front. Channels (348, small) still load in one request; the first
-  // feed page loads through render() -> fetchFeedPage().
-  const cRes = await fetch('/api/channels');
-  allChannels = await cRes.json() || [];
   // Categories from the URL (Update 76): ?genre= / ?genres= on the
   // homepage, so a shared / refreshed filtered view restores its
   // selections — a subcategory slug pre-selects that subcategory (and
   // auto-expands its parent), a parent token ('parent:rc', or the bare
-  // id 'rc') pre-selects the whole parent. Parsed BEFORE
-  // buildFilterPanels so the checkboxes render checked.
+  // id 'rc') pre-selects the whole parent. Parsed BEFORE route() so the
+  // first feed page honours them, and before buildFilterPanels so the
+  // checkboxes render checked.
   {
     const gp = new URLSearchParams(location.search);
     [...(gp.get('genres') || '').split(','), ...(gp.get('genre') || '').split(',')].map((s) => s.trim()).filter(Boolean).forEach((t) => feedGenres.add(normaliseGenreToken(t)));
   }
-  buildFilterPanels(); buildSuggestGenreOptions(); syncToolbarLabels();
   // Length filter from the URL (?length=...), so a shared / refreshed
   // filtered view restores its ranges (Update 51).
   selectedLengths = parseLengthParam(new URLSearchParams(location.search).get('length'));
   syncLengthChips();
-  route(); // render() loads the first feed page; buildFeatured runs once it lands
+  // Mobile-load fix (2026-12-04): the feed used to AWAIT the full
+  // /api/channels response before route() — 3.5MB of JSON plus the
+  // server's O(channels×videos) videoCount work — so on mobile a
+  // refresh showed no videos at all for ~30s. Now the first feed page
+  // loads at once, in parallel with a slim channel list (?slim=1:
+  // id/name/handle/subs/lanes only, ~96KB gzipped). The full channel
+  // records load in the background afterwards and merge in place
+  // (ensureFullChannels), so the Channels tab, watch-page blurbs and
+  // featured pick fill in without a reload or a scroll jump.
+  const slimPromise = fetch('/api/channels?slim=1').then((r) => r.json()).catch(() => []);
+  const p = location.pathname || '';
+  if (p.startsWith('/channel/')) {
+    // A channel page cannot render without its channel record — the
+    // only route that still waits for the FULL list before routing.
+    // (Watch pages do not wait: showWatch falls back to /api/video/:id,
+    // which returns the full channel record for that one video.)
+    try { allChannels = await (await fetch('/api/channels')).json() || []; channelsFullLoaded = true; }
+    catch (e) { allChannels = await slimPromise; }
+    buildFilterPanels(); buildSuggestGenreOptions(); syncToolbarLabels();
+    route();
+    return;
+  }
+  route(); // first feed page loads in parallel with the slim channels fetch
+  const slim = await slimPromise;
+  if (Array.isArray(slim) && slim.length) allChannels = slim;
+  buildFilterPanels(); buildSuggestGenreOptions(); syncToolbarLabels();
+  refreshStatusLine();
+  buildFeatured();
+  // Mobile-load fix, Shorts follow-up (2026-12-04): the full-records
+  // backfill is ~800KB gzipped. Started at once, it fought the first
+  // video / first Short for bandwidth on slow mobile and took ~36s to
+  // finish in a throttled test, starving the YouTube embed. Defer it
+  // until the browser is idle (or 5s, whichever first) — first paint
+  // and first video win the pipe. Anything that actually NEEDS full
+  // records (Channels tab, watch/channel pages) still calls
+  // ensureFullChannels() directly and does not wait for idle.
+  if ('requestIdleCallback' in window) requestIdleCallback(() => ensureFullChannels(), { timeout: 5000 });
+  else setTimeout(() => ensureFullChannels(), 5000);
+}
+// Mobile-load fix (2026-12-04): fetch the full /api/channels records
+// once, shared by every caller (load, Channels tab, watch/channel
+// pages). Merges full records over the slim ones by channel_id so
+// nothing already rendered loses its place.
+function ensureFullChannels() {
+  if (channelsFullLoaded) return Promise.resolve();
+  if (!fullChannelsPromise) {
+    fullChannelsPromise = fetch('/api/channels').then((r) => r.json()).then((full) => {
+      if (!Array.isArray(full) || !full.length) return;
+      const byId = new Map(full.map((c) => [c.channel_id, c]));
+      allChannels = allChannels.map((c) => byId.get(c.channel_id) || c);
+      for (const c of full) if (!allChannels.some((x) => x.channel_id === c.channel_id)) allChannels.push(c);
+      channelsFullLoaded = true;
+      buildFilterPanels(); buildSuggestGenreOptions(); syncToolbarLabels();
+      refreshStatusLine();
+      buildFeatured();
+      if (activeTab === 'channels') renderChannels();
+    }).catch(() => {});
+  }
+  return fullChannelsPromise;
+}
+function refreshStatusLine() {
+  const el = $('statusLine');
+  if (!el || !feedTotal) return;
+  el.textContent = `${feedTotal} videos · ${allChannels.length} channels · updated ${lastFeedPollAt ? timeAgo(lastFeedPollAt) : 'just now'} · auto-updating in background`;
 }
 // ---------- Clean toolbar panels (Update 53 + 57 + 58, regrouped Update 76) ----------
 // Categories panel: parent categories with collapsible subcategories.
@@ -621,7 +734,7 @@ async function load() {
 // that lane. Selections are stored as tokens in feedGenres /
 // shortsGenres: sub-genre slugs ('rc-drag-cars') and parent tokens
 // ('parent:rc'). Cross-listed subcategories (one slug under two
-// parents, e.g. 'car-racing' under both Cars and Racing) are the SAME
+// parents, e.g. 'formula-1' under both Cars and Racing) are the SAME
 // token in both places, so picking it in one place checks it in the
 // other and it counts once. Subcategories start COLLAPSED — they appear
 // only when their parent is expanded, selected, or matched by the panel
@@ -669,28 +782,49 @@ async function load() {
 //   intentionally unlisted, like pets-animals. DIY & Home now 16 (interior-design
 //   added); Sports now 10 (sports-general added, at cap); Crafts 8; Food 9.
 //   Parent cap flags: DIY & Home (16), Travel (15), Vehicles (12), Tech (11).
+//   Update 92 — 16 new lanes merged; Sports now 16 subs (surfing, golf,
+//   skiing-snowboarding, horse-riding-equestrian added — Justin-approved
+//   despite the cap), DIY & Home 19, Crafts 11, Collecting 6, Food 11,
+//   Gaming 10, Science 6, Music 6, Performing Arts 5, Learning 2.
+//   'parenting-family-life' has no fitting parent and is intentionally
+//   unlisted, so it shows under "Other categories". Golf Sidekick moved
+//   from sports-general to golf; Surf Simply, Barefoot Surf and Surfing
+//   With Noz moved from sports-general to surfing.
+//   Update 94 — three new lanes: 'chess' under Learning, 'metal-detecting'
+//   under History, 'engineering' under Science (NOT Tech — Tech is already
+//   over the 10-subcategory cap). Resin-printing was NOT created (0 passed);
+//   disc-golf was NOT created as a lane — its 6 channels stay in
+//   sports-general with empty similar_to (no verified >500K disc-golf
+//   anchor exists; JomezPro at ~527K is over the cap).
+//   Update 95 merge — two new lanes, both under Sports (Justin-approved
+//   despite the cap): 'kayaking-canoeing' (16) and
+//   'scuba-diving-freediving' (9). Sports now 18 subs — over the 10-sub
+//   cap, nothing trimmed.
 const CATEGORIES_TREE = [
   { id: 'art-comics', label: 'Art & Comics', subs: ['art-design', 'independent-comics', 'photography'] },
-  { id: 'cars', label: 'Vehicles', subs: ['cars', 'car-reviews', 'car-racing', 'drag-racing', 'classic-cars', 'car-restoration', 'car-modifications', 'car-detailing', 'circle-track-stock-car', 'rally-racing', 'car-drifting', 'aviation-planes'] },
+  { id: 'cars', label: 'Vehicles', subs: ['cars', 'car-reviews', 'formula-1', 'drag-racing', 'classic-cars', 'car-restoration', 'car-modifications', 'car-detailing', 'circle-track-stock-car', 'rally-racing', 'car-drifting', 'aviation-planes', 'car-repair'] },
   { id: 'comedy', label: 'Comedy', subs: ['comedy-sketch', 'stand-up-comedy', 'podcast-stand-up', 'podcast-comedy-conversational', 'podcast-comedy-interview'] },
-  { id: 'collecting', label: 'Collecting', subs: ['pokemon-collecting', 'coin-collecting', 'military-collecting', 'vintage-camera-collecting'] },
-  { id: 'crafts', label: 'Crafts', subs: ['knitting-crochet', 'woodworking', 'blacksmithing-metalwork', 'pottery-ceramics', 'sewing-quilting', 'lego-brick-building', 'glassblowing', 'leatherworking'] },
-  { id: 'diy-home', label: 'DIY & Home', subs: ['diy-cabin-builds', 'diy-home', 'gardening', 'community-gardening', 'farm-life', 'beekeeping', 'aquaponics', 'off-grid-living', 'tiny-house-living', 'diesel-heaters', 'traditional-boat-building', 'model-railroad', 'vintage-tech-restoration', 'tiny-living', 'bushcraft', 'interior-design'] },
-  { id: 'food', label: 'Food', subs: ['cooking-bbq-griddle', 'cooking-home-recipes', 'cooking-outdoor-fire', 'cooking-weeknight-budget', 'food-review', 'foraging', 'small-time-coffee-roasting', 'cocktails-bartending', 'baking'] },
-  { id: 'gaming', label: 'Gaming', subs: ['gaming-fortnite', 'gaming-indie-reviews', 'gaming-variety-retro', 'retro-gaming-repair', 'board-game-deep-dives', 'podcast-gaming-pokemon'] },
-  { id: 'history', label: 'History', subs: ['history-ancient-civilisations', 'history-general', 'history-medieval-castles', 'history-ww2-relic-hunting', 'local-history-walks', 'mythology-folklore'] },
+  { id: 'collecting', label: 'Collecting', subs: ['pokemon-collecting', 'coin-collecting', 'military-collecting', 'vintage-camera-collecting', 'sneaker-collecting', 'vinyl-collecting'] },
+  { id: 'crafts', label: 'Crafts', subs: ['knitting-crochet', 'woodworking', 'blacksmithing-metalwork', 'pottery-ceramics', 'sewing-quilting', 'lego-brick-building', 'glassblowing', 'leatherworking', 'candle-soap-making', 'arts-crafts', 'jewelry-making'] },
+  { id: 'diy-home', label: 'DIY & Home', subs: ['diy-cabin-builds', 'diy-home', 'gardening', 'community-gardening', 'farm-life', 'beekeeping', 'aquaponics', 'off-grid-living', 'tiny-house-living', 'diesel-heaters', 'traditional-boat-building', 'model-railroad', 'vintage-tech-restoration', 'bushcraft', 'interior-design', 'home-cleaning-tidying', 'bonsai', 'home-repair', 'lock-picking'] },
+  { id: 'food', label: 'Food', subs: ['cooking-bbq-griddle', 'cooking-home-recipes', 'cooking-outdoor-fire', 'cooking-weeknight-budget', 'food-review', 'foraging', 'specialty-coffee', 'cocktails-bartending', 'baking', 'homebrewing', 'tea-culture'] },
+  { id: 'fitness', label: 'Fitness', subs: ['yoga', 'calisthenics', 'fitness-health'] },
+  { id: 'gaming', label: 'Gaming', subs: ['gaming-indie-reviews', 'gaming-variety-retro', 'retro-gaming-repair', 'board-game-deep-dives', 'podcast-gaming-pokemon', 'pc-gaming', 'sim-racing', 'fortnite', 'speedcubing', 'speedrunning'] },
+  { id: 'history', label: 'History', subs: ['history-ancient-civilisations', 'history-general', 'history-medieval-castles', 'history-ww2-relic-hunting', 'local-history-walks', 'mythology-folklore', 'metal-detecting'] },
   { id: 'kids-storytelling', label: 'Kids & Storytelling', subs: ['kids', 'storytelling-kids', 'storytelling'] },
-  { id: 'learning', label: 'Learning', subs: ['language-learning'] },
-  { id: 'music', label: 'Music', subs: ['music-celtic-relaxation', 'music-chill-curation', 'music-indie-artist', 'music-production', 'podcast-music-interview-collector'] },
+  { id: 'learning', label: 'Learning', subs: ['language-learning', 'study-productivity', 'chess'] },
+  { id: 'music', label: 'Music', subs: ['music-celtic-relaxation', 'music-chill-curation', 'music-indie-artist', 'music-production', 'podcast-music-interview-collector', 'djing-mixing'] },
   { id: 'podcasts', label: 'Podcasts', subs: ['podcast-comedy-conversational', 'podcast-comedy-interview', 'podcast-gaming-pokemon', 'podcast-interview', 'podcast-music-interview-collector', 'podcast-sports-nfl-team-fan', 'podcast-stand-up', 'podcast-true-crime'] },
-  { id: 'performing-arts', label: 'Performing Arts', subs: ['magic-card-tricks', 'dance', 'cosplay', 'asmr'] },
+  { id: 'performing-arts', label: 'Performing Arts', subs: ['magic-card-tricks', 'dance', 'cosplay', 'asmr', 'theatre-stage'] },
   { id: 'pranks', label: 'Pranks', subs: ['prank-bushman', 'prank-challenge', 'prank-public'] },
-  { id: 'racing', label: 'Racing', subs: ['car-racing', 'drag-racing', 'rally-racing', 'circle-track-stock-car', 'car-drifting', 'rc-drag-cars', 'rc-drift-cars', 'sports-track-field'] },
+  { id: 'racing', label: 'Racing', subs: ['formula-1', 'drag-racing', 'rally-racing', 'circle-track-stock-car', 'car-drifting', 'rc-drag-cars', 'rc-drift-cars', 'sports-track-field'] },
   { id: 'rc', label: 'RC', subs: ['rc-bashing', 'rc-crawling', 'rc-drag-cars', 'rc-drift-cars', 'rc-modifications', 'rc-reviews', 'rc-unboxing', 'drones-fpv'] },
-  { id: 'science', label: 'Science', subs: ['science-marine-biology', 'science-space-physics'] },
-  { id: 'sports', label: 'Sports', subs: ['sports-basketball-1v1', 'sports-track-field', 'podcast-sports-nfl-team-fan', 'fishing', 'cycling', 'skateboarding', 'climbing-bouldering', 'martial-arts', 'hunting', 'sports-general'] },
-  { id: 'tech', label: 'Tech', subs: ['tech-ai-education', 'tech-electronics-maker', 'tech-gadgets', 'unboxing-tech', 'vintage-tech-restoration', 'retro-gaming-repair', '3d-printing', 'coding-programming', 'drones-fpv', 'watches', 'tech-repair'] },
-  { id: 'travel', label: 'Travel', subs: ['travel-europe-city-guides', 'travel-malta-guides', 'travel-vlog', 'travel-walking-tours', 'solo-travel', 'slow-travel', 'van-life', 'overlanding', 'neurodivergent-travel', 'local-history-walks', 'urban-exploration', 'bushcraft', 'survival', 'sailing', 'camping'] },
+  { id: 'science', label: 'Science', subs: ['science-marine-biology', 'science-space-physics', 'rockhounding-geology', 'astrophotography', 'storm-chasing-weather', 'birdwatching', 'engineering'] },
+  { id: 'sports', label: 'Sports', subs: ['sports-basketball-1v1', 'sports-track-field', 'podcast-sports-nfl-team-fan', 'fishing', 'cycling', 'skateboarding', 'climbing-bouldering', 'martial-arts', 'hunting', 'sports-general', 'trail-running', 'archery', 'surfing', 'golf', 'skiing-snowboarding', 'horse-riding-equestrian', 'kayaking-canoeing', 'scuba-diving-freediving'] },
+  { id: 'tech', label: 'Tech', subs: ['tech-ai-education', 'tech-electronics-maker', 'tech-gadgets', 'unboxing-tech', 'vintage-tech-restoration', 'retro-gaming-repair', '3d-printing', 'coding-programming', 'drones-fpv', 'watches', 'tech-repair', 'pc-repair', 'pc-reviews'] },
+  { id: 'travel', label: 'Travel', subs: ['travel-europe-city-guides', 'travel-vlog', 'travel-walking-tours', 'solo-travel', 'living-abroad', 'van-life', 'overlanding', 'neurodivergent-travel', 'local-history-walks', 'urban-exploration', 'bushcraft', 'prepping', 'sailing', 'camping', 'rv-living'] },
+  { id: 'pets', label: 'Pets', subs: ['aquariums', 'pets-animals', 'dog-training', 'cat-care', 'bird-keeping', 'reptile-keeping'] },
+  { id: 'crypto', label: 'Crypto', subs: ['crypto-news', 'crypto-gaming'] },
   { id: 'true-crime', label: 'True Crime', subs: ['true-crime-behavioural-analysis', 'true-crime-contemporary-reporting', 'true-crime-documentary', 'true-crime-interrogation', 'true-crime-long-form-investigation', 'true-crime-long-form-legal', 'true-crime-missing-persons', 'police-bodycam', 'podcast-true-crime'] },
 ];
 // Search-only synonyms (Update 76): extra words a visitor might type
@@ -702,7 +836,7 @@ const CATEGORIES_TREE = [
 const CATEGORY_ALIASES = {
   'rc-drag-cars': 'racing rc racing', 'rc-drift-cars': 'racing rc racing drifting',
   'rc-crawling': 'rock crawling off road', 'rc-unboxing': 'unboxing', 'rc-modifications': 'mods upgrades',
-  'car-racing': 'racing motorsport', 'drag-racing': 'racing car', 'rally-racing': 'racing car',
+  'formula-1': 'racing motorsport f1 formula one', 'drag-racing': 'racing car', 'rally-racing': 'racing car',
   'circle-track-stock-car': 'racing car nascar stock car', 'car-drifting': 'racing drifting',
   'car-reviews': 'car review', 'car-modifications': 'mods tuning', 'car-detailing': 'cleaning',
   'classic-cars': 'vintage old cars', 'car-restoration': 'restoring classic', 'cars': 'automobile vehicle',
@@ -720,7 +854,7 @@ const CATEGORY_ALIASES = {
   'blacksmithing-metalwork': 'forge forging smithing metalwork', 'pottery-ceramics': 'clay ceramics wheel throwing',
   'sewing-quilting': 'sew sewing quilt fabric', 'lego-brick-building': 'lego bricks afol building blocks',
   'fishing': 'fish angling fly fishing bass saltwater ice fishing', 'bushcraft': 'wilderness shelter firecraft campcraft',
-  'survival': 'prepping preparedness emergency survivalist', 'sailing': 'sailboat sailing boats yachts',
+  'prepping': 'prepping preparedness emergency survivalist', 'sailing': 'sailboat sailing boats yachts',
   'aviation-planes': 'airplane aircraft flying pilot aviation', 'cycling': 'bike bicycle bicycling',
   'skateboarding': 'skateboard skating', 'climbing-bouldering': 'rock climbing bouldering',
   'martial-arts': 'karate judo taekwondo bjj self defence', 'hunting': 'deer waterfowl bow rifle big game',
@@ -731,7 +865,7 @@ const CATEGORY_ALIASES = {
   'paranormal-ghost-hunting': 'ghosts haunted paranormal spirits', '3d-printing': '3d printer filament maker',
   'coding-programming': 'programming code software developer', 'drones-fpv': 'drone quadcopter fpv uav',
   'watches': 'watch luxury timepiece horology', 'tech-repair': 'repair fix phone laptop appliance',
-  'photography': 'photo camera portrait landscape', 'tiny-living': 'tiny house small space van life minimalist',
+  'photography': 'photo camera portrait landscape',
   'farm-life': 'homestead farming', 'community-gardening': 'garden allotment',
   'gardening': 'garden plants', 'urban-exploration': 'urbex abandoned places',
   'local-history-walks': 'walking tours history', 'travel-walking-tours': 'walking tours',
@@ -739,7 +873,7 @@ const CATEGORY_ALIASES = {
   'tech-electronics-maker': 'electronics maker diy circuits', 'music-celtic-relaxation': 'relaxing celtic',
   'music-chill-curation': 'lofi chill relaxing', 'comedy-sketch': 'sketch funny',
   'stand-up-comedy': 'standup comedian', 'podcast-stand-up': 'standup comedian',
-  'small-time-coffee-roasting': 'coffee', 'diesel-heaters': 'heater heating',
+  'specialty-coffee': 'coffee', 'diesel-heaters': 'heater heating',
   'aquaponics': 'fish farming hydroponics', 'beekeeping': 'bees honey',
   'foraging': 'mushrooms wild food', 'news': 'current affairs',
   'finance-business': 'money investing business', 'fitness-health': 'workout exercise health gym',
@@ -762,8 +896,52 @@ const CATEGORY_ALIASES = {
   'military-collecting': 'militaria uniforms medals helmets military antiques',
   'cooking-outdoor-fire': 'campfire cooking', 'cooking-weeknight-budget': 'budget meals cheap',
   'food-review': 'food restaurant eating', 'solo-travel': 'travelling alone',
-  'slow-travel': 'slow travelling', 'travel-europe-city-guides': 'europe cities',
-  'travel-malta-guides': 'malta', 'drama': 'drama series',
+  'living-abroad': 'slow travelling expat living abroad', 'travel-europe-city-guides': 'europe cities',
+  'drama': 'drama series',
+  // Update 88 new lanes (search-only synonyms):
+  'yoga': 'yoga yoga instruction yoga classes yoga practice vinyasa yin yoga beginner yoga yoga flow power yoga restorative yoga',
+  'trail-running': 'trail running ultrarunning ultra running mountain running skyrace skyrunning FKT ultra-trail',
+  'calisthenics': 'bodyweight training street workout pull-ups handstands planche front lever muscle-ups',
+  'rv-living': 'rv living motorhome fifth wheel travel trailer full-time rving camper',
+  'archery': 'bow arrow archery target traditional recurve compound',
+  'bonsai': 'bonsai tree miniature tree pruning',
+  'candle-soap-making': 'candle candles soap soapmaking handmade candles',
+  'home-cleaning-tidying': 'cleaning tidy declutter organise organising housework',
+  'home-repair': 'home repair fix diy repairs maintenance',
+  'homebrewing': 'homebrew beer brewing mead cider home brew',
+  'rockhounding-geology': 'rockhounding rocks crystals gems geology minerals',
+  'astrophotography': 'astrophotography astronomy telescope deep sky nebula galaxy',
+  'storm-chasing-weather': 'storm chasing tornado hurricane weather chaser severe',
+  'pc-gaming': 'pc computer gaming games steam',
+  'pc-repair': 'pc computer repair fix hardware',
+  'pc-reviews': 'pc computer reviews hardware gpu cpu benchmark',
+  'sim-racing': 'sim racing simulator race driving wheel',
+  'car-repair': 'car repair mechanic fix auto',
+  'arts-crafts': 'arts crafts handmade craft diy art',
+  'crypto-news': 'cryptocurrency bitcoin ethereum altcoin market news',
+  'crypto-gaming': 'web3 play to earn p2e nft games blockchain games gamefi',
+  'fortnite': 'fortnite battle royale epic games',
+  'dog-training': 'dog training puppy obedience',
+  'cat-care': 'cat cats kitten care',
+  'bird-keeping': 'pet birds parrots parakeet budgie cockatiel conure',
+  // Update 92 new lanes (search-only synonyms):
+  'birdwatching': 'birdwatching birding bird watchers field birds ornithology bird identification bird calls warblers raptors shorebirds listing twitching',
+  'djing-mixing': 'dj disc jockey mixing turntable djing',
+  'golf': 'golf golfer pga',
+  'horse-riding-equestrian': 'horse riding equestrian horses show jumping dressage eventing hunter jumper trail riding horsemanship horse training pony riding',
+  'jewelry-making': 'jewellery jewelry beads beading wire wrapping',
+  'lock-picking': 'lockpicking locks picking',
+  'parenting-family-life': 'parenting family mum mom dad kids babies',
+  'skiing-snowboarding': 'ski snowboard winter skiing snowboarding',
+  'sneaker-collecting': 'sneakers trainers shoes collecting',
+  'speedcubing': 'rubiks cube cubing speedcube',
+  'speedrunning': 'speedrun speedrunning world record glitch',
+  'study-productivity': 'study productivity focus revision studying',
+  'surfing': 'surf surfboard waves surfer',
+  'tea-culture': 'tea matcha teapot gongfu',
+  'theatre-stage': 'theatre theater stage acting musical broadway',
+  'vinyl-collecting': 'vinyl records lp record collecting',
+  'reptile-keeping': 'reptiles snakes lizards geckos terrarium',
 };
 // Parent-name synonyms, also search-only: e.g. "motorsport" finds the
 // Racing parent and everything under it; "remote control" finds RC.
@@ -776,10 +954,31 @@ const PARENT_ALIASES = {
   'kids-storytelling': 'children stories', 'art-comics': 'art comics',
   podcasts: 'audio shows', 'true-crime': 'crime',
   collecting: 'collectors collections hobby',
+  pets: 'pets animals dogs cats birds reptiles',
+  crypto: 'cryptocurrency bitcoin web3',
   crafts: 'craft handmade making', 'performing-arts': 'performance stage theatre',
+  fitness: 'fitness workout exercise health gym',
   learning: 'education study school languages',
 };
 const parentToken = (id) => 'parent:' + id;
+// Parent-select-all (2026-12-04, Justin): checking a parent selects ALL
+// its subcategories, and any subcategory can then be deselected
+// individually. The set still stores the parent token (counted as 1)
+// while the whole parent is selected; deselecting one subcategory
+// expands the parent token into explicit tokens for all its OTHER
+// subcategories, so the deselected one stays out. Checking a parent
+// again collapses its explicit subcategories back into the token.
+function parentSubs(pid) {
+  const parent = CATEGORIES_TREE.find((x) => x.id === pid);
+  return parent ? [...parent.subs] : [];
+}
+function coveringParentIds(genresSet, sub) {
+  return subGenreParents(sub).filter((pid) => genresSet.has(parentToken(pid)));
+}
+function expandParentToken(genresSet, pid, exceptSub) {
+  genresSet.delete(parentToken(pid));
+  for (const sub of parentSubs(pid)) if (sub !== exceptSub) genresSet.add(sub);
+}
 // All sub-genre slugs the tree knows (including the 0-channel ones).
 const ALL_TREE_SUBS = new Set(CATEGORIES_TREE.flatMap((p) => p.subs));
 // parentIdOfToken: the parent id for a token, or null. 'parent:rc' and the
@@ -897,7 +1096,8 @@ function panelGenresSet(panelEl) {
 // findable under each of its parents.
 function genreRowHtml(s, parent, genresSet) {
   const searchText = [s.label, s.value, CATEGORY_ALIASES[s.value] || '', parent ? parent.label : '', parent ? (PARENT_ALIASES[parent.id] || '') : ''].join(' ');
-  return `<label class="panel-row" data-search="${escapeHtml(searchText)}"><input type="checkbox" data-sub="${escapeHtml(s.value)}" ${genresSet.has(s.value) ? 'checked' : ''}> <span>${escapeHtml(s.label)}</span> <span class="meta">${s.count}</span></label>`;
+  const checked = genresSet.has(s.value) || (parent && genresSet.has(parentToken(parent.id)));
+  return `<label class="panel-row" data-search="${escapeHtml(searchText)}"><input type="checkbox" data-sub="${escapeHtml(s.value)}" ${checked ? 'checked' : ''}> <span>${escapeHtml(s.label)}</span> <span class="meta">${s.count}</span></label>`;
 }
 // Sync every checkbox in a panel from its token set. This is what keeps
 // a cross-listed subcategory in sync: both of its checkboxes read the
@@ -910,10 +1110,16 @@ function syncGroupStates(panelEl) {
   panelEl.querySelectorAll('.panel-group[data-parent]').forEach((g) => {
     const pid = g.dataset.parent;
     const head = g.querySelector('.panel-group-head input[type=checkbox]');
-    if (head) head.checked = set.has(parentToken(pid));
-    g.classList.toggle('parent-active', set.has(parentToken(pid)));
+    const subs = parentSubs(pid);
+    const allSubsSelected = subs.length > 0 && subs.every((sub) => set.has(sub) || coveringParentIds(set, sub).length > 0);
+    const anySubSelected = subs.some((sub) => set.has(sub) || coveringParentIds(set, sub).length > 0);
+    if (head) {
+      head.checked = set.has(parentToken(pid)) || allSubsSelected;
+      head.indeterminate = !head.checked && anySubSelected;
+    }
+    g.classList.toggle('parent-active', set.has(parentToken(pid)) || anySubSelected);
     const boxes = [...g.querySelectorAll('.panel-row input[type=checkbox]')];
-    boxes.forEach((cb) => { cb.checked = set.has(cb.dataset.sub); });
+    boxes.forEach((cb) => { cb.checked = set.has(cb.dataset.sub) || coveringParentIds(set, cb.dataset.sub).length > 0; });
     if (set.has(parentToken(pid)) || boxes.some((cb) => cb.checked)) {
       expanded.add(pid);
       g.classList.remove('collapsed');
@@ -951,7 +1157,7 @@ function filterGenrePanel(panelEl, query) {
   // Live search (Update 58, word-based Update 76): case-insensitive;
   // EVERY query word must be a PREFIX of some word in the row's
   // searchable text (label / slug / aliases / parent name). Prefix, not
-  // raw substring — so "car" finds cars/car-racing/RC cars but not
+  // raw substring — so "car" finds cars/formula-1/RC cars but not
   // "skincare", and "rc" finds RC lanes but not "circle" or "circuits".
   // So "racing" finds every racing lane, "rc racing" finds only the RC
   // racing lanes, and "true crime" finds the True Crime parent and all
@@ -1006,28 +1212,54 @@ function buildGenresPanel(panelEl, listEl, searchEl, genresSet, onChange) {
     const anySel = genresSet.has(parentToken(g.id)) || g.subs.some((s) => genresSet.has(s.value));
     if (anySel) panelEl._expanded.add(g.id);
     const total = g.subs.reduce((n, s) => n + s.count, 0);
+    const headChecked = genresSet.has(parentToken(g.id)) || g.subs.every((s) => genresSet.has(s.value));
     return `<div class="panel-group${anySel ? '' : ' collapsed'}" data-parent="${escapeHtml(g.id)}">
       <div class="panel-group-head">
         <button type="button" class="group-toggle" aria-expanded="${anySel ? 'true' : 'false'}" aria-label="Show ${escapeHtml(g.label)} subcategories">${anySel ? '▾' : '▸'}</button>
-        <label class="group-check"><input type="checkbox" data-parent="${escapeHtml(g.id)}" ${genresSet.has(parentToken(g.id)) ? 'checked' : ''}> <span>${escapeHtml(g.label)}</span> <span class="meta">(${total})</span></label>
+        <label class="group-check"><input type="checkbox" data-parent="${escapeHtml(g.id)}" ${headChecked ? 'checked' : ''}> <span>${escapeHtml(g.label)}</span> <span class="meta">(${total})</span></label>
       </div>
       <div class="panel-rows">${g.subs.map((s) => genreRowHtml(s, g, genresSet)).join('')}</div>
     </div>`;
   }).join('');
   syncGroupStates(panelEl);
-  // Subcategory checkbox: toggles ONLY that subcategory token. The
-  // sync above re-checks the same slug under its other parent(s).
+  // Subcategory checkbox: checking adds that subcategory token (and
+  // collapses a parent to its token when all its subcategories end up
+  // selected). Unchecking a subcategory that is only selected via a
+  // parent token expands that parent into explicit tokens for all its
+  // OTHER subcategories, so the unchecked one stays out — that is how
+  // "select all, then deselect the ones you don't want" works.
   listEl.querySelectorAll('.panel-row input[type=checkbox]').forEach((cb) => cb.addEventListener('change', () => {
-    if (cb.checked) genresSet.add(cb.dataset.sub); else genresSet.delete(cb.dataset.sub);
+    const sub = cb.dataset.sub;
+    if (cb.checked) {
+      genresSet.add(sub);
+      for (const pid of subGenreParents(sub)) {
+        const subs = parentSubs(pid);
+        if (subs.length && subs.every((x) => genresSet.has(x))) { subs.forEach((x) => genresSet.delete(x)); genresSet.add(parentToken(pid)); }
+      }
+    } else {
+      for (const pid of coveringParentIds(genresSet, sub)) expandParentToken(genresSet, pid, sub);
+      genresSet.delete(sub);
+    }
     syncGroupStates(panelEl);
     onChange();
   }));
-  // Parent checkbox: toggles ONLY the parent token — never the
-  // children's slugs. Picking the parent still filters to everything
-  // under it (channelMatchesGenres / expandGenreTokens), and the
-  // parent auto-expands so the visitor sees what it covers.
+  // Parent checkbox: checking selects ALL its subcategories — stored
+  // as the single parent token (counted as 1), with every subcategory
+  // shown checked. Unchecking clears the parent and its subcategories,
+  // except subcategories still covered by another selected parent
+  // (cross-listed lanes). The parent auto-expands so the visitor sees
+  // what it covers and can deselect individual subcategories.
   listEl.querySelectorAll('.panel-group-head input[type=checkbox]').forEach((cb) => cb.addEventListener('change', () => {
-    if (cb.checked) genresSet.add(parentToken(cb.dataset.parent)); else genresSet.delete(parentToken(cb.dataset.parent));
+    const pid = cb.dataset.parent;
+    if (cb.checked) {
+      parentSubs(pid).forEach((sub) => genresSet.delete(sub));
+      genresSet.add(parentToken(pid));
+    } else {
+      genresSet.delete(parentToken(pid));
+      for (const sub of parentSubs(pid)) {
+        if (!coveringParentIds(genresSet, sub).length) genresSet.delete(sub);
+      }
+    }
     syncGroupStates(panelEl);
     onChange();
   }));
@@ -1071,11 +1303,25 @@ function buildFilterPanels() {
     sh.onchange = () => { feedShowShorts = sh.checked; syncToolbarLabels(); resetFeed(); };
   }
   buildSubsPanel($('shortsSubsList'), shortsSubs, () => { syncToolbarLabels(); shortsFiltersChanged(); });
+  // Shorts Graduated filter (2026-12-04, Justin): "Include graduated
+  // Shorts", off by default. Counts toward the Filters button total.
+  const sgrad = $('shortsGraduatedChk');
+  if (sgrad) {
+    sgrad.checked = shortsIncludeGraduated;
+    sgrad.onchange = () => { shortsIncludeGraduated = sgrad.checked; syncToolbarLabels(); shortsFiltersChanged(); };
+  }
   // Search results toolbar (Update 78): same Categories tree and the
   // same subscriber tiers (incl. under-1K), but the search page keeps
   // its own selections — changing them re-fetches the results in place.
   buildGenresPanel($('searchGenresPanel'), $('searchGenresList'), $('searchGenreSearch'), searchGenres, () => { syncSearchToolbarLabels(); refreshSearch(); });
   buildSubsPanel($('searchSubsList'), searchSubs, () => { syncSearchToolbarLabels(); refreshSearch(); });
+  // Search Graduated filter (2026-12-04, Justin): "Include graduated
+  // videos", off by default. Counts toward the Filters button total.
+  const searchGrad = $('searchGraduatedChk');
+  if (searchGrad) {
+    searchGrad.checked = searchIncludeGraduated;
+    searchGrad.onchange = () => { searchIncludeGraduated = searchGrad.checked; syncSearchToolbarLabels(); refreshSearch(); };
+  }
 }
 function syncPanelChecks() {
   // Re-check panel checkboxes from the state sets (used after a
@@ -1086,8 +1332,10 @@ function syncPanelChecks() {
   const grad = $('graduatedOnly'); if (grad) grad.checked = feedGraduatedOnly;
   const sh = $('showShortsChk'); if (sh) sh.checked = feedShowShorts;
   document.querySelectorAll('#shortsSubsList input[type=checkbox]').forEach((cb) => { cb.checked = shortsSubs.has(Number(cb.dataset.subs)); });
+  const sgrad = $('shortsGraduatedChk'); if (sgrad) sgrad.checked = shortsIncludeGraduated;
   document.querySelectorAll('#searchGenresList .panel-row input[type=checkbox]').forEach((cb) => { cb.checked = searchGenres.has(cb.dataset.sub); });
   document.querySelectorAll('#searchSubsList input[type=checkbox]').forEach((cb) => { cb.checked = searchSubs.has(Number(cb.dataset.subs)); });
+  const searchGrad = $('searchGraduatedChk'); if (searchGrad) searchGrad.checked = searchIncludeGraduated;
   document.querySelectorAll('.filter-panel').forEach((p) => syncGroupStates(p));
 }
 function syncToolbarLabels() {
@@ -1097,7 +1345,8 @@ function syncToolbarLabels() {
   const fCount = feedSubs.size + selectedLengths.length + (feedGraduatedOnly ? 1 : 0) + (feedShowShorts ? 1 : 0);
   $('filtersBtn').textContent = fCount ? `Filters (${fCount})` : 'Filters';
   $('shortsGenresBtn').textContent = shortsGenres.size ? `Categories (${shortsGenres.size})` : 'Categories'; // Update 74: user-facing "Genres" is now "Categories" on /shorts
-  $('shortsFiltersBtn').textContent = shortsSubs.size ? `Filters (${shortsSubs.size})` : 'Filters';
+  const sCount = shortsSubs.size + (shortsIncludeGraduated ? 1 : 0);
+  $('shortsFiltersBtn').textContent = sCount ? `Filters (${sCount})` : 'Filters';
   const anyFeed = feedGenres.size || feedSubs.size || selectedLengths.length || feedGraduatedOnly || feedShowShorts || ($('searchInput') && $('searchInput').value.trim());
   $('clearFiltersBtn').classList.toggle('hidden', !anyFeed);
 }
@@ -1155,11 +1404,17 @@ function buildFeatured() {
   }
   const vid = allVideos.find((v) => v.channelId === pick.channel_id);
   $('featured').classList.remove('hidden');
+  // Update 82: kept short on purpose — title + subs, the short blurb,
+  // then "Similar to X, Y (genre)" and nothing else. The why_similar
+  // paragraph and the "Watch first" line are gone: they repeated the
+  // blurb and made the card read like two descriptions stacked.
+  const similarLine = (pick.similar_to || []).length
+    ? `<p><strong>Similar to ${(pick.similar_to || []).map(escapeHtml).join(', ')}</strong> (${escapeHtml(subLabel(pick.sub_genre || ''))})</p>`
+    : `<p>(${escapeHtml(subLabel(pick.sub_genre || ''))})</p>`;
   $('featuredBody').innerHTML = `
     <h3>${escapeHtml(pick.name)} — ${fmtSubs(pick.subscribers)} subscribers ${graduatedBadgeHtml(pick)}</h3>
     <p>${escapeHtml(pick.blurb || pick.description || '')}</p>
-    <p><strong>Similar to ${(pick.similar_to || []).map(escapeHtml).join(', ')}</strong> (${escapeHtml(subLabel(pick.sub_genre || ''))}). ${escapeHtml(pick.why_similar || '')}</p>
-    <p><em>Watch first:</em> ${escapeHtml(pick.watch_first || '')}</p>
+    ${similarLine}
     <button class="chip" id="featuredWatch">▶ Watch the latest video</button>
     <button class="chip" id="featuredChannel">See the channel →</button>`;
   $('featuredWatch').onclick = () => { if (vid) navigate('/watch/' + vid.videoId); };
@@ -1182,6 +1437,11 @@ function lengthRangeBounds(range) {
 // selected (never guessed). No ranges selected = no length filtering.
 function lengthMatches(seconds, selected) {
   if (!selected || !selected.length) return true;
+  // Update 82: selecting ALL ranges is "Any length" — it covers every
+  // possible duration, so unknown-duration videos must not be hidden.
+  // (Before this, all-6 selected hid every unknown-duration video, and
+  // only 1 of 90 cached durations was known, so the feed showed 1 video.)
+  if (LENGTH_RANGES.every((r) => selected.includes(r))) return true;
   if (!seconds || seconds <= 0) return false;
   return selected.some((range) => {
     const b = lengthRangeBounds(range);
@@ -1283,37 +1543,101 @@ function feedQueryParams() {
   if (sortMode === 'top') q.set('sort', 'top');
   return q;
 }
+async function fetchFeedChunk() {
+  // One page fetch, no state changes — shared by the visible fetch
+  // (fetchFeedPage) and the background prefetch (prefetchFeedPage),
+  // so both ask the server for exactly the same page.
+  const q = feedQueryParams();
+  q.set('offset', String(feedOffset));
+  const r = await fetch('/api/videos?' + q.toString());
+  return r.json();
+}
+function appendFeedChunk(d) {
+  // Merge one fetched page into the accumulated feed lists and
+  // advance the offset — shared by the visible fetch and by
+  // consuming the buffer, so a buffered page lands identically to a
+  // freshly fetched one (same dedupe, status line, featured pick).
+  lastFeedPollAt = d.lastPollAt || lastFeedPollAt; // status line refreshes once channels land
+  const seen = new Set(allVideos.map((v) => v.videoId));
+  for (const v of (d.videos || [])) if (!seen.has(v.videoId)) { seen.add(v.videoId); allVideos.push(v); }
+  const known = new Set(feedVideos.map((v) => v.videoId));
+  for (const v of (d.videos || [])) if (!known.has(v.videoId)) feedVideos.push(v);
+  feedOffset += (d.videos || []).length;
+  feedHasMore = !!d.hasMore;
+  feedTotal = d.total || 0;
+  // Mobile-load fix: until the slim channel list lands, allChannels is
+  // empty — never flash a wrong "0 channels" count; refreshStatusLine
+  // fills the real count in once the slim list arrives (~1s later).
+  $('statusLine').textContent = `${feedTotal} videos${allChannels.length ? ' · ' + allChannels.length + ' channels' : ''} · updated ${d.lastPollAt ? timeAgo(d.lastPollAt) : 'just now'} · auto-updating in background`;
+  // Update 80: build the featured pick on EVERY successful feed
+  // fetch, not only on reset — the old `if (reset)` is why Justin
+  // saw it once on a reload and then never again (a plain load
+  // fetches page 1 with reset=false, and infinite-scroll pages
+  // never reset). Rebuilding here also covers Refresh Feed
+  // (resetFeed -> fetchFeedPage) and filter changes, so the pick
+  // never goes stale or disappears. It is cheap (in-memory sort)
+  // and idempotent — same day + same loaded videos = same pick.
+  buildFeatured();
+}
+async function prefetchFeedPage() {
+  // Background prefetch — keeps exactly ONE page buffered ahead.
+  // No-ops when a page is being rendered, a prefetch is already in
+  // flight, a buffer is already full, there is nothing more to load,
+  // or the feed is not the visible tab (no fetching for a hidden
+  // list). On failure the buffer simply stays empty and the sentinel
+  // fetch retries on scroll, exactly as before — a failed prefetch
+  // never hides itself as a fake end of feed.
+  if (feedLoading || feedBuffering || feedBuffered || !feedHasMore) return;
+  if (activeTab !== 'videos' || $('feedView').classList.contains('hidden')) return;
+  feedBuffering = true;
+  const gen = feedPrefetchGen;
+  const offsetAtFetch = feedOffset; // a reset/filter change mid-flight makes this chunk stale
+  try {
+    const d = await fetchFeedChunk();
+    if (gen !== feedPrefetchGen || offsetAtFetch !== feedOffset) return; // dropped: stale page, never appended
+    feedBuffered = d;
+    // Preload the buffered chunk's thumbnails into the browser cache
+    // so its cards appear instantly when rendered, not after image
+    // fetches. The in-feed ads need no fetch of their own — they are
+    // plain placeholder HTML rendered by insertInFeedAds() as part of
+    // the same card list, so buffering the video chunk covers them.
+    for (const v of (d.videos || [])) if (v.thumbnail) { const img = new Image(); img.src = v.thumbnail; }
+  } catch (e) { /* no buffer — the sentinel fetch retries on scroll */ }
+  // Only the current generation clears the flag: a reset while this
+  // prefetch was in flight may already have started a replacement
+  // prefetch, and clearing its flag would allow a duplicate fetch.
+  if (gen === feedPrefetchGen) feedBuffering = false;
+}
 async function fetchFeedPage({ reset = false } = {}) {
   if (feedLoading) return;
-  if (reset) { feedVideos = []; feedOffset = 0; feedHasMore = true; feedTotal = 0; }
+  if (reset) { feedVideos = []; feedOffset = 0; feedHasMore = true; feedTotal = 0; feedBuffered = null; feedBuffering = false; feedPrefetchGen++;
+    // Update 96: any reset wipes the previous NEW batch — a filter /
+    // sort change, or a fresh load, ends that batch. refreshFeedInPlace
+    // recomputes the set from the fresh page 1 right after its reset,
+    // so clearing here never loses the batch it is about to tag.
+    feedNewVideoIds.clear(); }
   if (!feedHasMore) { renderFeed(); return; }
+  // Buffered page ready: render it immediately — no fetch wait, no
+  // ~1s gap at the end of the list — then refill the buffer in the
+  // background so we stay one page ahead.
+  if (feedBuffered) {
+    const d = feedBuffered; feedBuffered = null;
+    appendFeedChunk(d);
+    renderFeed();
+    prefetchFeedPage();
+    return;
+  }
   feedLoading = true;
   renderFeedState();
   try {
-    const q = feedQueryParams();
-    q.set('offset', String(feedOffset));
-    const r = await fetch('/api/videos?' + q.toString());
-    const d = await r.json();
-    const seen = new Set(allVideos.map((v) => v.videoId));
-    for (const v of (d.videos || [])) if (!seen.has(v.videoId)) { seen.add(v.videoId); allVideos.push(v); }
-    const known = new Set(feedVideos.map((v) => v.videoId));
-    for (const v of (d.videos || [])) if (!known.has(v.videoId)) feedVideos.push(v);
-    feedOffset += (d.videos || []).length;
-    feedHasMore = !!d.hasMore;
-    feedTotal = d.total || 0;
-    $('statusLine').textContent = `${feedTotal} videos · ${allChannels.length} channels · updated ${d.lastPollAt ? timeAgo(d.lastPollAt) : 'just now'} · auto-updating in background`;
-    // Update 80: build the featured pick on EVERY successful feed
-    // fetch, not only on reset — the old `if (reset)` is why Justin
-    // saw it once on a reload and then never again (a plain load
-    // fetches page 1 with reset=false, and infinite-scroll pages
-    // never reset). Rebuilding here also covers Refresh Feed
-    // (resetFeed -> fetchFeedPage) and filter changes, so the pick
-    // never goes stale or disappears. It is cheap (in-memory sort)
-    // and idempotent — same day + same loaded videos = same pick.
-    buildFeatured();
+    appendFeedChunk(await fetchFeedChunk());
   } catch (e) { /* feed keeps what it has; the sentinel retries on scroll */ }
   feedLoading = false;
   renderFeed();
+  // Refill the buffer right away: the next 30 start loading while the
+  // viewer is still near the top of the page just rendered, so the
+  // buffer is (almost) always full before the sentinel is reached.
+  prefetchFeedPage();
 }
 function resetFeed() {
   // Any filter/sort change resets pagination to page 1 — for the video
@@ -1336,11 +1660,17 @@ function renderFeed() {
   $('emptyMsg').textContent = sortMode === 'top' && list.length === 0
     ? 'No videos have 10+ votes yet — be the first to rate one on its watch page.'
     : 'No videos match those filters yet — try widening the subscriber filter or a different category.';
-  $('videoGrid').innerHTML = insertInFeedAds(list.map(videoCard)).join('');
+  $('videoGrid').innerHTML = insertInFeedAds(list.map((v) => videoCard(v, { showNew: true }))).join('');
   document.querySelectorAll('#videoGrid .card').forEach((el) => { if (!el.dataset.id) return; el.onclick = (e) => { if (e.target.closest('.desc-toggle')) return; const cl = e.target.closest('.channel-link'); if (cl) { e.preventDefault(); navigate('/channel/' + cl.dataset.channel); return; } navigate('/watch/' + el.dataset.id); }; });
   attachCardRatings();
   renderFeedState();
   syncFeedWide();
+  // Update 94 (third fix): keep the one-page buffer topped up after
+  // every render — this also covers switching back to the videos tab,
+  // where the sentinel may not re-fire. The prefetch itself no-ops
+  // while a fetch is in flight, while a buffer is full, or while the
+  // feed is hidden.
+  prefetchFeedPage();
   if (!list.length && feedHasMore && !feedLoading) fetchFeedPage();
 }
 // server's isShort flag (duration ≤120s at fetch time, #shorts tag, or
@@ -1374,13 +1704,22 @@ function watchMetaLine(v) {
     + (v.viewCount != null ? ' · ' + fmtViews(v.viewCount) : '');
 }
 
-function videoCard(v) {
+// Update 83: feed cards carry NO description preview — title, channel,
+// date/views, rating and genre badges only. The full description still
+// lives on the watch page ("Actual video description" / "About {channel}"),
+// so nothing is lost, and dropping the preview + Show more button frees
+// ~60-80px per card, making the thumbnail a much bigger share of it.
+function videoCard(v, opts) {
+  // Update 96: opts.showNew is true ONLY for the main-feed render
+  // (renderFeed). Channel pages, search results, watch-page related
+  // cards and /shorts all call videoCard() without it, so the NEW
+  // badge can never appear there — main feed only, by construction.
+  const isNew = !!(opts && opts.showNew && feedNewVideoIds.has(v.videoId));
   return `<article class="card" data-id="${v.videoId}">
     <div class="thumb-wrap"><img class="thumb" loading="lazy" src="${v.thumbnail}" alt="">${looksLikeShort(v) ? `<span class="short-badge">⚡ Short</span>` : ''}${v.durationSeconds ? `<span class="duration-badge">${fmtDuration(v.durationSeconds)}</span>` : ''}</div>
-    <div class="card-body"><h3>${escapeHtml(v.title)}</h3>
+    <div class="card-body"><h3>${escapeHtml(v.title)}${isNew ? ` <span class="new-badge">NEW</span>` : ''}</h3>
     <p class="meta"><a href="/channel/${v.channelId}" class="channel-link" data-channel="${v.channelId}">${escapeHtml(v.channelName)}</a> · ${fmtSubs(v.subscribers)} subs ${graduatedBadgeHtml(channelById(v.channelId))}</p>
     <p class="meta video-meta">${cardMetaLine(v)}</p>
-    ${expandableDescHtml(v)}
     <p class="meta rating-line" data-rating-for="video:${v.videoId}"></p>
     ${(v.genres || []).map((g) => `<span class="badge">${escapeHtml(g)}</span>`).join('')}</div>
   </article>`;
@@ -1427,6 +1766,11 @@ function filteredChannelList() {
 function renderChannels() {
   // Chunked rendering (Update 64): 30 channel cards at a time, more as
   // the user scrolls — the full 348-card list is never rendered at once.
+  // Mobile-load fix: channel cards need the full records (blurb,
+  // Similar to, Watch first) — if only the slim list has landed so far,
+  // kick off the background full fetch; mergeFullChannels re-renders
+  // this tab when it lands.
+  ensureFullChannels();
   const list = filteredChannelList();
   const shown = list.slice(0, Math.max(channelsShown, FEED_PAGE_SIZE));
   channelsShown = shown.length;
@@ -1461,12 +1805,38 @@ async function showWatch(videoId) {
   }
   if (!v) { navigate('/'); return; }
   if (!ch) ch = allChannels.find((c) => c.channel_id === v.channelId);
-  $('player').src = `https://www.youtube.com/embed/${videoId}`;
+  setPlayerSrc(`https://www.youtube.com/embed/${videoId}`);
   $('watchTitle').textContent = v.title;
   currentWatch = v;
   $('watchChannel').innerHTML = `${escapeHtml(v.channelName)} · ${fmtSubs(v.subscribers)} subscribers ${graduatedBadgeHtml(ch)}`;
   $('watchDate').textContent = watchMetaLine(v);
   $('watchLink').href = v.link;
+  fillWatchAbout(v);
+  // Related videos: same channel first, then other channels in the same
+  // specific sub-genre. Clicking one navigates to its own watch page.
+  const sameChannel = allVideos.filter((x) => x.channelId === v.channelId && x.videoId !== videoId).slice(0, 6);
+  const sameGenre = ch ? allVideos.filter((x) => x.channelId !== v.channelId && allSubGenres(allChannels.find((c) => c.channel_id === x.channelId) || {}).some((g) => allSubGenres(ch).includes(g))).slice(0, 6) : [];
+  $('relatedSameChannel').innerHTML = sameChannel.length ? sameChannel.map(videoCard).join('') : '<p class="empty">No other videos from this channel cached yet.</p>';
+  $('relatedSameGenre').innerHTML = sameGenre.length ? sameGenre.map(videoCard).join('') : '<p class="empty">No other videos in this category cached yet.</p>';
+  document.querySelectorAll('#related .card').forEach((el) => el.onclick = (e) => { if (e.target.closest('.desc-toggle')) return; const cl = e.target.closest('.channel-link'); if (cl) { e.preventDefault(); navigate('/channel/' + cl.dataset.channel); return; } navigate('/watch/' + el.dataset.id); });
+  attachCardRatings();
+  mountRating($('watchRating'), 'video', videoId, 'Rate this video:');
+  if (ch) mountRating($('watchChannelRating'), 'channel', ch.channel_id, `Rate ${ch.name}:`);
+  // Mobile-load fix (2026-12-04): if only the slim channel list has
+  // landed, the about box above was filled from it (no Similar to /
+  // why_similar yet). Re-fill it when the full records land, if the
+  // visitor is still on this video.
+  ensureFullChannels().then(() => { if (currentWatch && currentWatch.videoId === videoId) fillWatchAbout(currentWatch); });
+  showSection('watchView');
+}
+// Mobile-load fix (2026-12-04): fills the watch page's "Similar to" box
+// and its exactly ONE description block (Update 71 — the video's own
+// description under "Actual video description", or the channel blurb
+// once under "About {channel}" when there is none) from the CURRENT
+// channel record, so a re-fill after the full records land picks up the
+// blurb / Similar to / why_similar that the slim record lacks.
+function fillWatchAbout(v) {
+  const ch = channelById(v.channelId) || null;
   // Prominent "Similar to" box under the player — a core feature, not a tooltip.
   // Manual curation from channels.json (sub_genre + similar_to + why_similar);
   // RSS does not provide genre or similar-to.
@@ -1480,21 +1850,7 @@ async function showWatch(videoId) {
     <p>${escapeHtml(ch.why_similar || '')}</p>
     <p><em>Watch first:</em> ${escapeHtml(ch.watch_first || '')}</p>
     <p class="meta">${escapeHtml(ch.name)} · ${escapeHtml(ch.handle || '')} · ${fmtSubs(ch.subscribers)} subscribers ${graduatedBadgeHtml(ch)} (checked ${escapeHtml(ch.subscribers_checked || '2026-12-03')}) · ${(ch.genres || []).map(escapeHtml).join(', ')}</p>` : '';
-  // Related videos: same channel first, then other channels in the same
-  // specific sub-genre. Clicking one navigates to its own watch page.
-  const sameChannel = allVideos.filter((x) => x.channelId === v.channelId && x.videoId !== videoId).slice(0, 6);
-  const sameGenre = ch ? allVideos.filter((x) => x.channelId !== v.channelId && allSubGenres(allChannels.find((c) => c.channel_id === x.channelId) || {}).some((g) => allSubGenres(ch).includes(g))).slice(0, 6) : [];
-  $('relatedSameChannel').innerHTML = sameChannel.length ? sameChannel.map(videoCard).join('') : '<p class="empty">No other videos from this channel cached yet.</p>';
-  $('relatedSameGenre').innerHTML = sameGenre.length ? sameGenre.map(videoCard).join('') : '<p class="empty">No other videos in this category cached yet.</p>';
-  document.querySelectorAll('#related .card').forEach((el) => el.onclick = (e) => { if (e.target.closest('.desc-toggle')) return; const cl = e.target.closest('.channel-link'); if (cl) { e.preventDefault(); navigate('/channel/' + cl.dataset.channel); return; } navigate('/watch/' + el.dataset.id); });
-  attachCardRatings();
-  // Update 71: exactly ONE description block (see watchDescHtml) — the
-  // video's own description under "Actual video description", or the
-  // channel blurb once under "About {channel}" when there is none.
   $('watchDesc').innerHTML = watchDescHtml(v, ch);
-  mountRating($('watchRating'), 'video', videoId, 'Rate this video:');
-  if (ch) mountRating($('watchChannelRating'), 'channel', ch.channel_id, `Rate ${ch.name}:`);
-  showSection('watchView');
 }
 async function fetchChannelPage({ reset = false } = {}) {
   if (channelLoading || !currentChannelId) return;
@@ -1534,9 +1890,10 @@ function renderChannelVideos() {
   const end = $('channelEnd'); if (end) end.classList.toggle('hidden', channelLoading || channelHasMore || !list.length);
   const sen = $('channelSentinel'); if (sen) sen.classList.toggle('hidden', !channelHasMore);
 }
-async function showChannel(channelId) {
-  const ch = allChannels.find((c) => c.channel_id === channelId); if (!ch) { navigate('/'); return; }
-  currentChannelId = channelId;
+// Mobile-load fix (2026-12-04): the channel header (blurb, Similar to,
+// Watch first) is filled from the CURRENT channel record, so it can be
+// re-rendered when the full records land after a slim first paint.
+function renderChannelHeader(ch) {
   $('channelHeader').innerHTML = `
     <h1>${escapeHtml(ch.name)}</h1>
     <p class="meta">${escapeHtml(ch.handle || '')} · ${fmtSubs(ch.subscribers)} subscribers ${graduatedBadgeHtml(ch)} (checked ${escapeHtml(ch.subscribers_checked || '2026-12-03')}) · ${escapeHtml(subLabel(ch.sub_genre || ''))}${alsoLanesHtml(ch)}</p>
@@ -1547,6 +1904,15 @@ async function showChannel(channelId) {
     <p><a href="https://www.youtube.com/channel/${ch.channel_id}" target="_blank" rel="noopener">Channel on YouTube ↗</a></p>
     <p class="meta">Videos come from this channel’s public RSS feed, which only returns the latest 15 — older videos appear here only after an optional backfill (see README).</p>`;
   mountRating($('channelRating'), 'channel', ch.channel_id, `Rate ${ch.name}:`);
+}
+async function showChannel(channelId) {
+  const ch = allChannels.find((c) => c.channel_id === channelId); if (!ch) { navigate('/'); return; }
+  currentChannelId = channelId;
+  renderChannelHeader(ch);
+  // Mobile-load fix: if only the slim list has landed, the header above
+  // is missing its blurb / Similar to. Re-render it when the full
+  // records land, if the visitor is still on this channel.
+  ensureFullChannels().then(() => { if (currentChannelId === channelId) { const full = channelById(channelId); if (full) renderChannelHeader(full); } });
   // Paged (Update 64): 15 videos max per channel from RSS, so this is
   // normally a single page — the pager still applies for backfilled
   // channels with more videos.
@@ -1571,6 +1937,233 @@ const SHORTS_SEEN_AFTER_MS = 3000; // ~3 seconds actually watched counts as seen
 let shortsList = [], currentShortIndex = 0, shortsReplay = false;
 let shortsTimer = null, shortsSeenTimer = null, shortsScrollTimer = null, shortsWheelLock = 0, shortsFlushTimer = null;
 let shortsPendingSeen = new Set(); // seen IDs waiting to be POSTed to the server
+
+// ---------- Shorts sound persistence (Update 94, 2026-12-04) ----------
+// Justin's report: every new Short started muted, even after he had
+// unmuted the previous one. Root cause: shortItemHtml hardcoded
+// mute=1 in every embed URL, there was no SmallTube sound state, and
+// unmuting only lived inside that one iframe's own player — the next
+// Short is a brand-new embed, so it started muted again.
+// Fix: a persisted preference (localStorage, survives visits) +
+// the YouTube IFrame API so the active player can be unmuted on
+// activation. Default stays MUTED on first visit: browsers block
+// autoplay-with-sound before any user interaction, so a sound-on
+// first Short would be blocked / not autoplay at all. Once the user
+// turns sound on (SmallTube toggle, or YouTube's own in-player mute
+// button — detected by polling, see below), every Short after that
+// loads unmuted and stays unmuted.
+const SHORTS_SOUND_KEY = 'smalltube-shorts-sound';
+let shortsSoundOn = false;
+try { shortsSoundOn = localStorage.getItem(SHORTS_SOUND_KEY) === 'on'; } catch (e) { /* storage blocked — session-only, defaults muted */ }
+function shortsEmbedUrl(videoId, autoplay, forceMute) {
+  // Update 94 (second fix): autoplay is a parameter, not always 1.
+  // Only the ACTIVE Short gets autoplay=1; neighbours are preloaded
+  // PAUSED (autoplay=0) so the next Short does not play ~4-5s of
+  // itself before the viewer scrolls to it. Activation (below) starts
+  // the video from 0 via the IFrame API, or by rewriting the src to
+  // the autoplay=1 URL when no API player exists yet.
+  // Update 95: forceMute (third arg) forces mute=1 regardless of the
+  // stored sound preference — used when STOPPING a Short, so no
+  // deactivated Short is ever left unmuted.
+  const mute = (forceMute || !shortsSoundOn) ? 1 : 0;
+  return `https://www.youtube.com/embed/${videoId}?autoplay=${autoplay === false ? 0 : 1}&mute=${mute}&playsinline=1&enablejsapi=1`;
+}
+function syncShortsSoundBtn() {
+  const btn = $('shortsSoundBtn');
+  if (!btn) return;
+  btn.textContent = shortsSoundOn ? '🔊 Sound on' : '🔇 Muted';
+  btn.setAttribute('aria-label', shortsSoundOn ? 'Mute Shorts sound' : 'Unmute Shorts sound');
+  btn.title = shortsSoundOn ? 'Sound on — tap to mute all Shorts' : 'Muted — tap for sound on all Shorts';
+}
+function setShortsSoundPref(on, opts) {
+  shortsSoundOn = !!on;
+  try { localStorage.setItem(SHORTS_SOUND_KEY, shortsSoundOn ? 'on' : 'off'); } catch (e) { /* storage blocked — session-only */ }
+  syncShortsSoundBtn();
+  if (!opts || opts.apply !== false) applyShortsSoundToActive();
+}
+function activeShortsIframe() {
+  const items = document.querySelectorAll('#shortsFeed .short-item');
+  const el = items[currentShortIndex];
+  return el ? el.querySelector('iframe') : null;
+}
+function applyShortsSoundToActive() {
+  // Apply the stored preference to the CURRENT Short immediately.
+  // Preferred path: the IFrame API player (no restart). Fallback: if
+  // no API player exists for this iframe yet (API still loading /
+  // blocked), rewrite the iframe src with the right mute flag — that
+  // restarts the current Short, but guarantees the sound state.
+  const fr = activeShortsIframe();
+  if (!fr || !shortsIframeSrc(fr)) return;
+  const v = shortsList[currentShortIndex];
+  const p = v ? shortsPlayers.get(v.videoId) : null;
+  if (p) {
+    try { if (shortsSoundOn) { p.unMute(); p.playVideo(); } else p.mute(); } catch (e) { /* player not ready yet — onReady retries */ }
+    return;
+  }
+  const want = `mute=${shortsSoundOn ? 0 : 1}`;
+  if (!shortsIframeSrc(fr).includes(want)) setShortsIframeSrc(fr, shortsEmbedUrl(v.videoId));
+}
+function toggleShortsSound() { setShortsSoundPref(!shortsSoundOn); }
+// ---------- Shorts no-early-play (Update 94, second fix) ----------
+// Neighbours are preloaded PAUSED (autoplay=0) — the video data loads
+// so scrolling feels instant, but nothing plays before the viewer
+// arrives. These two helpers are the only places a Short starts or
+// stops: activation seeks to 0 and plays (with the remembered sound
+// state), deactivation pauses and rewinds to 0 so a scroll back also
+// starts from the beginning.
+// Update 95 (overlapping audio): deactivation was not guaranteed. The
+// Update 94 pauseShortsNeighbour only called p.pauseVideo() when an
+// API player existed, swallowed any failure with no fallback, and
+// never muted — a player that is not ready yet (or a stale player left
+// in the map after the feed was rebuilt) made the pause a silent
+// no-op, so the old Short kept playing its audio under the new one.
+// Now the stop is pause AND mute, each call guarded separately, with
+// a guaranteed src-rewrite fallback, and setActiveShort stops the
+// previous Short BEFORE activating the new one.
+function activateCurrentShort() {
+  const v = shortsList[currentShortIndex];
+  if (!v) return;
+  const fr = activeShortsIframe();
+  if (!fr || !shortsIframeSrc(fr)) return;
+  const p = shortsPlayers.get(v.videoId);
+  if (p) {
+    try { p.seekTo(0, true); if (shortsSoundOn) p.unMute(); p.playVideo(); } catch (e) { /* player not ready — onReady handles it */ }
+    return;
+  }
+  // No API player yet (API still loading / blocked): if this iframe
+  // was preloaded paused, rewrite its src to the autoplay=1 URL so
+  // it starts from 0 now. If it already has autoplay=1, nothing to do.
+  const src = shortsIframeSrc(fr);
+  if (src && src.includes('autoplay=0')) setShortsIframeSrc(fr, shortsEmbedUrl(v.videoId, true));
+}
+function pauseShortsNeighbour(fr, videoId) {
+  // A Short that stops being active must STOP — pause AND mute — and
+  // rewind to 0, so returning to it starts from the beginning. Only
+  // ever ONE Short may be playing audio at a time.
+  // Update 95: the stop must be guaranteed even when the API cannot
+  // do it. A READY player is paused, muted and rewound, each call
+  // guarded separately so one failing call does not skip the others;
+  // if pause or mute fails, fall through to the guaranteed stop. A
+  // player that is not ready yet, or a stale one, is never trusted:
+  // drop the map entry and reload the frame PAUSED and MUTED, which
+  // cannot keep playing. The neighbour preload is untouched — the
+  // iframe stays loaded and paused, and scrolling back re-activates
+  // it from 0. Deliberately NOT destroyShortsPlayer() on this path:
+  // destroy() removes the iframe element itself, and this neighbour's
+  // iframe must survive for the preload and for scrolling back.
+  const p = shortsPlayers.get(videoId);
+  if (p && shortsPlayersReady.has(videoId)) {
+    let stopped = true;
+    try { p.pauseVideo(); } catch (e) { stopped = false; }
+    try { p.mute(); } catch (e) { stopped = false; }
+    try { p.seekTo(0, true); } catch (e) { /* rewind is cosmetic — a paused, muted Short makes no sound */ }
+    if (stopped) return;
+    // A ready player that would not pause/mute: fall through to the
+    // guaranteed stop below.
+  }
+  // No player, not-ready player, or stale player: drop the map entry
+  // (a stale player must never again be handed out for this iframe —
+  // ensureShortsPlayer rebuilds it from the live iframe on next use)
+  // and reload the frame paused and muted.
+  if (p) shortsPlayers.delete(videoId);
+  shortsPlayersReady.delete(videoId);
+  const src = shortsIframeSrc(fr);
+  if (src && (src.includes('autoplay=1') || !src.includes('mute=1'))) setShortsIframeSrc(fr, shortsEmbedUrl(videoId, false, true));
+}
+// YouTube IFrame API (Shorts only — the watch page keeps its plain
+// embed, untouched). Loaded lazily on first /shorts visit so the main
+// feed pays nothing for it. If it fails to load (offline/blocked),
+// the mute=0/1 URL parameter still carries the preference for every
+// newly loaded Short; only the in-player-unmute detection is lost.
+let shortsYTReady = false, shortsYTLoading = false;
+const shortsPlayers = new Map(); // videoId -> YT.Player for loaded Shorts iframes
+// Update 95: videoIds whose API player has fired onReady. A player
+// that has not fired onReady yet (or a stale one wrapping a detached
+// iframe) must never be trusted to pause/mute — API calls on it are
+// silent no-ops, which is how the old Short's audio kept playing.
+const shortsPlayersReady = new Set();
+function loadShortsYTAPI() {
+  if (window.YT && window.YT.Player) { shortsYTReady = true; return; }
+  if (shortsYTLoading) return;
+  shortsYTLoading = true;
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  s.async = true;
+  s.onerror = () => { shortsYTLoading = false; };
+  document.head.appendChild(s);
+}
+window.onYouTubeIframeAPIReady = function () {
+  shortsYTReady = true;
+  // Players for iframes already loaded (e.g. the active Short) get
+  // created now; later activations create theirs in setActiveShort.
+  document.querySelectorAll('#shortsFeed .short-item iframe').forEach((fr) => {
+    const item = fr.closest('.short-item');
+    if (item) ensureShortsPlayer(fr, item.dataset.id);
+  });
+};
+function ensureShortsPlayer(fr, videoId) {
+  if (!videoId || !shortsYTReady || !window.YT || !window.YT.Player) return null;
+  const existing = shortsPlayers.get(videoId);
+  if (existing) {
+    // Update 95: a map entry is only valid while it still wraps THIS
+    // iframe. A cold re-visit / filter change rebuilds #shortsFeed
+    // (innerHTML = ''), which detaches the old iframes — handing the
+    // stale player back here made both activation (playVideo on a
+    // detached player) and deactivation (pauseVideo on a detached
+    // player) silent no-ops, so the old Short's audio kept playing
+    // under the new one. getIframe() is the check; a stale entry is
+    // dropped and a fresh player is built from the live iframe.
+    let live = false;
+    try { live = existing.getIframe() === fr; } catch (e) { live = false; }
+    if (live) return existing;
+    shortsPlayers.delete(videoId);
+    shortsPlayersReady.delete(videoId);
+  }
+  if (!shortsIframeSrc(fr)) return null;
+  try {
+    const p = new window.YT.Player(fr, { videoId, events: {
+      // Update 94 (second fix): onReady only starts the video if this
+      // Short is STILL the active one — a neighbour's player becoming
+      // ready after the viewer scrolled past must not start it
+      // playing off-screen. Activation seeks to 0 first, so a
+      // preloaded Short always starts from the beginning.
+      // Update 95: onReady also marks the player ready, so pause /
+      // mute calls on it can be trusted (see pauseShortsNeighbour).
+      onReady: () => { shortsPlayersReady.add(videoId); if (shortsList[currentShortIndex] && shortsList[currentShortIndex].videoId === videoId) { try { p.seekTo(0, true); if (shortsSoundOn) p.unMute(); p.playVideo(); } catch (e) { /* retry via activation below */ } } },
+      onStateChange: (ev) => { if (shortsSoundOn && shortsList[currentShortIndex] && shortsList[currentShortIndex].videoId === videoId && ev.data === window.YT.PlayerState.PLAYING) { try { if (p.isMuted()) p.unMute(); } catch (e) { /* ignore */ } } },
+    } });
+    shortsPlayers.set(videoId, p);
+    return p;
+  } catch (e) { return null; }
+}
+function destroyShortsPlayer(videoId) {
+  const p = shortsPlayers.get(videoId);
+  if (!p) return;
+  shortsPlayers.delete(videoId);
+  shortsPlayersReady.delete(videoId); // Update 95: readiness dies with the player
+  try { p.destroy(); } catch (e) { /* iframe already gone */ }
+}
+// In-player unmute detection: the YouTube IFrame API has no volume
+// event, so poll the active player ~1s while on /shorts. One-way
+// only — an unmuted player flips the stored preference ON (the user
+// unmuted inside YouTube's own controls, so the next Short should
+// have sound too). A muted player never flips it OFF here: a muted
+// autoplay is also what a browser-blocked sound-on load looks like,
+// and flipping off on that would silently undo the user's choice.
+// Turning sound off is done with the SmallTube toggle, which mutes
+// the active player immediately.
+let shortsSoundPollTimer = null;
+function startShortsSoundPoll() {
+  if (shortsSoundPollTimer) return;
+  shortsSoundPollTimer = setInterval(() => {
+    if ($('shortsView').classList.contains('hidden')) return;
+    const v = shortsList[currentShortIndex];
+    const p = v ? shortsPlayers.get(v.videoId) : null;
+    if (!p) return;
+    try { if (!shortsSoundOn && !p.isMuted()) setShortsSoundPref(true, { apply: false }); } catch (e) { /* player not ready */ }
+  }, 1000);
+}
+function stopShortsSoundPoll() { if (shortsSoundPollTimer) { clearInterval(shortsSoundPollTimer); shortsSoundPollTimer = null; } }
 
 function loadSeenLocal() {
   try { return new Set(JSON.parse(localStorage.getItem(SHORTS_SEEN_KEY) || '[]')); }
@@ -1628,12 +2221,23 @@ async function resetSeenList() {
 function shortItemHtml(v) {
   const ch = channelById(v.channelId) || {};
   return `<article class="short-item" data-id="${v.videoId}">
-    <div class="short-player"><iframe data-src="https://www.youtube.com/embed/${v.videoId}?autoplay=1&amp;mute=1&amp;playsinline=1" src="" title="${escapeHtml(v.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"></iframe></div>
+    <div class="short-player"><iframe data-src="${shortsEmbedUrl(v.videoId, false).replace(/&/g, '&amp;')}" src="" title="${escapeHtml(v.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"></iframe></div>
+    <!-- Update 94: enablejsapi=1 is now on the embed URL (see
+         shortsEmbedUrl) so the IFrame API can unmute the active
+         player when the stored sound preference is on. The mute flag
+         in the URL follows that preference at render time; players
+         already rendered get the current flag when setActiveShort
+         assigns their src (it rebuilds the URL, it does not trust the
+         stale data-src). The data-src here is the PAUSED preload
+         (autoplay=0) — setActiveShort gives the active Short the
+         autoplay=1 URL instead; see the second Update 94 fix. -->
     <!-- Update 77: NO allowfullscreen on Shorts iframes — YouTube's own
          fullscreen button traps the video and breaks scrolling to the
-         next Short. Fullscreen is SmallTube's own .shorts-full class
-         (see toggleShortsFullscreen below). The watch page keeps
-         allowfullscreen; only Shorts drops it. -->
+         next Short. Update 95: native fullscreen is now on #shortsWrap
+         (the container), NOT on the iframe — see
+         toggleShortsFullscreen below — so the iframes still carry no
+         allowfullscreen and YouTube can never take over. The watch page
+         keeps allowfullscreen; only Shorts drops it. -->
     <div class="short-info">
       <h3>${escapeHtml(v.title)}</h3>
       <p class="meta"><a href="/channel/${v.channelId}" class="channel-link" data-channel="${v.channelId}">${escapeHtml(v.channelName)}</a> · ${fmtSubs(v.subscribers)} subs</p>
@@ -1659,7 +2263,7 @@ let shortsCacheKey = '';
 let shortsCacheAt = 0;
 const SHORTS_CACHE_TTL_MS = 10 * 60 * 1000;
 function shortsCacheKeyFor() {
-  return [...shortsGenres].sort().join(',') + '|' + [...shortsSubs].sort((a, b) => a - b).join(',') + '|' + (shortsReplay ? 'replay' : 'unseen');
+  return [...shortsGenres].sort().join(',') + '|' + [...shortsSubs].sort((a, b) => a - b).join(',') + '|' + (shortsReplay ? 'replay' : 'unseen') + '|' + (shortsIncludeGraduated ? 'grad' : 'nograd');
 }
 function pruneSeenFromShortsCache() {
   // Drop Shorts marked seen since the list was loaded, using the LOCAL
@@ -1679,6 +2283,7 @@ function pruneSeenFromShortsCache() {
     if (!seen.has(el.dataset.id)) return;
     removedAny = true;
     if (i < currentShortIndex) removedBefore++;
+    destroyShortsPlayer(el.dataset.id); // Update 95: no stale player for a removed item
     el.remove();
   });
   if (!removedAny) return true;
@@ -1688,6 +2293,12 @@ function pruneSeenFromShortsCache() {
 }
 async function showShorts() {
   showSection('shortsView');
+  // Update 94: Shorts sound — load the IFrame API (once), show the
+  // stored sound state on the toggle, and start the in-player
+  // unmute poll for this visit.
+  loadShortsYTAPI();
+  syncShortsSoundBtn();
+  startShortsSoundPoll();
   // Genre + subs filter state lives in the URL (Update 40) so a filtered
   // /shorts view can be shared/linked: /shorts?genre=a,b&subs=10000,50000.
   // Legacy ?maxSubs= (single cap) is still parsed.
@@ -1698,6 +2309,7 @@ async function showShorts() {
   [...(params.get('genre') || '').split(','), ...(params.get('genres') || '').split(',')].map((s) => s.trim()).filter(Boolean).forEach((g) => shortsGenres.add(normaliseGenreToken(g)));
   shortsSubs.clear();
   (params.get('subs') || '').split(',').map((s) => Number(s)).filter((n) => SUBS_OPTIONS.includes(n)).forEach((n) => shortsSubs.add(n));
+  shortsIncludeGraduated = params.get('graduated') === '1';
   const legacyMax = Number(params.get('maxSubs') || '');
   if (SUBS_OPTIONS.includes(legacyMax)) shortsSubs.add(legacyMax);
   syncPanelChecks(); syncToolbarLabels();
@@ -1734,6 +2346,11 @@ async function showShorts() {
   // Chunked load (Update 64): first 50 Shorts now, more appended as the
   // viewer swipes near the end (fetchShortsPage, triggered in
   // setActiveShort). The feed element is cleared for a fresh visit.
+  // Update 95: destroy every API player BEFORE wiping the feed DOM —
+  // otherwise the map keeps stale players wrapping detached iframes,
+  // and ensureShortsPlayer would hand them back for the rebuilt items
+  // (see the getIframe() guard there).
+  [...shortsPlayers.keys()].forEach(destroyShortsPlayer);
   shortsList = [];
   shortsOffset = 0;
   shortsHasMore = true;
@@ -1763,6 +2380,7 @@ async function fetchShortsPage() {
   if (expandedShorts.length === 1) q.set('genre', expandedShorts[0]);
   if (expandedShorts.length > 1) q.set('genres', expandedShorts.join(','));
   if (shortsSubs.size) q.set('maxSubs', String(Math.max(...shortsSubs)));
+  if (shortsIncludeGraduated) q.set('graduated', '1');
   if (shortsReplay) q.set('includeSeen', '1');
   q.set('limit', '50');
   q.set('offset', String(shortsOffset));
@@ -1804,9 +2422,11 @@ async function fetchShortsPage() {
     // the viewer is on the first Short: later pages must not re-arm the
     // (long since scrolled-past) first item's iframe. setActiveShort
     // below would set it too, but only after the ratings fetch.
+    // Update 94 (second fix): this first item IS the active Short, so
+    // it gets the autoplay=1 URL — not the paused data-src.
     if (fresh.length && currentShortIndex === 0) {
       const fr = document.querySelector('#shortsFeed .short-item iframe');
-      if (fr && !fr.getAttribute('src') && fr.dataset.src) fr.setAttribute('src', fr.dataset.src);
+      if (fr && !shortsIframeSrc(fr)) setShortsIframeSrc(fr, shortsEmbedUrl(shortsList[0].videoId, true));
     }
     if (fresh.length) await fetchRatings(fresh.map((v) => 'video:' + v.videoId));
     fresh.forEach((v) => mountRating(document.getElementById('short-rate-' + v.videoId), 'video', v.videoId, 'Rate:'));
@@ -1830,7 +2450,7 @@ function updateShortsEndState() {
     $('shortsEndText').textContent = genreLabel
       ? `You've seen all the ${genreLabel} Shorts for now — new ones will show up as creators upload.`
       : `You've seen all the Shorts for now — new ones will show up as creators upload.`;
-    $('shortsEndAllBtn').classList.toggle('hidden', !(shortsGenres.size || shortsSubs.size));
+    $('shortsEndAllBtn').classList.toggle('hidden', !(shortsGenres.size || shortsSubs.size || shortsIncludeGraduated));
   }
   $('shortsEmpty').classList.toggle('hidden', shortsList.length > 0 || allSeen);
   $('shortsEmpty').textContent = shortsTotalAll === 0
@@ -1845,12 +2465,29 @@ function shortsFiltersChanged() {
   const q = new URLSearchParams();
   if (shortsGenres.size) q.set('genre', [...shortsGenres].join(','));
   if (shortsSubs.size) q.set('subs', [...shortsSubs].sort((a, b) => a - b).join(','));
+  if (shortsIncludeGraduated) q.set('graduated', '1');
   shortsReplay = false; // changing genre leaves replay mode
   navigate('/shorts' + (q.toString() ? '?' + q.toString() : ''));
 }
 function setActiveShort(idx, opts) {
   if (!shortsList.length) return;
   idx = Math.max(0, Math.min(shortsList.length - 1, idx));
+  // Update 95: stop the PREVIOUS Short BEFORE the new one starts —
+  // pause + mute, with the src-rewrite fallback (see
+  // pauseShortsNeighbour). Previously the old Short was only paused
+  // as a side effect of the loop below, in DOM order — scrolling up,
+  // the new Short started playing before the old one was paused, and
+  // a failed pause had no fallback at all, so both audios played at
+  // once. Skipped when the index does not change (initial load /
+  // re-scroll after a layout change), so activation never restarts
+  // the Short already playing.
+  const prevIdx = currentShortIndex;
+  if (prevIdx !== idx && shortsList[prevIdx]) {
+    const prevItems = document.querySelectorAll('#shortsFeed .short-item');
+    const prevEl = prevItems[prevIdx];
+    const prevFr = prevEl ? prevEl.querySelector('iframe') : null;
+    if (prevFr && shortsIframeSrc(prevFr)) pauseShortsNeighbour(prevFr, shortsList[prevIdx].videoId);
+  }
   currentShortIndex = idx;
   // Chunked loading (Update 64): swiping near the end of the loaded
   // chunk fetches the next 50 Shorts before the viewer runs out.
@@ -1858,13 +2495,40 @@ function setActiveShort(idx, opts) {
   const feed = $('shortsFeed');
   if (opts && opts.scroll !== false) feed.scrollTo({ top: idx * feed.clientHeight, behavior: 'smooth' });
   // Lazy-load iframes: only the active Short and its neighbours have a src,
-  // so only one video plays at a time.
+  // so only one video plays at a time. Update 94: the src is rebuilt
+  // from shortsEmbedUrl() at assignment time (not copied from the
+  // possibly stale data-src rendered earlier), so a sound preference
+  // changed since render still lands on the next Short. The active
+  // iframe gets an IFrame API player so it can be unmuted on
+  // activation; stripped iframes have their players destroyed.
+  // Update 94 (second fix): neighbours get the PAUSED preload
+  // (autoplay=0) — they load data but do not play. Only the active
+  // Short gets autoplay=1, and activation seeks it to 0 first (via
+  // the API, or a src rewrite when no player exists yet), so the
+  // viewer never arrives 4-5s into a Short. A Short that stops being
+  // active is paused and rewound to 0.
   document.querySelectorAll('#shortsFeed .short-item').forEach((el, i) => {
     const fr = el.querySelector('iframe');
     if (!fr) return;
-    if (Math.abs(i - idx) <= 1) { if (!fr.getAttribute('src')) fr.setAttribute('src', fr.dataset.src); }
-    else fr.removeAttribute('src');
+    const vid = shortsList[i].videoId;
+    if (i === idx) {
+      if (!shortsIframeSrc(fr)) setShortsIframeSrc(fr, shortsEmbedUrl(vid, true));
+      ensureShortsPlayer(fr, vid);
+      activateCurrentShort();
+      // API unMute is the reliable path, but if the player is not
+      // ready yet (API still loading) retry shortly after — the
+      // URL mute flag already matches the preference, so a blocked
+      // autoplay-with-sound is the only case this cannot fix until
+      // the user interacts.
+      if (shortsSoundOn) setTimeout(() => applyShortsSoundToActive(), 800);
+    } else if (Math.abs(i - idx) === 1) {
+      if (!shortsIframeSrc(fr)) setShortsIframeSrc(fr, shortsEmbedUrl(vid, false));
+      else pauseShortsNeighbour(fr, vid);
+    } else {
+      if (shortsIframeSrc(fr)) { destroyShortsPlayer(el.dataset.id); clearShortsIframeSrc(fr); }
+    }
   });
+  syncShortsSoundBtn();
   armShortsTimer();
   armSeenTimer();
 }
@@ -1892,10 +2556,22 @@ function stopShorts() {
   clearTimeout(shortsTimer);
   clearTimeout(shortsSeenTimer);
   clearTimeout(shortsScrollTimer);
-  // Update 77: leaving /shorts exits our near-fullscreen too, so the
+  stopShortsSoundPoll();
+  // Leaving /shorts drops the API players with their iframes, so a
+  // return visit builds fresh ones for the restored srcs.
+  [...shortsPlayers.keys()].forEach(destroyShortsPlayer);
+  // Update 95: leaving /shorts must also exit NATIVE fullscreen even if
+  // the flag has not caught up yet (native entry is async — the
+  // fullscreenchange event may not have fired before navigation).
+  const wrapEl = $('shortsWrap');
+  if (wrapEl && (document.fullscreenElement === wrapEl || document.webkitFullscreenElement === wrapEl)) {
+    const exitFs = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exitFs) { try { exitFs.call(document); } catch (e) { /* ignore */ } }
+  }
+  // Update 77: leaving /shorts exits fullscreen too, so the
   // fixed-position wrapper cannot linger over the next view.
   if (typeof setShortsFullscreen === 'function' && shortsFullscreen) setShortsFullscreen(false);
-  document.querySelectorAll('#shortsFeed iframe').forEach((fr) => fr.removeAttribute('src'));
+  document.querySelectorAll('#shortsFeed iframe').forEach((fr) => clearShortsIframeSrc(fr));
 }
 // Live duration updates (Update 21) + view counts (Update 71): every
 // 60s, ask the server for the durations and view counts of the videos
@@ -1973,6 +2649,10 @@ async function checkForNewVideos() {
 setInterval(checkForNewVideos, 60000);
 checkForNewVideos();
 function showSection(id) {
+  // Update 96: leaving the feed view ends the current NEW batch — a
+  // fresh load or a return from a watch / channel / Shorts / search
+  // page shows plain chronological order with no NEW tags.
+  if (id !== 'feedView') feedNewVideoIds.clear();
   ['watchView', 'channelView', 'aboutView', 'privacyView', 'feedView', 'searchView', 'shortsView'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
   // /shorts immersive layout (Update 74): three-quarter player with the
   // Categories toolbar still on top — better than YouTube, which forces a
@@ -1988,7 +2668,7 @@ function showSection(id) {
   // Top banner: hidden on the homepage feed view so no ad ever sits above
   // the first videos; shown on watch / channel / search / about / shorts.
   const topAd = $('topAdBanner'); if (topAd) topAd.classList.toggle('hidden', id === 'feedView');
-  if (id !== 'watchView') { $('player').src = ''; currentWatch = null; }
+  if (id !== 'watchView') { setPlayerSrc(''); currentWatch = null; }
   if (id !== 'shortsView') stopShorts();
   window.scrollTo(0, 0);
   // Update 79: navigation closes the expanded mobile search.
@@ -2036,6 +2716,11 @@ $('searchInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); doSearch($('searchInput').value); }
   if (e.key === 'Escape') hideSuggestions();
 });
+// Update 85: the search box is type="search", so it has a native ×
+// button — but nothing listened for the 'search' event it fires, so
+// clicking × emptied the text while the results page stayed put (only
+// the logo got you home). Now clearing the field navigates home.
+$('searchInput').addEventListener('search', () => { if (!$('searchInput').value.trim()) { hideSuggestions(); if (location.pathname === '/search') navigate('/'); } });
 document.addEventListener('click', (e) => { if (!e.target.closest('#searchWrap')) hideSuggestions(); });
 // Clean toolbar (Update 53): two buttons + panels, counts on the buttons.
 $('genresBtn').onclick = () => togglePanel('genresPanel');
@@ -2046,7 +2731,7 @@ document.querySelectorAll('.panel-done').forEach((b) => b.onclick = closePanels)
 $('genresClearBtn').onclick = () => { feedGenres.clear(); syncPanelChecks(); collapseUnselectedGroups($('genresPanel')); syncToolbarLabels(); syncFeedGenresUrl(); resetFeed(); };
 $('shortsGenresClearBtn').onclick = () => { shortsGenres.clear(); syncPanelChecks(); collapseUnselectedGroups($('shortsGenresPanel')); shortsFiltersChanged(); };
 $('filtersClearBtn').onclick = () => { feedSubs.clear(); feedGraduatedOnly = false; feedShowShorts = false; syncPanelChecks(); setLengths([], { renderNow: false }); syncToolbarLabels(); resetFeed(); };
-$('shortsFiltersClearBtn').onclick = () => { shortsSubs.clear(); syncPanelChecks(); shortsFiltersChanged(); };
+$('shortsFiltersClearBtn').onclick = () => { shortsSubs.clear(); shortsIncludeGraduated = false; syncPanelChecks(); shortsFiltersChanged(); };
 // Panels close on outside click / Esc (Done buttons close their own).
 document.addEventListener('click', (e) => { if (openPanelId && !e.target.closest('.toolbar-wrap')) closePanels(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openPanelId) closePanels(); });
@@ -2074,7 +2759,7 @@ $('clearFiltersBtn').onclick = () => {
 $('searchGenresBtn').onclick = () => togglePanel('searchGenresPanel');
 $('searchFiltersBtn').onclick = () => togglePanel('searchFiltersPanel');
 $('searchGenresClearBtn').onclick = () => { searchGenres.clear(); syncPanelChecks(); collapseUnselectedGroups($('searchGenresPanel')); syncSearchToolbarLabels(); refreshSearch(); };
-$('searchFiltersClearBtn').onclick = () => { searchSubs.clear(); searchLengths = []; syncPanelChecks(); syncSearchToolbarLabels(); refreshSearch(); };
+$('searchFiltersClearBtn').onclick = () => { searchSubs.clear(); searchLengths = []; searchIncludeGraduated = false; syncPanelChecks(); syncSearchToolbarLabels(); refreshSearch(); };
 document.querySelectorAll('.search-length-chip').forEach((b) => b.addEventListener('click', () => {
   const r = b.dataset.range;
   const next = searchLengths.includes(r) ? searchLengths.filter((x) => x !== r) : [...searchLengths, r];
@@ -2087,15 +2772,10 @@ $('searchSortSelect').addEventListener('change', async (e) => {
   await applyTopSort();
   refreshSearch();
 });
-// Search-type selector (Update 78): button in the search bar + dropdown.
-// Outside click / Esc closes the menu (the suggestions closer below
-// hides suggestions too when the click is outside #searchWrap).
-$('searchTypeBtn').onclick = (e) => { e.stopPropagation(); const m = $('searchTypeMenu'); m.classList.toggle('hidden'); $('searchTypeBtn').setAttribute('aria-expanded', String(!m.classList.contains('hidden'))); };
-document.querySelectorAll('#searchTypeMenu button').forEach((b) => b.onclick = () => setSearchType(b.dataset.type));
-document.addEventListener('click', (e) => { if (!e.target.closest('.search-type-wrap')) closeTypeMenu(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTypeMenu(); });
-syncSearchTypeUI(); syncSearchToolbarLabels();
-document.querySelectorAll('input[name="tab"]').forEach((r) => r.addEventListener('change', (e) => { activeTab = e.target.value; render(); }));
+// Update 82: the header search-type selector was removed (see the
+// searchType note above), so there is no type button/menu to wire up.
+syncSearchToolbarLabels();
+document.querySelectorAll('input[name="tab"]').forEach((r) => r.addEventListener('change', (e) => { activeTab = e.target.value; if (activeTab === 'channels') feedNewVideoIds.clear(); /* Update 96: switching to the Channels tab ends the NEW batch */ render(); }));
 // Shared in-place feed refresh (Update 77) — used by BOTH the ↻
 // "Refresh feed" button and the "N new videos" pill.
 // Root cause of the reported bug: the old refreshBtn handler only
@@ -2129,6 +2809,26 @@ async function refreshFeedInPlace() {
       renderFeed();
       $('statusLine').textContent = 'Refresh failed — showing previous videos. Try again.';
       return;
+    }
+    // Update 96: NEW-after-refresh. The videos that just arrived are
+    // the fresh page-1 IDs that were NOT in the pre-refresh list
+    // (`before`). Only videos passing the user's current filters are
+    // in that result — nothing filtered out is forced in. The set is
+    // session-only in-memory (declared near the feed state); a fresh
+    // page load never populates it. Zero new videos = no tags, no
+    // reorder. Pressing Refresh again recomputes it from scratch.
+    const beforeIds = new Set(before.map((v) => v.videoId));
+    const fresh = feedVideos.filter((v) => !beforeIds.has(v.videoId));
+    feedNewVideoIds = new Set(fresh.map((v) => v.videoId));
+    if (fresh.length) {
+      if (sortMode !== 'top') {
+        // Newest-first order: the just-arrived videos go to the front
+        // in their existing newest-first order, the rest follow.
+        // (Top Rated keeps its own order — the NEW badge still shows
+        // on those cards in place, without reordering the sort.)
+        feedVideos = [...fresh, ...feedVideos.filter((v) => beforeIds.has(v.videoId))];
+      }
+      renderFeed(); // re-render so the NEW badges show
     }
     window.scrollTo(0, 0);
   }
@@ -2172,43 +2872,123 @@ $('shortsFeed').addEventListener('scroll', () => {
 });
 document.addEventListener('keydown', (e) => {
   if ($('shortsView').classList.contains('hidden')) return;
-  // Update 77: Esc exits our own near-fullscreen (no native fullscreen
-  // is used, so the browser does not do this for us).
+  // Update 95: Esc exits the FALLBACK near-fullscreen (the .shorts-full
+  // class). In native fullscreen the browser exits itself on Esc and
+  // fires fullscreenchange, which syncs the state — this handler is a
+  // no-op safety net there, not the exit path.
   if (e.key === 'Escape' && shortsFullscreen) { e.preventDefault(); setShortsFullscreen(false); return; }
   if (e.key === 'ArrowDown') { e.preventDefault(); shortStep(1); }
   if (e.key === 'ArrowUp') { e.preventDefault(); shortStep(-1); }
 });
 $('shortsPrev').onclick = () => shortStep(-1);
 $('shortsNext').onclick = () => shortStep(1);
-// Shorts near-fullscreen (Update 77) — OUR OWN fullscreen, NOT the
-// browser's native Fullscreen API and NOT YouTube's embedded fullscreen.
-// Root cause of the live bug: the old code called requestFullscreen on
-// #shortsWrap, and the Shorts iframes carried allowfullscreen, so the
-// video could end up in YouTube's native fullscreen — the iframe traps
-// the video there and wheel / arrow keys / on-screen buttons / swipe
-// all stop reaching SmallTube, so the viewer cannot move to the next
-// Short at all. Fix: no requestFullscreen anywhere for Shorts; the
-// button toggles the .shorts-full class on #shortsWrap instead, which
-// expands our own player container to near-viewport (fixed, 6px inset
-// + border frame). The feed, wheel handler, document key handler and
-// nav buttons are the SAME elements and code path as the normal panel,
-// so all four navigation modes keep working in this mode. Esc or the
-// button exits; exiting returns to the same Short (re-scroll after the
-// layout change), and leaving /shorts exits it too (via stopShorts).
+// Shorts TRUE fullscreen (Update 95, 2026-12-04) — the browser's native
+// Fullscreen API, on #shortsWrap (the container holding the feed, nav
+// buttons and pills), NOT on the iframe. That distinction is the whole
+// fix and the lesson of Update 77: the old code ALSO called
+// requestFullscreen on #shortsWrap, but the Shorts iframes carried
+// allowfullscreen, so the video could end up in YouTube's native
+// fullscreen — the iframe traps the video there and wheel / arrow keys /
+// on-screen buttons / swipe all stop reaching SmallTube, so the viewer
+// cannot move to the next Short at all. The iframes STILL carry no
+// allowfullscreen (see shortItemHtml), so YouTube can never take over:
+// fullscreening the wrapper just hides the browser chrome (tabs,
+// address bar, bookmarks bar) and makes our own player — feed, wheel
+// handler, document key handler, nav buttons, sound toggle, fullscreen
+// pill — fill the whole screen edge-to-edge. All four navigation modes
+// are the SAME elements and code path as the normal panel, so they keep
+// working inside native fullscreen, and the Update 94 sound /
+// no-early-play behaviour rides along unchanged (players live inside
+// the wrapper). Esc is handled by the browser itself in native mode
+// (it exits and fires fullscreenchange); the keydown handler below is
+// only the fallback-mode exit. Leaving /shorts exits it too (via
+// stopShorts). Where the Fullscreen API is unavailable for a generic
+// element — notably iPhone Safari, which only fullscreenes <video> —
+// the button falls back to the old .shorts-full near-fullscreen class
+// (6px inset + border frame), so it still does something useful.
 let shortsFullscreen = false;
+let shortsNativeFullscreen = false; // true only while the native API holds #shortsWrap
 function isShortsFullscreen() { return shortsFullscreen; }
-function setShortsFullscreen(on) {
-  const el = $('shortsWrap');
-  if (!el) return;
+function shortsWrapEl() { return $('shortsWrap'); }
+function shortsNativeFsEl() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+function setShortsFullscreenState(on) {
+  // The DOM half, shared by both paths and by the fullscreenchange
+  // handler: body scroll lock, button labels, and a re-scroll to the
+  // current Short (the feed height changes on enter/exit). The
+  // .shorts-full class is the FALLBACK path only — it is never added in
+  // native mode, where the :fullscreen CSS in style.css lays the
+  // wrapper out edge-to-edge instead.
   shortsFullscreen = !!on;
-  el.classList.toggle('shorts-full', shortsFullscreen);
   document.body.classList.toggle('shorts-full-active', shortsFullscreen);
   syncShortsFullscreenBtn();
   // The feed height changes when entering/exiting, so re-scroll to the
   // current Short instead of leaving the viewer stranded between two.
   setTimeout(() => { const feed = $('shortsFeed'); if (feed) feed.scrollTop = currentShortIndex * feed.clientHeight; }, 60);
 }
+function setShortsFullscreenFallback(on) {
+  const el = shortsWrapEl();
+  if (!el) return;
+  el.classList.toggle('shorts-full', !!on);
+  setShortsFullscreenState(on);
+}
+function setShortsFullscreen(on) {
+  const el = shortsWrapEl();
+  if (!el) return;
+  if (on) {
+    if (shortsFullscreen) return; // already fullscreen in either mode
+    if (shortsNativeFsEl() === el) { shortsNativeFullscreen = true; setShortsFullscreenState(true); return; }
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req && document.fullscreenEnabled !== false) {
+      // Native path: the fullscreenchange handler below sets the state
+      // once the browser actually enters fullscreen. A rejected promise
+      // (no user gesture, API blocked) falls back to the .shorts-full
+      // class. Safari's webkitRequestFullscreen returns undefined, so
+      // there is no promise to catch — entry is confirmed by the
+      // fullscreenchange event, and if it never fires the button state
+      // stays off and the next toggle retries.
+      let p = null;
+      try { p = req.call(el); } catch (e) { p = null; }
+      if (p && typeof p.catch === 'function') p.catch(() => setShortsFullscreenFallback(true));
+      return;
+    }
+    setShortsFullscreenFallback(true);
+    return;
+  }
+  // Exiting.
+  if (shortsNativeFsEl() === el) {
+    // Native exit: the fullscreenchange handler clears the state (Esc
+    // is the browser's own exit and fires the same event).
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) { try { const p = exit.call(document); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) { /* ignore */ } }
+    return;
+  }
+  if (shortsNativeFullscreen) shortsNativeFullscreen = false; // native already gone (e.g. Esc) but flag lagging — just sync off
+  setShortsFullscreenFallback(false);
+}
 function toggleShortsFullscreen() { setShortsFullscreen(!shortsFullscreen); }
+// Sync state both ways: Esc / browser exit fires fullscreenchange, and
+// the button label must follow even though no SmallTube code ran.
+function onShortsFullscreenChange() {
+  const el = shortsWrapEl();
+  const native = !!(el && shortsNativeFsEl() === el);
+  if (native) {
+    shortsNativeFullscreen = true;
+    el.classList.remove('shorts-full'); // never mix the 6px-inset fallback class with native edge-to-edge
+    setShortsFullscreenState(true);
+  } else if (shortsNativeFullscreen) {
+    // We were in native fullscreen and it just ended (Esc, browser UI,
+    // or our own exit call) — clear the native flag and the state.
+    shortsNativeFullscreen = false;
+    if (el) el.classList.remove('shorts-full');
+    setShortsFullscreenState(false);
+  }
+  // Otherwise: not native and never was — fallback mode manages its own
+  // state, nothing to do here.
+}
+document.addEventListener('fullscreenchange', onShortsFullscreenChange);
+document.addEventListener('webkitfullscreenchange', onShortsFullscreenChange);
 function syncShortsFullscreenBtn() {
   const btn = $('shortsFullscreenBtn');
   if (!btn) return;
@@ -2218,13 +2998,28 @@ function syncShortsFullscreenBtn() {
   btn.textContent = shortsFullscreen ? '✕' : '⛶';
   btn.setAttribute('aria-label', shortsFullscreen ? 'Exit fullscreen' : 'Fullscreen Shorts player');
   btn.title = shortsFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen';
+  // Update 84: keep the labelled top button in sync with the round one.
+  const topBtn = $('shortsFullscreenTopBtn');
+  if (topBtn) {
+    topBtn.textContent = shortsFullscreen ? '✕ Exit fullscreen' : '⛶ Fullscreen';
+    topBtn.setAttribute('aria-label', shortsFullscreen ? 'Exit fullscreen' : 'Fullscreen Shorts player');
+    topBtn.title = shortsFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen';
+  }
 }
 $('shortsFullscreenBtn').onclick = toggleShortsFullscreen;
+const shortsTopFsBtn = $('shortsFullscreenTopBtn');
+if (shortsTopFsBtn) shortsTopFsBtn.onclick = toggleShortsFullscreen;
 syncShortsFullscreenBtn();
+// Update 94: SmallTube sound toggle for Shorts (top-left pill, next
+// to the fullscreen pill). Flips the persisted preference and applies
+// it to the current Short immediately.
+const shortsSoundBtnEl = $('shortsSoundBtn');
+if (shortsSoundBtnEl) shortsSoundBtnEl.onclick = toggleShortsSound;
+syncShortsSoundBtn();
 $('shortsReplayBtn').onclick = () => { shortsReplay = true; showShorts(); };
 $('shortsResetBtn').onclick = () => resetSeenList();
 $('shortsResetSeenBtn').onclick = () => resetSeenList();
-$('shortsEndAllBtn').onclick = () => { shortsReplay = false; shortsGenres.clear(); shortsSubs.clear(); syncPanelChecks(); collapseUnselectedGroups($('shortsGenresPanel')); navigate('/shorts'); };
+$('shortsEndAllBtn').onclick = () => { shortsReplay = false; shortsGenres.clear(); shortsSubs.clear(); shortsIncludeGraduated = false; syncPanelChecks(); collapseUnselectedGroups($('shortsGenresPanel')); navigate('/shorts'); };
 $('shortsBackBtn').onclick = () => { shortsReplay = false; showShorts(); };
 $('aboutBtn2').onclick = () => { navigate('/about'); };
 // Suggest modal (Update 47) — header button, modal preferred over a
@@ -2256,20 +3051,32 @@ document.addEventListener('keydown', (e) => {
   // Update 79: Esc also closes the expanded mobile search.
   if (e.key === 'Escape') { const bar = document.querySelector('.topbar'); if (bar && bar.classList.contains('search-open')) toggleMobileSearch(false); }
 });
-$('themeBtn').onclick = () => { const h = document.documentElement; const next = h.dataset.theme === 'dark' ? 'light' : 'dark'; h.dataset.theme = next; localStorage.setItem('smalltube-theme', next); $('themeBtn').textContent = next === 'dark' ? '☀️' : '🌙'; };
-const savedTheme = localStorage.getItem('smalltube-theme'); if (savedTheme) { document.documentElement.dataset.theme = savedTheme; $('themeBtn').textContent = savedTheme === 'dark' ? '☀️' : '🌙'; }
-// ---------- Desktop feed full-width on scroll (Update 79) ----------
+// Update 85: one place derives the toggle icon from the CURRENT theme,
+// so it can never disagree with the page (the live test saw dark-with-🌙
+// and light-with-🌙). The icon shows the theme you would switch TO:
+// ☀️ on dark (tap for light), 🌙 on light (tap for dark). Missing
+// data-theme attribute means light (the :root default).
+function syncThemeBtn() { $('themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'; }
+$('themeBtn').onclick = () => { const h = document.documentElement; const next = h.dataset.theme === 'dark' ? 'light' : 'dark'; h.dataset.theme = next; localStorage.setItem('smalltube-theme', next); syncThemeBtn(); };
+const savedTheme = localStorage.getItem('smalltube-theme'); if (savedTheme) { document.documentElement.dataset.theme = savedTheme; } syncThemeBtn();
+// ---------- Desktop feed full-width on scroll (Update 79, trigger fixed Update 83) ----------
 // Once the visitor scrolls past the sidebar (About box + ad + New here
 // box), the main feed expands to the full width of the screen — 4 videos
 // wide instead of 3 — so the freed-up sidebar space is used for videos.
-// Trigger is the sidebar's BOTTOM edge leaving the viewport, so nothing
-// still visible pops out of existence mid-scroll; scrolling back up
-// restores the sidebar and the 3-wide grid. Desktop only (min-width
-// 901px, matching the CSS breakpoint); mobile stacks the sidebar below
-// the feed and is untouched. Only applies while the main feed view is
-// shown — channel / watch / search pages keep the sidebar. Runs on
-// scroll (passive), resize, every feed render, and every view switch
-// (showSection scrolls to top, which clears it).
+// Trigger (Update 83): the sidebar's BOTTOM edge reaching the BOTTOM of
+// the viewport — NOT, as before, its bottom edge leaving the top of the
+// viewport. The old trigger waited until the whole sidebar had scrolled
+// off-screen, by which time the visitor was already deep into the feed;
+// the 3->4 reflow then shrank the page and the next row landed half-cut
+// at the top, only its bottom quarter visible. Expanding early means the
+// reflow happens while that row is still fully in view below the fold,
+// and the height shrink pulls it UP into view instead of stranding it.
+// Scrolling back up restores the sidebar and the 3-wide grid. Desktop
+// only (min-width 901px, matching the CSS breakpoint); mobile stacks
+// the sidebar below the feed and is untouched. Only applies while the
+// main feed view is shown — channel / watch / search pages keep the
+// sidebar. Runs on scroll (passive), wheel, resize, every feed render,
+// and every view switch (showSection scrolls to top, which clears it).
 // Subtlety 1: while expanded the sidebar is display:none, so its
 // getBoundingClientRect() is all zeros and can never report "back in
 // view" — so the sidebar's document Y of its bottom edge is cached
@@ -2295,7 +3102,7 @@ let feedWideDir = null; // 'up' | 'down' | null (no scroll input seen yet)
 let feedWideDirLockUntil = 0;
 let feedWideLastY = null;
 function feedWideNoteInput(dir) { feedWideDir = dir; }
-window.addEventListener('wheel', (e) => { if (e.deltaY) feedWideNoteInput(e.deltaY < 0 ? 'up' : 'down'); }, { passive: true });
+window.addEventListener('wheel', (e) => { if (e.deltaY) feedWideNoteInput(e.deltaY < 0 ? 'up' : 'down'); syncFeedWide(); }, { passive: true });
 let feedWideTouchY = null;
 window.addEventListener('touchstart', (e) => { feedWideTouchY = e.touches[0] ? e.touches[0].clientY : null; }, { passive: true });
 window.addEventListener('touchmove', (e) => {
@@ -2328,13 +3135,20 @@ function syncFeedWide() {
   }
   if (!layout.classList.contains('feed-wide')) {
     // Sidebar visible: measure live and cache its document bottom.
-    const rectBottom = sidebar.getBoundingClientRect().bottom;
+    // Update 83: expand when the sidebar's bottom edge reaches the
+    // BOTTOM of the viewport (rect.bottom <= innerHeight), while the
+    // sidebar's top has already scrolled off (rect.top < 0, so a short
+    // sidebar fully visible on load never triggers this). The old
+    // `rectBottom <= 0` trigger waited until the sidebar was entirely
+    // gone, so the reflow landed a row half-cut at the top of the screen.
+    const rect = sidebar.getBoundingClientRect();
+    const rectBottom = rect.bottom;
     sidebarBottomDocY = rectBottom + window.scrollY;
-    if (rectBottom <= 0 && feedWideDir !== 'up') {
+    if (rectBottom <= window.innerHeight && rect.top < 0 && feedWideDir !== 'up') {
       layout.classList.add('feed-wide');
       feedWideDirLockUntil = Date.now() + 500;
     }
-  } else if (sidebarBottomDocY != null && window.scrollY < sidebarBottomDocY - 24 && feedWideDir === 'up') {
+  } else if (sidebarBottomDocY != null && window.scrollY < sidebarBottomDocY - window.innerHeight - 24 && feedWideDir === 'up') {
     // Sidebar hidden: restore only on a genuine upward scroll, once the
     // user has come back up far enough that its bottom edge would be
     // inside the viewport again.
@@ -2361,10 +3175,39 @@ function setupScrollObservers() {
     }, { rootMargin: '600px' }).observe(el);
   };
   watch('feedSentinel', () => fetchFeedPage(), () => activeTab === 'videos' && !$('feedView').classList.contains('hidden'));
+  // Update 94 (third fix): a SECOND observer on the same feed
+  // sentinel, with a 2000px rootMargin, fires the background prefetch
+  // well before the 600px consume trigger above — the backstop for
+  // any case where the buffer was not already refilled right after
+  // the last render (e.g. an earlier prefetch failed). The prefetch
+  // only fetches one page and only when no buffer is full.
+  const feedEl = $('feedSentinel');
+  if (feedEl) new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting) && activeTab === 'videos' && !$('feedView').classList.contains('hidden')) prefetchFeedPage();
+  }, { rootMargin: '2000px' }).observe(feedEl);
   watch('channelsSentinel', () => showMoreChannels(), () => activeTab === 'channels' && !$('feedView').classList.contains('hidden'));
   watch('channelSentinel', () => fetchChannelPage(), () => !$('channelView').classList.contains('hidden'));
   watch('searchSentinel', () => fetchSearchPage(), () => !$('searchView').classList.contains('hidden'));
 }
+// Update 85: show the right page immediately, before the channel list
+// finishes loading. load() awaits /api/channels before it calls route(),
+// and on the free Render plan that fetch can take 20-30s on a cold
+// start — until then every deep link (/privacy, /about, /shorts, /search)
+// sat on the homepage feed ("Loading more videos…"), which is why the
+// Privacy page looked broken in the live test even though its route and
+// content were fine. Static pages need no data, so show them at once;
+// load() still runs the full route() after the data lands, which fills
+// in watch / channel / Shorts / search. Watch and channel links are
+// deliberately NOT handled here — they need the channel lookup, and
+// running them early would redirect home on empty data.
+function routeEarly() {
+  const p = location.pathname || '/';
+  if (p === '/privacy') return showSection('privacyView');
+  if (p === '/about') return showSection('aboutView');
+  if (p === '/shorts') return showSection('shortsView');
+  if (p === '/search') return showSection('searchView');
+}
 setupScrollObservers();
+routeEarly();
 load();
 

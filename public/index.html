@@ -179,7 +179,7 @@
        search div is flex:1, so it absorbs the middle space and pushes
        Contact us / toggle to the right end. On mobile the full search
        bar is hidden (see .search-icon-btn) and the icon below expands it. -->
-  <div class="search" id="searchWrap"><span class="search-type-wrap"><button id="searchTypeBtn" type="button" class="search-type-btn" aria-haspopup="true" aria-expanded="false" aria-controls="searchTypeMenu" title="What to search">Both ▾</button><div id="searchTypeMenu" class="search-type-menu hidden" role="menu" aria-label="What to search"><button type="button" role="menuitemradio" aria-checked="true" data-type="both">Channels and videos</button><button type="button" role="menuitemradio" aria-checked="false" data-type="channels">Channels only</button><button type="button" role="menuitemradio" aria-checked="false" data-type="videos">Videos only</button></div></span><input id="searchInput" type="search" placeholder="Search creators, categories, videos…" aria-label="Search creators, categories, videos" autocomplete="off" maxlength="200"><div id="searchSuggest" class="suggest hidden"></div></div>
+  <div class="search" id="searchWrap"><input id="searchInput" type="search" placeholder="Search creators, categories, videos…" aria-label="Search creators, categories, videos" autocomplete="off" maxlength="200"><div id="searchSuggest" class="suggest hidden"></div></div>
   <!-- Contact us button (Update 47, renamed Update 70; moved to the
        right end of the top bar, beside the theme toggle, Update 79):
        small lightbulb icon + label, in the header on every page. Opens
@@ -329,9 +329,9 @@
        Update 78: same filter toolbar as the homepage (Categories multi-select
        with the same tree, Filters with subscriber tiers incl. under-1K and
        length ranges, Sort) — filters apply to BOTH sections and combine
-       with the query; the Channels/Videos choice lives in the search bar
-       (see #searchTypeBtn in the header). The search box itself is the
-       header search input, always visible. -->
+       with the query; results always show BOTH sections (Channels, then
+       Videos) — the old header type selector was removed in Update 82.
+       The search box itself is the header search input, always visible. -->
   <section id="searchView" class="hidden">
     <h1 id="searchTitle"></h1>
     <div class="toolbar-wrap">
@@ -361,8 +361,13 @@
           <div id="searchSubsList" class="panel-list panel-checks"></div>
         </div>
         <div class="panel-section">
+          <h3>Graduated</h3>
+          <label class="panel-row"><input type="checkbox" id="searchGraduatedChk"> <span>Include graduated videos</span> <span class="meta">🎓</span></label>
+          <p class="meta">Off by default: videos from channels that joined under 500K and have since grown past it. Tick this to include them — they appear at the very end of the video results.</p>
+        </div>
+        <div class="panel-section">
           <h3>Length</h3>
-          <span class="length-wrap" title="Video length — pick one or more ranges; videos with unknown duration are hidden when a length is selected">
+          <span class="length-wrap" title="Video length — pick one or more ranges; videos with unknown duration are hidden when a length is selected (picking all ranges shows everything)">
             <span id="searchLengthChips" class="length-chips" role="group" aria-label="Video length — pick one or more ranges">
               <button type="button" class="chip search-length-chip" data-range="0-120">Under 2 min</button>
               <button type="button" class="chip search-length-chip" data-range="120-300">2 to 5 min</button>
@@ -430,6 +435,11 @@
             <h3>Subscribers</h3>
             <div id="shortsSubsList" class="panel-list panel-checks"></div>
           </div>
+          <div class="panel-section">
+            <h3>Graduated</h3>
+            <label class="panel-row"><input type="checkbox" id="shortsGraduatedChk"> <span>Include graduated Shorts</span> <span class="meta">🎓</span></label>
+            <p class="meta">Off by default: Shorts from channels that joined under 500K and have since grown past it. Tick this to include them — they appear at the very end of the Shorts feed.</p>
+          </div>
           <div class="panel-foot">
             <button id="shortsFiltersClearBtn" class="chip" title="Clear subscriber filter">Clear filters</button>
             <button class="chip panel-done" data-panel="shortsFiltersPanel">Done</button>
@@ -444,11 +454,30 @@
     </div>
     <!-- Update 77: the feed + nav live inside #shortsWrap so the
          fullscreen button can expand the WHOLE player (video + nav +
-         fullscreen button) to near-fullscreen via the .shorts-full
-         class — our own fullscreen, NOT the browser's native
-         Fullscreen API or YouTube's embedded fullscreen (see
+         fullscreen button). Update 95: the button now uses the
+         browser's native Fullscreen API on #shortsWrap itself, so it
+         fills the whole screen and hides the browser chrome; the
+         .shorts-full class is kept only as the fallback where the API
+         is unavailable (notably iPhone Safari). The Shorts iframes
+         still carry no allowfullscreen, so YouTube's embedded
+         fullscreen can never trap the video (see
          toggleShortsFullscreen in app.js). -->
     <div id="shortsWrap" class="shorts-wrap">
+      <!-- Update 84: a LABELED fullscreen button at the top of the player.
+           The round ⛶ in the side column works, but on a wide desktop
+           screen it sits ~500px away from the video on pale-grey
+           background — small, unlabelled, easy to miss, and Justin
+           (on desktop) never saw it; he only saw YouTube's own
+           in-video fullscreen button, which does nothing on Shorts
+           by design (no allowfullscreen — YouTube fullscreen traps the
+           video and breaks scrolling to the next Short). This pill
+           says what it is, sits at the top of the player where the
+           eye goes, and toggles fullscreen (native Fullscreen API on
+           #shortsWrap since Update 95, .shorts-full fallback where
+           the API is unavailable) as the round button does (label
+           flips to "✕ Exit fullscreen" while active). -->
+      <button id="shortsSoundBtn" class="shorts-sound-top" aria-label="Unmute Shorts sound" title="Muted — tap for sound on all Shorts">🔇 Muted</button>
+      <button id="shortsFullscreenTopBtn" class="shorts-fullscreen-top" aria-label="Fullscreen Shorts player" title="Fullscreen">⛶ Fullscreen</button>
       <div id="shortsFeed" class="shorts-feed"></div>
       <div class="shorts-nav">
         <button id="shortsPrev" aria-label="Previous Short">▲</button>
@@ -502,7 +531,7 @@
         </div>
         <div class="panel-section">
           <h3>Length</h3>
-          <span class="length-wrap" title="Video length — pick one or more ranges; videos with unknown duration are hidden when a length is selected">
+          <span class="length-wrap" title="Video length — pick one or more ranges; videos with unknown duration are hidden when a length is selected (picking all ranges shows everything)">
             <span id="lengthChips" class="length-chips" role="group" aria-label="Video length — pick one or more ranges">
               <button type="button" class="chip length-chip" data-range="0-120">Under 2 min</button>
               <button type="button" class="chip length-chip" data-range="120-300">2 to 5 min</button>

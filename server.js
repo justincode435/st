@@ -32,6 +32,7 @@
  * video owner, NOT the SmallTube site owner.
  */
 const express = require('express');
+const compression = require('compression'); // Mobile-load fix (2026-12-04): gzip everything — /api/channels was 3.5MB uncompressed because nothing gzipped at all
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -41,6 +42,11 @@ const { sleep, videoIdFromLink, thumbFor, descFor, parseISO8601Duration, rawDesc
 
 const app = express();
 app.set('trust proxy', true); // so req.ip is the real visitor IP behind Render's proxy
+// Mobile-load fix (2026-12-04): gzip all text responses (JSON API + static
+// app.js / index.html / CSS). Before this, a mobile refresh downloaded
+// 3.5MB of raw JSON for /api/channels alone. compression() must come
+// before express.static and the routes so it wraps them.
+app.use(compression());
 const PORT = process.env.PORT || 3000;
 const WEB_SUB_SECRET = process.env.WEB_SUB_SECRET || '';
 const HUB_URL = 'https://pubsubhubbub.appspot.com/subscribe';
@@ -590,6 +596,7 @@ async function fetchChannel(ch, { attempt = 1 } = {}) {
       cooldownUntil.set(ch.channel_id, Date.now() + COOLDOWN_MS);
       console.log(`[poll] ${ch.name}: ${added} new video(s) — 6h sweep cooldown until ${new Date(Date.now() + COOLDOWN_MS).toISOString()}`);
     }
+    if (fetched.length) videosVersion++; // sortedVideos() cache: rebuild on next request
     return { ok: true, added, count: (feed.items || []).length };
   } catch (err) {
     const status = err && err.statusCode;
@@ -860,15 +867,30 @@ app.use((req, res, next) => {
 app.use(express.raw({ type: '*/*', limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Mobile-load fix (2026-12-04): /api/videos, /api/search, /api/shorts and
+// the duration sweeper ALL called sortedVideos(), which copied and
+// re-sorted the whole ~21k-video cache on EVERY request. Cache the sorted
+// array and rebuild it only when the video set actually changes —
+// videosVersion is bumped once per channel fetch that adds/updates
+// videos, and once after the Postgres load at boot. Callers only ever
+// .filter()/.slice() the result (never sort/mutate in place), so sharing
+// the cached array is safe.
+let videosVersion = 0;
+let sortedVideosCache = null;
+let sortedVideosCacheVersion = -1;
 function sortedVideos() {
   // Newest first — EXCEPT graduated channels' videos, which go at the
   // very end (Update 63 final): all non-graduated videos newest-first,
   // then graduated videos newest-first, with their Graduated badge.
-  return [...videos.values()].sort((a, b) => {
+  if (sortedVideosCache && sortedVideosCacheVersion === videosVersion) return sortedVideosCache;
+  const sorted = [...videos.values()].sort((a, b) => {
     const ga = isGraduated(byId.get(a.channelId)) ? 1 : 0;
     const gb = isGraduated(byId.get(b.channelId)) ? 1 : 0;
     return (ga - gb) || (new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0));
   });
+  sortedVideosCache = sorted;
+  sortedVideosCacheVersion = videosVersion;
+  return sorted;
 }
 
 // Length-range matcher (Update 51, server side — same [min, max)
@@ -877,6 +899,9 @@ function sortedVideos() {
 const LENGTH_RANGES_SERVER = ['0-120', '120-300', '300-600', '600-1200', '1200-', '1800-'];
 function lengthMatchesServer(seconds, selected) {
   if (!selected || !selected.length) return true;
+  // Update 82: selecting ALL ranges is "Any length" — see the client
+  // lengthMatches() note. All-6 selected must not hide unknown durations.
+  if (LENGTH_RANGES_SERVER.every((r) => selected.includes(r))) return true;
   if (!seconds || seconds <= 0) return false;
   return selected.some((range) => {
     const [minStr, maxStr] = String(range).split('-');
@@ -983,10 +1008,35 @@ app.get('/api/video/:videoId', (req, res) => {
 });
 
 app.get('/api/channels', (req, res) => {
+  // Mobile-load fix (2026-12-04): videoCount used to be computed PER
+  // CHANNEL as [...videos.values()].filter(...) — O(channels × videos),
+  // ~43M iterations at live scale (~21k videos × 2,061 channels) on
+  // EVERY page load, single-threaded, blocking all other requests while
+  // it ran. One pass over the videos now.
+  const counts = new Map();
+  for (const v of videos.values()) counts.set(v.channelId, (counts.get(v.channelId) || 0) + 1);
+  // ?slim=1 — first-paint list only: id, name, handle, subs, lanes and
+  // the graduated flag. That is all the feed, the filter panels and the
+  // featured pick need. It drops the long text fields (description,
+  // blurb, why_similar, watch_first, vetting) plus status/videoCount:
+  // 3.5MB raw / 802KB gzipped full → 0.5MB raw / 96KB gzipped slim.
+  // Full records still load in the background after first paint (the
+  // client merges them in place for the Channels tab and watch/channel
+  // pages), and ?slim is never used for those.
+  res.set('Cache-Control', 'private, max-age=60');
+  if (req.query.slim === '1') {
+    return res.json(channels.map((c) => ({
+      channel_id: c.channel_id, name: c.name, handle: c.handle,
+      subscribers: c.subscribers, sub_genre: c.sub_genre,
+      secondary_sub_genre: c.secondary_sub_genre || null,
+      additional_sub_genres: c.additional_sub_genres || [],
+      genres: c.genres || [], graduated: !!c.graduated,
+    })));
+  }
   res.json(channels.map((c) => ({
     ...c,
     status: channelStatus.get(c.channel_id) || null,
-    videoCount: [...videos.values()].filter((v) => v.channelId === c.channel_id).length,
+    videoCount: counts.get(c.channel_id) || 0,
   })));
 });
 
@@ -1156,6 +1206,13 @@ app.get('/api/search', (req, res) => {
     const ranges = String(req.query.length).split(',').map((s) => s.trim()).filter((r) => LENGTH_RANGES_SERVER.includes(r));
     if (ranges.length) videos = videos.filter((v) => lengthMatchesServer(v.durationSeconds, ranges));
   }
+  // Graduated videos (2026-12-04, Justin): EXCLUDED from search video
+  // results by default — only included when ?graduated=1 is passed
+  // ("Include graduated videos", off by default), same pattern as the
+  // Shorts filter. When included they sit at the very end (sortedVideos
+  // orders graduated last). Graduated CHANNELS stay searchable like any
+  // other channel (Update 63) and show their badge either way.
+  if (String(req.query.graduated) !== '1') videos = videos.filter((v) => !isGraduated(byId.get(v.channelId)));
   // Top Rated sort (Update 78): Wilson-smoothed, rated items only.
   if (sortTop) {
     const vOrder = new Map(Object.entries(ratings.items).filter(([key, it]) => key.startsWith('video:') && (it.up + it.down) >= MIN_VOTES_TO_SHOW).map(([key, it]) => ({ id: key.slice(6), wilson: wilsonScore(it.up, it.down), total: it.up + it.down })).sort((a, b) => b.wilson - a.wilson || b.total - a.total).map((x, i) => [x.id, i]));
@@ -1206,7 +1263,11 @@ app.get('/api/durations', (req, res) => {
 // picked, so pagination counts only matching Shorts.
 app.get('/api/shorts', async (req, res) => {
   let list = sortedVideos().filter((v) => v.isShort || isShortVideo(v));
-  const { genre, genres, maxSubs, channel } = req.query;
+  const { genre, genres, maxSubs, channel, graduated } = req.query;
+  // Graduated Shorts (2026-12-04, Justin): EXCLUDED by default — only
+  // included when ?graduated=1 is passed. When included they sit at the
+  // very end (sortedVideos orders graduated last), same as the main feed.
+  if (String(graduated) !== '1') list = list.filter((v) => !isGraduated(byId.get(v.channelId)));
   if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || channelSubGenres(byId.get(v.channelId) || {}).includes(genre));
   if (genres) {
     const set = new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean));
@@ -1623,6 +1684,7 @@ app.listen(PORT, async () => {
       const [dbVideos, dbRatings, dbDurations] = await Promise.all([store.loadVideos(), store.loadRatings(), store.loadDurations()]);
       if (dbVideos.length) {
         for (const v of dbVideos) videos.set(v.videoId, v);
+        videosVersion++; // sortedVideos() cache: rebuild on next request
         console.log(`[db] loaded ${dbVideos.length} videos from Postgres`);
       }
       if (dbRatings) {
