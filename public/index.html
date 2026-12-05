@@ -42,9 +42,9 @@
   <button id="dbBannerToggle" class="db-banner-toggle" type="button" aria-expanded="false" aria-controls="dbBannerList"><span id="dbBannerToggleLabel">⚠ Finish setting up SmallTube</span><span class="db-banner-arrow" aria-hidden="true">▾</span></button>
   <div id="dbBannerList" class="db-banner-list hidden">
   <details id="dbBannerDb">
-    <summary>Database — votes and saved videos will reset on redeploy until this is done. <span class="db-banner-hint">▸ details</span></summary>
+    <summary>Database — the video cache (votes and saved videos) resets on every redeploy until this is done. <span class="db-banner-hint">▸ details</span></summary>
     <div class="db-banner-body">
-      <p>Everything on this site still works without the database — videos, search, filters, voting and durations all work. Only persistence is affected: votes and saved videos reset on a redeploy/restart until the database is connected.</p>
+      <p>Everything on this site still works without the database — videos, search, filters, voting and durations all work. Only the cache is affected: votes and saved videos reset on a redeploy/restart until the database is connected.</p>
       <ol>
         <li>Sign up at <a href="https://neon.tech" target="_blank" rel="noopener">neon.tech</a> with GitHub (free, no card)</li>
         <li>Create a project — Neon makes a Postgres database</li>

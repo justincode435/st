@@ -1,5 +1,5 @@
 {
- "checked_date": "2026-12-04",
+ "checked_date": "2026-12-05",
  "note": "Reference map for SmallTube similar-to assignments. Each sub-genre lists 2-4 of the largest, best-known creators in that EXACT sub-genre, with approximate subscriber counts as found on 2026-12-03 (counts move daily; treat as approximate). Small channels in channels.json are matched ONLY against this map. Joe Rogan (podcast-interview) and Kill Tony (podcast-stand-up) are DIFFERENT sub-genres and are never tied together. No current SmallTube channel is in podcast-interview or podcast-stand-up, so Rogan and Kill Tony are reference-only for now, for future channels. Prank and vlog are separate sub-genres (prank-public / prank-bushman / prank-challenge vs vlog — never lumped as vlog/prank). New lanes 2026-12-03: food-review (reviews/eating, not how-to cooking) and kids (family-friendly only; see README for made-for-kids / COPPA care). food-review, kids and vlog now have verified channels (second merge, 2026-12-03); beauty-fashion, fitness-health and finance-business also now have verified channels. Update 79 (2026-12-04): 32 new lanes added (knitting-crochet, woodworking, fishing, blacksmithing-metalwork, pottery-ceramics, 3d-printing, coding-programming, language-learning, bushcraft, survival, sailing, aviation-planes, magic-card-tricks, asmr, dance, cycling, skateboarding, climbing-bouldering, martial-arts, cocktails-bartending, sewing-quilting, watches, lego-brick-building, cosplay, paranormal-ghost-hunting, mythology-folklore, drones-fpv, tiny-living, tech-repair, photography, hunting, camping); their counts checked 2026-12-04.",
  "sub_genres": [
   {
@@ -3751,10 +3751,10 @@
      "subscribers_approx": 1376074
     },
     {
-     "handle": "@f2freestylers-ultimatesocc336",
+     "handle": "@ProFootballAcademyOfficial",
      "name": "F2Freestylers",
-     "source": "https://vidiq.com/youtube-stats/channel/@f2freestylers-ultimatesocc336/",
-     "subscribers_approx": 13900000
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCKvn9VBLAiLiYL4FFJHri6g",
+     "subscribers_approx": 13855000
     },
     {
      "handle": "@unisport",
@@ -5480,6 +5480,427 @@
      "name": "Daan Verhoeven",
      "source": "IN-LANE PEER ANCHOR (under 500K) — SocialCounts live count, verified 2026-12-04 (459,000); Feedspot also says 459K. Included per the tea-culture/vinyl-collecting precedent: the best-known active freediving filmmaker, anchors the freediving channels alongside Guillaume Néry. He is over the temporary 450K launch-hold ceiling and is held in the back burner (back-burner-over450k.json) — a map anchor, not a lane member.",
      "subscribers_approx": 459000
+    }
+   ]
+  },
+  {
+   "sub_genre": "minecraft",
+   "big_creators": [
+    {
+     "handle": "@Grian",
+     "name": "Grian",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCR9Gcq0CMm6YgTzsDxAxjOQ",
+     "subscribers_approx": 8937000
+    },
+    {
+     "handle": "@thatmumbojumbo",
+     "name": "Mumbo Jumbo",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UChFur_NwVSbUozOcF_F2kMg",
+     "subscribers_approx": 9793000
+    },
+    {
+     "handle": "@Keralis",
+     "name": "Keralis",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCcJgOennb0II4a_qi9OMkRA",
+     "subscribers_approx": 2390000
+    },
+    {
+     "handle": "@EthosLab",
+     "name": "EthosLab",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCFKDEp9si4RmHFWJW1vYsMA",
+     "subscribers_approx": 2669000
+    },
+    {
+     "handle": "@Dream",
+     "name": "Dream",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCTkXRDQl0luXxVQrRQvWS6w",
+     "subscribers_approx": 34892000
+    },
+    {
+     "handle": "@SmallishBeans",
+     "name": "SmallishBeans",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UC4qdHN4zHhd4VvNy3zNgXPA",
+     "subscribers_approx": 4064000
+    }
+   ]
+  },
+  {
+   "sub_genre": "pilates",
+   "big_creators": [
+    {
+     "handle": "@MoveWithNicole",
+     "name": "Move With Nicole",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCEbbyBuyQiHpKiOMj9GFhVw",
+     "subscribers_approx": 6299000
+    },
+    {
+     "handle": "@jessicasvalant",
+     "name": "Jessica Valant",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCjP1qqdUt2rRUM3r_4-4MMg",
+     "subscribers_approx": 1177000
+    },
+    {
+     "handle": "@blogilates",
+     "name": "Blogilates",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCIJwWYOfsCfz6PjxbONYXSg",
+     "subscribers_approx": 11192000
+    }
+   ]
+  },
+  {
+   "sub_genre": "soccer-football",
+   "big_creators": [
+    {
+     "handle": "@tifo",
+     "name": "Tifo Football",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCGYYNGmyhZ_kwBF_lqqXdAQ",
+     "subscribers_approx": 1837000
+    },
+    {
+     "handle": "@AFTVmedia",
+     "name": "AFTV",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCBTy8j2cPy6zw68godcE7MQ",
+     "subscribers_approx": 1840000
+    },
+    {
+     "handle": "@TheRestIsFootball",
+     "name": "The Rest Is Football",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCkgsrOXWQNZRS_Cj8-_7sPw",
+     "subscribers_approx": 522000
+    },
+    {
+     "handle": "@ProgressiveSoccer",
+     "name": "Progressive Soccer",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCkZM4O__WAhfWIsuH9BeRHw",
+     "subscribers_approx": 538000
+    },
+    {
+     "handle": "@BecomeElite",
+     "name": "Become Elite",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCFfFE-6nfCHz4uDZ-08o6ng",
+     "subscribers_approx": 744000
+    },
+    {
+     "handle": "@unisport",
+     "name": "Unisport",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UC5SQGzkWyQSW_fe-URgq7xw",
+     "subscribers_approx": 5505000
+    },
+    {
+     "handle": "@AllAttack",
+     "name": "AllAttack",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UC0Ik25PHaiHCbfGrzu-lBFQ",
+     "subscribers_approx": 3929000
+    }
+   ]
+  },
+  {
+   "sub_genre": "tabletop-rpg",
+   "big_creators": [
+    {
+     "handle": "@CriticalRole",
+     "name": "Critical Role",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCpXBGqwsBkpvcYjsJBQ7LEQ",
+     "subscribers_approx": 2907000
+    },
+    {
+     "handle": "@DungeonDudes",
+     "name": "Dungeon Dudes",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCQDKouT6G_6P1eBIfkTkC-w",
+     "subscribers_approx": 538000
+    }
+   ]
+  },
+  {
+   "sub_genre": "paleontology-dinosaurs",
+   "big_creators": [
+    {
+     "handle": "@eons",
+     "name": "PBS Eons",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCzR-rom72PHN9Zg7RML9EbA",
+     "subscribers_approx": 3229000
+    },
+    {
+     "handle": "@BenGThomas",
+     "name": "Ben G Thomas",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCDSzwZqgtJEnUzacq3ddoOQ",
+     "subscribers_approx": 765000
+    },
+    {
+     "handle": "@mothlightmedia1936",
+     "name": "Moth Light Media",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCOh5Ht3eB4914hMUfJkKa9g",
+     "subscribers_approx": 514000
+    }
+   ]
+  },
+  {
+   "sub_genre": "psychology-neuroscience",
+   "big_creators": [
+    {
+     "handle": "@hubermanlab",
+     "name": "Huberman Lab",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UC2D2CMWXMOVWx7giW1n3LIg",
+     "subscribers_approx": 8066000
+    },
+    {
+     "handle": "@Psych2Go",
+     "name": "Psych2Go",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCkJEpR7JmS36tajD34Gp4VA",
+     "subscribers_approx": 13299000
+    },
+    {
+     "handle": "@DrTraceyMarks",
+     "name": "Dr. Tracey Marks",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCL2QpphEeZFYwk6-WXD6hpA",
+     "subscribers_approx": 2451000
+    }
+   ]
+  },
+  {
+   "sub_genre": "sports-cards-collecting",
+   "big_creators": [
+    {
+     "handle": "@lukesolvecollectibles",
+     "name": "Luke Solve Collectibles",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCjCGbn-7H1RHNi5srObQPYA",
+     "subscribers_approx": 5249000
+    },
+    {
+     "handle": "@SportsCardInvestor",
+     "name": "Sports Card Investor",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCk9zL0UlZ28uS7tlcguSLQg",
+     "subscribers_approx": 482000
+    }
+   ]
+  },
+  {
+   "sub_genre": "antiques-collecting",
+   "big_creators": [
+    {
+     "handle": "@CuriosityIncorporated",
+     "name": "Curiosity Incorporated",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCgclKg8oaVlkuCurCxo2hOw",
+     "subscribers_approx": 594000
+    }
+   ]
+  },
+  {
+   "sub_genre": "powerlifting-strength",
+   "big_creators": [
+    {
+     "handle": "@AlanThrall",
+     "name": "Alan Thrall",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCRLOLGZl3-QTaJfLmAKgoAw",
+     "subscribers_approx": 848000
+    }
+   ]
+  },
+  {
+   "sub_genre": "road-running-marathon",
+   "big_creators": [
+    {
+     "handle": "@runningchannel",
+     "name": "The Running Channel",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCX7dV4OPDSutwMUauSD5AAA",
+     "subscribers_approx": 848000
+    }
+   ]
+  },
+  {
+   "sub_genre": "genealogy-family-history",
+   "big_creators": [
+    {
+     "handle": "@Ancestry",
+     "name": "Ancestry",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCsc0AQkAh_2cQmxqwD6VWRw",
+     "subscribers_approx": 642000
+    }
+   ]
+  },
+  {
+   "sub_genre": "maritime-history",
+   "big_creators": [
+    {
+     "handle": "@Drachinifel",
+     "name": "Drachinifel",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UC4mftUX7apmV1vsVXZh7RTw",
+     "subscribers_approx": 602000
+    }
+   ]
+  },
+  {
+   "sub_genre": "archaeology-fieldwork",
+   "big_creators": [
+    {
+     "handle": "@StefanMilo",
+     "name": "Stefan Milo",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCZ9jWH_8tJ-Nmaj8dSQdEYA",
+     "subscribers_approx": 663000
+    }
+   ]
+  },
+  {
+   "sub_genre": "ev-conversions",
+   "big_creators": [
+    {
+     "handle": "@RichRebuilds",
+     "name": "Rich Rebuilds",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCfV0_wbjG8KJADuZT2ct4SA",
+     "subscribers_approx": 1975000
+    },
+    {
+     "handle": "@SuperfastMatt",
+     "name": "SuperfastMatt",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCU5adS8d-YX7GbJcnH0x6uA",
+     "subscribers_approx": 686000
+    }
+   ]
+  },
+  {
+   "sub_genre": "podcast-history",
+   "big_creators": [
+    {
+     "handle": "@dancarlinpodcaster",
+     "name": "Dan Carlin",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UC3RcjbuyF5M1U4R62zjE3hg",
+     "subscribers_approx": 628000
+    },
+    {
+     "handle": "@restishistorypod",
+     "name": "The Rest Is History",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCUYK0BJZF3yNb2fw1EdAXUQ",
+     "subscribers_approx": 621000
+    }
+   ]
+  },
+  {
+   "sub_genre": "podcast-science",
+   "big_creators": [
+    {
+     "handle": "@StarTalk",
+     "name": "StarTalk",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCqoAEDirJPjEUFcF2FklnBA",
+     "subscribers_approx": 6069000
+    },
+    {
+     "handle": "@CloserToTruthTV",
+     "name": "Closer To Truth",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCl9StMQ79LtEvlrskzjoYbQ",
+     "subscribers_approx": 1001000
+    }
+   ]
+  },
+  {
+   "sub_genre": "podcast-books-literature",
+   "big_creators": [
+    {
+     "handle": "@dailystoic",
+     "name": "Daily Stoic",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCkUaT0T03TJvafYkfATM2Ag",
+     "subscribers_approx": 2076740
+    }
+   ]
+  },
+  {
+   "sub_genre": "ice-hockey",
+   "big_creators": [
+    {
+     "handle": "@NHL",
+     "name": "NHL",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCqFMzb-4AUf6WAIbl132QKA",
+     "subscribers_approx": 3100000
+    },
+    {
+     "handle": "@CoachJeremy",
+     "name": "Coach Jeremy",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCDGB6MoY1PIuX5oHJSH9Cgg",
+     "subscribers_approx": 1340000
+    }
+   ]
+  },
+  {
+   "sub_genre": "improv-comedy",
+   "big_creators": [
+    {
+     "handle": "@WhoseLineIsItAnyway",
+     "name": "Whose Line Is It Anyway?",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCKg_ZFByYTINckLG76cjUEg",
+     "subscribers_approx": 797000
+    },
+    {
+     "handle": "@Dropout",
+     "name": "Dropout",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCPDXXXJj9nax0fr0Wfc048g",
+     "subscribers_approx": 15409000
+    }
+   ]
+  },
+  {
+   "sub_genre": "baseball",
+   "big_creators": [
+    {
+     "handle": "@JomboyMedia",
+     "name": "Jomboy Media",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCl9E4Zxa8CVr2LBLD0_TaNg",
+     "subscribers_approx": 2350000
+    },
+    {
+     "handle": "@MLB",
+     "name": "MLB",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCoLrcjPV5PbUrUyXq5mjc_A",
+     "subscribers_approx": 7509000
+    }
+   ]
+  },
+  {
+   "sub_genre": "3d-modelling-blender",
+   "big_creators": [
+    {
+     "handle": "@blenderguru",
+     "name": "Blender Guru",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCOKHwx1VCdgnxwbjyb9Iu1g",
+     "subscribers_approx": 3459000
+    },
+    {
+     "handle": "@CGGeek",
+     "name": "CG Geek",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCG8AxMVa6eutIGxrdnDxWpQ",
+     "subscribers_approx": 1159000
+    },
+    {
+     "handle": "@cg_cookie",
+     "name": "CG Cookie",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UC9VayT7q3pQ7tdF-TG4Q0yQ",
+     "subscribers_approx": 820000
+    }
+   ]
+  },
+  {
+   "sub_genre": "entrepreneurship-side-hustles",
+   "big_creators": [
+    {
+     "handle": "@AlexHormozi",
+     "name": "Alex Hormozi",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCUyDOdBWhC1MCxEjC46d-zw",
+     "subscribers_approx": 4703000
+    },
+    {
+     "handle": "@myfirstmillionpod",
+     "name": "My First Million",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UCyaN6mg5u8Cjy2ZI4ikWaug",
+     "subscribers_approx": 978000
+    }
+   ]
+  },
+  {
+   "sub_genre": "rc-planes",
+   "big_creators": [
+    {
+     "handle": "@FliteTest",
+     "name": "FliteTest",
+     "source": "https://socialcounts.org/youtube-live-subscriber-count/UC9zTuyWffK9ckEz1216noAw",
+     "subscribers_approx": 2148525
     }
    ]
   }

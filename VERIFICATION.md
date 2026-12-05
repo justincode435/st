@@ -4609,3 +4609,120 @@ The military-collecting subagent finished all three fragment files (10 channels,
 - **Verification:** `node --check` passes on `public/app.js` and `server.js`. Backups: `/tmp/channels-pre-update94merge.json`, `/tmp/bigcreators-pre-update94merge.json`. Zip rebuilt — see below. NOT pushed to GitHub, NOT deployed to Render — Justin deploys himself.
 - **Smoke test (fresh extract of the rebuilt zip, scratch server port 3252, no DATABASE_URL / local-file mode; `npm install` run in the scratch dir first since the zip excludes node_modules):** server started ("SmallTube listening on port 3252 — 2444 channels"); homepage 200, /shorts 200, /about 200, /privacy 200; `/api/health` reports **2,444 channels**; searches return the new channels (chess 13, engineering 20, metal-detecting 5, Training Positive 1, Kullcraven 1 — search also matches similar_to/name, so counts exceed the new-lane sizes); searches for removed channels return 0 (FarmtruckandAZN, TornadoTRX, BirdTricks, Luke Kwon Golf all 0). Served `app.js` contains the Update 94/95/96 code markers (smalltube-shorts-sound, prefetchFeedPage, requestFullscreen, feedNewVideoIds) and the new lanes in `CATEGORIES_TREE`; `channels.json` in the zip is 2,444 with `max_subscribers` 450000 (temporary rule); map lanes 194; no fragments in the zip. Scratch server stopped and cleaned up. Videos in search were 0–1, the pre-existing cold-server state (rolling poller had only cached ~75 videos at startup), not a regression.
 - **Format note (caught and fixed during this merge):** the first merge write saved channels.json as a bare JSON list; the file's real format is a dict (`channels`, `checked_date`, `max_subscribers`, `note`, `site`). Restored the dict format before rebuilding the zip and verified it in the zip. The graduated threshold is a hardcoded `GRAD_THRESHOLD = 500000` in server.js, so the metadata `max_subscribers: 450000` (temporary rule) does not change graduated behaviour.
+
+## Update 100 — new-lane merge (24 lanes + urbex top-up): 2,469 → 2,715 channels (2026-12-05)
+
+- **Approval:** Justin in chat: "Review the flags first, then merge". Flags reviewed first
+  (tracker + all 25 evidence files), then merged. **+246, zero held out at re-verification.**
+- **Why 246, not 257/256:** the vetting round passed 259 gross (first half 97, second half 149,
+  urbex 13). Exclusions: Dr. Karen Becker, iTrain Hockey, Exploration Unknown (−3 → 256).
+  **rc-planes (10 vetted passes) was in the tracker but absent from the merge lane list, so it
+  was NOT merged** — left out rather than silently added. 2,469 + 246 = 2,715; with rc-planes
+  it would have been 2,725. Held for a follow-up merge if Justin wants it.
+- **New lanes (24):** minecraft 13, pilates 16, soccer-football 10, tabletop-rpg 12,
+  paleontology-dinosaurs 19, psychology-neuroscience 9, sports-cards-collecting 13,
+  antiques-collecting 15, powerlifting-strength 8, road-running-marathon 15,
+  genealogy-family-history 8, maritime-history 5, archaeology-fieldwork 6, ev-conversions 12,
+  podcast-history 10, podcast-science 7, podcast-books-literature 11, ice-hockey 8,
+  improv-comedy 5, baseball 15, 3d-modelling-blender 13, entrepreneurship-side-hustles 2,
+  veterinary-life 1 (Vet Med Corner only), parkour-freerunning 1 (AmericanParkour only);
+  urban-exploration top-up 12 (17 live → 30). Painting-tutorials 0 — scope failed vs
+  art-design, no lane created.
+- **Records:** the vetting round produced evidence files only (no `*-channels.json`
+  fragments), so all 246 records were extracted from the evidence files (handle + channel
+  ID + subs) into `update100-groupA/B/C/D-channels.json` and `update100-urbex-channels.json`,
+  then live re-checked at merge: every RSS HTTP 200 with 15 entries and matching feed
+  title, every live sub count under 450,000, every pass skip-checked by ID/handle/name
+  against live `channels.json`, the denied register and the back-burner file. **Zero drops.**
+- **One RSS exception, documented:** Wandering Wiener Antiques (360 subs) returned 13 entries —
+  the channel has only 13 videos ever, so the feed is its complete catalogue (13/13). Kept.
+- **Near-450K re-checks (old → live, all kept):** Into the Impossible 438,643 → 438,646;
+  Lottie Murphy 424,027 → 424,028; CG Boost 415,458 → 415,459; Ryan King Art 409,238 → 409,246;
+  Dr. Lori 407,148 → 407,150; Runesmith 404,995 → 404,996; Brick Immortar 403,627 → 403,628;
+  Football Meta 403,915 → 403,915; xBCrafted 398,683 → 398,683. Into the Impossible is
+  closest to the line — re-check again at the next merge / at launch.
+- **Stale passes kept (within the ~1-year rule, caveats carried):** harry blends (Jan 2026),
+  Pilates with Natalia (Apr 2026), Maritime Horrors (Mar 2026), TikiTrex (~10-mo gap),
+  Abandoned Steve (9.5-mo gap), JermsyBoy (no edited long-form since Jan 2026, livestreams
+  active), Paleo Analysis (9-mo gap, hiatus), AmericanParkour (May 2026), History of
+  Byzantium (audio ended summer 2025, YT back-catalogue current).
+- **Kept despite thin/soft flags:** GeneaVlogger, Kirkus Reviews, Layton + Blez Sports Cards,
+  AntiquesArena (3 of last 5 uploads AI-generated adverts, bulk real vlogs), Flint Dibble,
+  FORDY RUNS, Pete Rubish — all in `vetting.caveat` on their records.
+- **Map (big_creators.json): 196 → 218 lanes.** 22 new anchor entries, all verified live
+  (Tifo Football verified live at merge, 1,837,000 — resolves the Group A flag). Sports Card
+  Investor (481,768) is a peer anchor, not >500K, alongside Luke Solve Collectibles
+  (5,249,000) under sports-cards-collecting. Daily Stoic anchor carries the philosophy/books
+  caveat. **F2Freestylers stale handle FIXED:** `@f2freestylers-ultimatesocc336` (dead 13-sub
+  channel) → `@ProFootballAcademyOfficial`, ID UCKvn9VBLAiLiYL4FFJHri6g, 13,855,181 subs;
+  map name kept as "F2Freestylers" because live channel Joner Football references it in
+  `similar_to`. Handle corrections: Mumbo Jumbo `@thatmumbojumbo`, PBS Eons `@eons`,
+  Moth Light Media `@mothlightmedia1936`. **similar_to violations after merge: 0.**
+- **Parents (CATEGORIES_TREE):** new parent **Business & Money** — finance-business (already
+  live, 21 channels, was parentless) + entrepreneurship-side-hustles. Gaming 11 → 13,
+  Sports 18 → 23, Tech 13 → 14, Vehicles 14 → 15, Podcasts 8 → 11, History 7 → 10,
+  Science 7 → 9, Collecting 6 → 8, Pets 6 → 7, Comedy 5 → 6, Fitness 3 → 5. All over the
+  10-sub guideline — flagged, NOT trimmed. Search synonyms added for all 24 new lanes.
+- **Back-burner file: 101 → 193 records** (+91 evidence-file holds, all live-verified
+  2026-12-05, + Pro Football Academy, formerly F2Freestylers). Includes Mobile Instinct
+  483,963. Barely-over-line: Dr. Sahar Yousef 452,902; PythonMC 454,619; Matthew Colville
+  462,537; PilatesBodyRaven 463,964.
+- **Denied register: 2,058 → 2,423 unique** (Sections 1–5: 982 / 79 / 829 / 387 / 120).
+  363 new denials from the 25 evidence files (192 Section 1, 21 Section 2, 150 Section 3)
+  plus 2 duplicates of live channels found during vetting — Astronomy Cast and The Story
+  Collider, both already live, added to Section 5. **Abandoned UK moved Section 3 →
+  Section 1** (dormant, one video 2026-08-27 after a 5.5-year gap). Becker, iTrain Hockey
+  and Exploration Unknown are NOT in the register (passes/exclusions, not merits denials).
+- **Smoke test (fresh extract of the rebuilt zip, scratch server port 3271, no DATABASE_URL /
+  local-file mode; `npm install` run in the scratch dir first since the zip excludes
+  node_modules):** homepage 200, `/api/health` 2,715 channels (graduated 0, pollSliceSize 90),
+  `/shorts` 200, `/about` 200, `/api/search?q=minecraft` returns the new minecraft channels,
+  `/api/channels` count 2,715. Test server stopped. Final zip rebuilt after this VERIFICATION
+  edit and re-checked (port 3272, `/api/health` 2,715) — see change log.
+- **Shipped:** zip rebuilt as `smalltube-update100-2715ch.zip` (working copy
+  `smalltube-render.zip` byte-identical). Nothing pushed to GitHub, nothing deployed to
+  Render — Justin deploys himself.
+
+## Update 101 — follow-up merge: rc-planes + Daily Stoic anchor confirmed (2026-12-05)
+
+- **Result: 2,715 → 2,725 channels (+10).** Source: `vetting-rc-planes.md`
+  (first half, vetted 2026-12-04; held out of Update 100 because the lane
+  was absent from that merge's lane list). Approval: Justin in voice chat
+  2026-12-05 — "add Daily Stoic and merge RC planes as well."
+- **Re-checks (all 10, live 2026-12-05):** RSS HTTP 200 with 15 entries and
+  matching feed title; live subs under 450,000 (Two Brothers Radio Control
+  200,915 → 200,922; BrianPhillipsRC 176,936 → 176,939; The RC Geek 68,391;
+  Tail Heavy Productions 73,238; SteffenRC 20,000; Model AV8R 34,292 →
+  34,293; The Mach Initiative 28,411; Fat Guy Flies RC 12,500; RC Pilot
+  Will 5,660; SlowFlyer85 397). Duplicate-checked by ID/handle/name
+  against live `channels.json`, skip-checked against the denied register
+  and the back-burner file. **Zero drops.** No channel near the 450K line
+  (largest 200,922).
+- **Notes:** SlowFlyer85's RSS feed title carries a leading space
+  (" SlowFlyer85") — same channel, kept. BrianPhillipsRC's latest uploads
+  include a heli short and an RC drift truck; planes remain dominant (~9 of
+  last 15) — caveat on its record. Thinnest passes kept (bars still met):
+  Fat Guy Flies RC exactly 4/4, SlowFlyer85 exactly 3/3. Tail Heavy
+  Productions latest 2026-08-29 (posting slowed, creators on a break) —
+  still active. Wrong-handle traps avoided: @TwoBrothersRC (30 subs, cars)
+  is NOT the planes channel; @ModelAv8r (7 subs, 2013) is NOT
+  @ModelAV8RChannel.
+- **Daily Stoic anchor — confirmed, NOT duplicated:** Daily Stoic
+  (@dailystoic, UCkUaT0T03TJvafYkfATM2Ag) was ALREADY in
+  `big_creators.json` under podcast-books-literature (added in Update 100).
+  Justin confirmed it as the lane's anchor on 2026-12-05. Live re-check:
+  RSS 200, 15 entries, latest 2026-12-04, subs 2,076,740 (map count updated
+  from 2,077,000). Anchor only — NOT added to `channels.json`, adds nothing
+  to the count.
+- **Map (big_creators.json): 218 → 219 lanes.** New entry rc-planes →
+  FliteTest (@FliteTest, UC9zTuyWffK9ckEz1216noAw, 2,148,525 live
+  2026-12-05, RSS 200/15, latest 2026-12-02). FliteTest stays in the map
+  under drones-fpv as well. **similar_to violations after merge: 0.**
+- **Parents (CATEGORIES_TREE):** RC 8 → 9 subs (rc-planes added; within
+  the 10-sub guideline). Search alias added: 'rc-planes': 'rc planes
+  remote control aircraft'.
+- **Exclusions still in force:** Dr. Karen Becker, iTrain Hockey,
+  Exploration Unknown — none live, none merged.
+- **Shipped:** zip rebuilt as `smalltube-update101-2725ch.zip` (working copy
+  `smalltube-render.zip` byte-identical). Nothing pushed to GitHub, nothing
+  deployed to Render — Justin deploys himself.

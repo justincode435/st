@@ -1072,6 +1072,18 @@ app.get('/api/videos', (req, res) => {
     list = list.filter((v) => lengthMatchesServer(v.durationSeconds, ranges));
   }
   if (String(graduated) === '1') list = list.filter((v) => isGraduated(byId.get(v.channelId)));
+  // Update 99: ?newAfter=<ISO timestamp> — session-NEW batch for
+  // Refresh Feed. Returns only videos the server first cached after
+  // the given instant (firstSeenAt > newAfter), in the usual
+  // newest-first order. The client passes its in-memory baseline, so
+  // Refresh can pin videos the poller just found even when they were
+  // published days ago and sit far beyond page 1 (limit 30). Test
+  // 2026-12-04 proved the hole: 370 session-new videos beyond page 1
+  // after a 45s wait on a scratch server, only 19 pinnable.
+  if (req.query.newAfter) {
+    const na = String(req.query.newAfter);
+    list = list.filter((v) => v.firstSeenAt && v.firstSeenAt > na);
+  }
   if (q) {
     const needle = String(q).toLowerCase();
     list = list.filter((v) => (v.title + ' ' + v.channelName).toLowerCase().includes(needle));

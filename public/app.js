@@ -838,31 +838,37 @@ function refreshStatusLine() {
 //   cap, nothing trimmed.
 const CATEGORIES_TREE = [
   { id: 'art-comics', label: 'Art & Comics', subs: ['art-design', 'independent-comics', 'photography'] },
-  { id: 'cars', label: 'Vehicles', subs: ['cars', 'car-reviews', 'formula-1', 'drag-racing', 'classic-cars', 'car-restoration', 'car-modifications', 'car-detailing', 'circle-track-stock-car', 'rally-racing', 'car-drifting', 'aviation-planes', 'car-repair'] },
-  { id: 'comedy', label: 'Comedy', subs: ['comedy-sketch', 'stand-up-comedy', 'podcast-stand-up', 'podcast-comedy-conversational', 'podcast-comedy-interview'] },
-  { id: 'collecting', label: 'Collecting', subs: ['pokemon-collecting', 'coin-collecting', 'military-collecting', 'vintage-camera-collecting', 'sneaker-collecting', 'vinyl-collecting'] },
+  // Motorcycles moved here 2026-12-04 (Justin — was a live lane with no
+  // parent, not in the tree at all). Vehicles now has 14 subs, over the
+  // 10-sub guideline — flagged, not trimmed.
+  { id: 'cars', label: 'Vehicles', subs: ['cars', 'car-reviews', 'formula-1', 'drag-racing', 'classic-cars', 'car-restoration', 'car-modifications', 'car-detailing', 'circle-track-stock-car', 'rally-racing', 'car-drifting', 'aviation-planes', 'car-repair', 'motorcycles', 'ev-conversions'] },
+  { id: 'comedy', label: 'Comedy', subs: ['comedy-sketch', 'stand-up-comedy', 'podcast-stand-up', 'podcast-comedy-conversational', 'podcast-comedy-interview', 'improv-comedy'] },
+  { id: 'collecting', label: 'Collecting', subs: ['pokemon-collecting', 'coin-collecting', 'military-collecting', 'vintage-camera-collecting', 'sneaker-collecting', 'vinyl-collecting', 'sports-cards-collecting', 'antiques-collecting'] },
   { id: 'crafts', label: 'Crafts', subs: ['knitting-crochet', 'woodworking', 'blacksmithing-metalwork', 'pottery-ceramics', 'sewing-quilting', 'lego-brick-building', 'glassblowing', 'leatherworking', 'candle-soap-making', 'arts-crafts', 'jewelry-making'] },
   { id: 'diy-home', label: 'DIY & Home', subs: ['diy-cabin-builds', 'diy-home', 'gardening', 'community-gardening', 'farm-life', 'beekeeping', 'aquaponics', 'off-grid-living', 'tiny-house-living', 'diesel-heaters', 'traditional-boat-building', 'model-railroad', 'vintage-tech-restoration', 'bushcraft', 'interior-design', 'home-cleaning-tidying', 'bonsai', 'home-repair', 'lock-picking'] },
   { id: 'food', label: 'Food', subs: ['cooking-bbq-griddle', 'cooking-home-recipes', 'cooking-outdoor-fire', 'cooking-weeknight-budget', 'food-review', 'foraging', 'specialty-coffee', 'cocktails-bartending', 'baking', 'homebrewing', 'tea-culture'] },
-  { id: 'fitness', label: 'Fitness', subs: ['yoga', 'calisthenics', 'fitness-health'] },
+  { id: 'fitness', label: 'Fitness', subs: ['yoga', 'calisthenics', 'fitness-health', 'pilates', 'powerlifting-strength'] },
   // Chess moved here from Learning 2026-12-04 (Justin — chess is a game, not a
   // study lane). Gaming now has 11 subs, over the 10-sub guideline — flagged, not trimmed.
-  { id: 'gaming', label: 'Gaming', subs: ['gaming-indie-reviews', 'gaming-variety-retro', 'retro-gaming-repair', 'board-game-deep-dives', 'chess', 'podcast-gaming-pokemon', 'pc-gaming', 'sim-racing', 'fortnite', 'speedcubing', 'speedrunning'] },
-  { id: 'history', label: 'History', subs: ['history-ancient-civilisations', 'history-general', 'history-medieval-castles', 'history-ww2-relic-hunting', 'local-history-walks', 'mythology-folklore', 'metal-detecting'] },
+  { id: 'gaming', label: 'Gaming', subs: ['gaming-indie-reviews', 'gaming-variety-retro', 'retro-gaming-repair', 'board-game-deep-dives', 'chess', 'podcast-gaming-pokemon', 'pc-gaming', 'sim-racing', 'fortnite', 'speedcubing', 'speedrunning', 'minecraft', 'tabletop-rpg'] },
+  { id: 'history', label: 'History', subs: ['history-ancient-civilisations', 'history-general', 'history-medieval-castles', 'history-ww2-relic-hunting', 'local-history-walks', 'mythology-folklore', 'metal-detecting', 'genealogy-family-history', 'maritime-history', 'archaeology-fieldwork'] },
   { id: 'kids-storytelling', label: 'Kids & Storytelling', subs: ['kids', 'storytelling-kids', 'storytelling'] },
   { id: 'learning', label: 'Learning', subs: ['language-learning', 'study-productivity'] },
   { id: 'music', label: 'Music', subs: ['music-celtic-relaxation', 'music-chill-curation', 'music-indie-artist', 'music-production', 'podcast-music-interview-collector', 'djing-mixing'] },
-  { id: 'podcasts', label: 'Podcasts', subs: ['podcast-comedy-conversational', 'podcast-comedy-interview', 'podcast-gaming-pokemon', 'podcast-interview', 'podcast-music-interview-collector', 'podcast-sports-nfl-team-fan', 'podcast-stand-up', 'podcast-true-crime'] },
+  { id: 'podcasts', label: 'Podcasts', subs: ['podcast-comedy-conversational', 'podcast-comedy-interview', 'podcast-gaming-pokemon', 'podcast-interview', 'podcast-music-interview-collector', 'podcast-sports-nfl-team-fan', 'podcast-stand-up', 'podcast-true-crime', 'podcast-history', 'podcast-science', 'podcast-books-literature'] },
   { id: 'performing-arts', label: 'Performing Arts', subs: ['magic-card-tricks', 'dance', 'cosplay', 'asmr', 'theatre-stage'] },
   { id: 'pranks', label: 'Pranks', subs: ['prank-bushman', 'prank-challenge', 'prank-public'] },
   { id: 'racing', label: 'Racing', subs: ['formula-1', 'drag-racing', 'rally-racing', 'circle-track-stock-car', 'car-drifting', 'rc-drag-cars', 'rc-drift-cars', 'sports-track-field'] },
-  { id: 'rc', label: 'RC', subs: ['rc-bashing', 'rc-crawling', 'rc-drag-cars', 'rc-drift-cars', 'rc-modifications', 'rc-reviews', 'rc-unboxing', 'drones-fpv'] },
-  { id: 'science', label: 'Science', subs: ['science-marine-biology', 'science-space-physics', 'rockhounding-geology', 'astrophotography', 'storm-chasing-weather', 'birdwatching', 'engineering'] },
-  { id: 'sports', label: 'Sports', subs: ['sports-basketball-1v1', 'sports-track-field', 'podcast-sports-nfl-team-fan', 'fishing', 'cycling', 'skateboarding', 'climbing-bouldering', 'martial-arts', 'hunting', 'sports-general', 'trail-running', 'archery', 'surfing', 'golf', 'skiing-snowboarding', 'horse-riding-equestrian', 'kayaking-canoeing', 'scuba-diving-freediving'] },
-  { id: 'tech', label: 'Tech', subs: ['tech-ai-education', 'tech-electronics-maker', 'tech-gadgets', 'unboxing-tech', 'vintage-tech-restoration', 'retro-gaming-repair', '3d-printing', 'coding-programming', 'drones-fpv', 'watches', 'tech-repair', 'pc-repair', 'pc-reviews'] },
+  { id: 'rc', label: 'RC', subs: ['rc-bashing', 'rc-crawling', 'rc-drag-cars', 'rc-drift-cars', 'rc-modifications', 'rc-reviews', 'rc-unboxing', 'drones-fpv', 'rc-planes'] },
+  { id: 'science', label: 'Science', subs: ['science-marine-biology', 'science-space-physics', 'rockhounding-geology', 'astrophotography', 'storm-chasing-weather', 'birdwatching', 'engineering', 'paleontology-dinosaurs', 'psychology-neuroscience'] },
+  { id: 'sports', label: 'Sports', subs: ['sports-basketball-1v1', 'sports-track-field', 'podcast-sports-nfl-team-fan', 'fishing', 'cycling', 'skateboarding', 'climbing-bouldering', 'martial-arts', 'hunting', 'sports-general', 'trail-running', 'archery', 'surfing', 'golf', 'skiing-snowboarding', 'horse-riding-equestrian', 'kayaking-canoeing', 'scuba-diving-freediving', 'soccer-football', 'road-running-marathon', 'ice-hockey', 'baseball', 'parkour-freerunning'] },
+  { id: 'tech', label: 'Tech', subs: ['tech-ai-education', 'tech-electronics-maker', 'tech-gadgets', 'unboxing-tech', 'vintage-tech-restoration', 'retro-gaming-repair', '3d-printing', 'coding-programming', 'drones-fpv', 'watches', 'tech-repair', 'pc-repair', 'pc-reviews', '3d-modelling-blender'] },
   { id: 'travel', label: 'Travel', subs: ['travel-europe-city-guides', 'travel-vlog', 'travel-walking-tours', 'solo-travel', 'living-abroad', 'van-life', 'overlanding', 'neurodivergent-travel', 'local-history-walks', 'urban-exploration', 'bushcraft', 'prepping', 'sailing', 'camping', 'rv-living'] },
-  { id: 'pets', label: 'Pets', subs: ['aquariums', 'pets-animals', 'dog-training', 'cat-care', 'bird-keeping', 'reptile-keeping'] },
+  { id: 'pets', label: 'Pets', subs: ['aquariums', 'pets-animals', 'dog-training', 'cat-care', 'bird-keeping', 'reptile-keeping', 'veterinary-life'] },
   { id: 'crypto', label: 'Crypto', subs: ['crypto-news', 'crypto-gaming'] },
+  // Business & Money created Update 100 (2026-12-05): finance-business was
+  // a live lane with no parent; entrepreneurship-side-hustles is its sibling.
+  { id: 'business-money', label: 'Business & Money', subs: ['finance-business', 'entrepreneurship-side-hustles'] },
   { id: 'true-crime', label: 'True Crime', subs: ['true-crime-behavioural-analysis', 'true-crime-contemporary-reporting', 'true-crime-documentary', 'true-crime-interrogation', 'true-crime-long-form-investigation', 'true-crime-long-form-legal', 'true-crime-missing-persons', 'police-bodycam', 'podcast-true-crime'] },
 ];
 // Search-only synonyms (Update 76): extra words a visitor might type
@@ -874,6 +880,7 @@ const CATEGORIES_TREE = [
 const CATEGORY_ALIASES = {
   'rc-drag-cars': 'racing rc racing', 'rc-drift-cars': 'racing rc racing drifting',
   'rc-crawling': 'rock crawling off road', 'rc-unboxing': 'unboxing', 'rc-modifications': 'mods upgrades',
+  'rc-planes': 'rc planes remote control aircraft',
   'formula-1': 'racing motorsport f1 formula one', 'drag-racing': 'racing car', 'rally-racing': 'racing car',
   'circle-track-stock-car': 'racing car nascar stock car', 'car-drifting': 'racing drifting',
   'car-reviews': 'car review', 'car-modifications': 'mods tuning', 'car-detailing': 'cleaning',
@@ -980,6 +987,31 @@ const CATEGORY_ALIASES = {
   'theatre-stage': 'theatre theater stage acting musical broadway',
   'vinyl-collecting': 'vinyl records lp record collecting',
   'reptile-keeping': 'reptiles snakes lizards geckos terrarium',
+  // Update 100 new lanes (search-only synonyms):
+  'minecraft': 'minecraft mojang blocks crafting redstone',
+  'pilates': 'pilates reformer mat pilates',
+  'soccer-football': 'soccer football futbol premier league',
+  'tabletop-rpg': 'dnd dungeons dragons rpg tabletop',
+  'paleontology-dinosaurs': 'dinosaurs fossils paleontology prehistoric',
+  'psychology-neuroscience': 'psychology neuroscience brain mental health',
+  'sports-cards-collecting': 'sports cards trading cards baseball cards',
+  'antiques-collecting': 'antiques vintage picking thrift appraisal',
+  'powerlifting-strength': 'powerlifting strength training squat bench deadlift',
+  'road-running-marathon': 'running marathon road running jogging',
+  'genealogy-family-history': 'genealogy family history ancestry dna',
+  'maritime-history': 'maritime ships naval sailing history',
+  'archaeology-fieldwork': 'archaeology dig excavation fieldwork',
+  'ev-conversions': 'electric vehicle conversion ev swap',
+  'podcast-history': 'history podcast',
+  'podcast-science': 'science podcast',
+  'podcast-books-literature': 'books podcast literature reading',
+  'ice-hockey': 'hockey ice hockey nhl',
+  'improv-comedy': 'improv improvisation comedy',
+  'baseball': 'baseball mlb',
+  '3d-modelling-blender': 'blender 3d modelling',
+  'entrepreneurship-side-hustles': 'entrepreneur side hustle business startup',
+  'veterinary-life': 'veterinary vet animals',
+  'parkour-freerunning': 'parkour freerunning',
 };
 // Parent-name synonyms, also search-only: e.g. "motorsport" finds the
 // Racing parent and everything under it; "remote control" finds RC.
@@ -997,6 +1029,7 @@ const PARENT_ALIASES = {
   crafts: 'craft handmade making', 'performing-arts': 'performance stage theatre',
   fitness: 'fitness workout exercise health gym',
   learning: 'education study school languages',
+  'business-money': 'business money finance investing',
 };
 const parentToken = (id) => 'parent:' + id;
 // Parent-select-all (2026-12-04, Justin): checking a parent selects ALL
@@ -2881,16 +2914,34 @@ async function refreshFeedInPlace() {
     }
     // Update 96 (reworked): NEW-after-refresh, time-based. The batch
     // is every video the server first cached after this page loaded
-    // (isSessionNew) — wherever it sits, not just page-1 videos
-    // missing from the pre-refresh list. The old diff missed videos
-    // the visitor had already scrolled/prefetched past, so a refresh
-    // could show a bunch of new videos with only one badged. Pin the
-    // session-new videos to the front in their existing newest-first
-    // order, the rest follow. Top Rated keeps its own order (badges
-    // still show in place). A refresh with nothing new changes
-    // nothing — the previous batch's badges stay, because the
-    // baseline never moves mid-session.
+    // (isSessionNew). Pin the session-new videos to the front in
+    // their existing newest-first order, the rest follow. Top Rated
+    // keeps its own order (badges still show in place). A refresh
+    // with nothing new changes nothing — the previous batch's badges
+    // stay, because the baseline never moves mid-session.
+    // Update 99: the batch must be FETCHED, not just pinned. Page 1
+    // alone (30 newest by publish date) cannot contain a video the
+    // poller just found if it was published days ago — it sits beyond
+    // offset 30, so Refresh could never surface it. Test 2026-12-04
+    // proved it: 370 session-new videos beyond page 1 after a 45s
+    // wait, only 19 pinnable. ?newAfter= asks the server for every
+    // video first cached after this page loaded (same feed filters,
+    // up to 100); the batch goes at the very front, still labelled
+    // NEW. The page-1 pin below stays as a fallback if the batch
+    // fetch fails.
     if (sessionNewBaseline && sortMode !== 'top') {
+      try {
+        const q = feedQueryParams();
+        q.set('newAfter', sessionNewBaseline);
+        q.set('limit', '100');
+        q.set('offset', '0');
+        const d = await (await fetch('/api/videos?' + q.toString())).json();
+        const batch = (d.videos || []).filter(isSessionNew);
+        if (batch.length) {
+          const ids = new Set(batch.map((v) => v.videoId));
+          feedVideos = [...batch, ...feedVideos.filter((v) => !ids.has(v.videoId))];
+        }
+      } catch (e) { /* batch fetch failed — page-1 pin below still applies */ }
       const fresh = feedVideos.filter(isSessionNew);
       if (fresh.length) feedVideos = [...fresh, ...feedVideos.filter((v) => !isSessionNew(v))];
     }
