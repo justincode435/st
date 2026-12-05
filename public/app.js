@@ -15,7 +15,7 @@ const feedSubs = new Set(); // subscriber "up to" caps, e.g. 10000, 250000
 const shortsGenres = new Set();
 const shortsSubs = new Set();
 let shortsIncludeGraduated = false; // Shorts Filters: "Include graduated Shorts" — off by default (2026-12-04, Justin)
-const SUBS_OPTIONS = [1000, 10000, 25000, 50000, 100000, 250000, 500000]; // Update 77: under-1K tier first — order is under 1K, 10K, 25K, 50K, 100K, 250K, 500K; both Filters panels and /shorts URL parsing read this one list
+const SUBS_OPTIONS = [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000]; // Update 77: under-1K tier first — order is under 1K, 5K, 10K, 25K, 50K, 100K, 250K, 500K; both Filters panels and /shorts URL parsing read this one list (5K added 2026-12-04, Justin)
 let sortMode = 'newest'; // homepage default is ALWAYS newest first (Update 10)
 let topVideoOrder = [], topChannelOrder = [];
 let ratingCache = {};
@@ -57,16 +57,38 @@ function setPlayerSrc(url) {
 // not reachable yet.
 function shortsIframeSrc(fr) { return (fr && fr.dataset && fr.dataset.loadedSrc) || (fr && fr.getAttribute('src')) || ''; }
 function setShortsIframeSrc(fr, url) {
+  // Fast-scroll autoplay fix (2026-12-04, Justin: Shorts scrolled past
+  // quickly did not start playing). Root cause: rewriting an iframe's
+  // src re-navigates it, which kills the YT.Player wrapping it — but
+  // the stale player stayed in shortsPlayers, so activation called
+  // playVideo() on a dead player and the video sat paused. Dropping
+  // the map entry here means the next activation creates a fresh
+  // player for the reloaded iframe (onReady then starts it).
+  dropShortsPlayerForFrame(fr);
   try {
     if (fr && fr.contentWindow) { fr.contentWindow.location.replace(url); fr.dataset.loadedSrc = url; return; }
   } catch (e) { /* cross-origin / not ready — fall through to src */ }
   fr.setAttribute('src', url); fr.dataset.loadedSrc = url;
 }
 function clearShortsIframeSrc(fr) {
+  dropShortsPlayerForFrame(fr);
   try {
     if (fr && fr.contentWindow) fr.contentWindow.location.replace('about:blank');
   } catch (e) { /* ignore */ }
   if (fr) { delete fr.dataset.loadedSrc; fr.removeAttribute('src'); }
+}
+// Drop (do NOT destroy — destroy() removes the iframe element) the API
+// player for the video in this iframe, e.g. because its src was just
+// rewritten and the old player object is now stale. The next activation
+// rebuilds a fresh player via ensureShortsPlayer.
+function dropShortsPlayerForFrame(fr) {
+  try {
+    const item = fr && fr.closest ? fr.closest('.short-item') : null;
+    const vid = item && item.dataset ? item.dataset.id : null;
+    if (!vid) return;
+    shortsPlayers.delete(vid);
+    shortsPlayersReady.delete(vid);
+  } catch (e) { /* no player map yet / detached frame — nothing to drop */ }
 }
 const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Subcategory display labels (Update 78): proper title case. The slugs
@@ -129,13 +151,27 @@ let feedTotal = 0;
 let feedBuffered = null;
 let feedBuffering = false;
 let feedPrefetchGen = 0; // bumped on reset — a prefetch from before the reset must not touch the new buffer/flag
-// Update 96: NEW-after-refresh — session-only, IN-MEMORY Set of video
-// IDs that arrived in the system since this user last loaded or
-// refreshed the main feed. Plain JS variable only — NOT localStorage,
-// NOT the server — so it dies on page reload, never leaks to other
-// users, and a fresh page load shows plain chronological order with
-// no NEW tags. Only populated by refreshFeedInPlace().
-let feedNewVideoIds = new Set();
+// Update 96 (reworked 2026-12-04, Justin's live-test reports): NEW-after-refresh —
+// session-only, IN-MEMORY baseline: the newest firstSeenAt (server time)
+// among the videos present when this page first loaded. A video is NEW
+// when the server first cached it AFTER that moment. Plain JS variable
+// only — NOT localStorage, NOT the server — so it dies on page reload
+// and a fresh load shows plain chronological order with no NEW tags.
+// Why time-based, not the first version's list-diff (fresh page 1 minus
+// the previously loaded list): the diff missed videos the visitor had
+// already scrolled/prefetched past (only 1 of a bunch got the badge),
+// and jumping to Shorts / a channel / the Channels tab wiped the
+// badges entirely while the pinned order survived — pinned videos with
+// no badges, and badges with no pinning, depending on the exact path
+// taken. The baseline never moves mid-session, so none of that can
+// happen: a video cached mid-session is NEW wherever it appears.
+let sessionNewBaseline = null; // ISO timestamp string, or null until the first feed chunk lands
+function isSessionNew(v) {
+  // ISO strings compare correctly as strings (same toISOString format).
+  // A video with no firstSeenAt (e.g. cached before this build) is
+  // never NEW — safe fallback, never a guessed badge.
+  return !!(v && v.firstSeenAt && sessionNewBaseline && v.firstSeenAt > sessionNewBaseline);
+}
 let feedGraduatedOnly = false; // Filters panel: "Graduated channels only"
 let feedShowShorts = false; // Filters panel: "Show Shorts" — main feed default is OFF (Update 69b): long-form only unless opted in
 let channelVideos = []; // current channel page's accumulated videos
@@ -809,10 +845,12 @@ const CATEGORIES_TREE = [
   { id: 'diy-home', label: 'DIY & Home', subs: ['diy-cabin-builds', 'diy-home', 'gardening', 'community-gardening', 'farm-life', 'beekeeping', 'aquaponics', 'off-grid-living', 'tiny-house-living', 'diesel-heaters', 'traditional-boat-building', 'model-railroad', 'vintage-tech-restoration', 'bushcraft', 'interior-design', 'home-cleaning-tidying', 'bonsai', 'home-repair', 'lock-picking'] },
   { id: 'food', label: 'Food', subs: ['cooking-bbq-griddle', 'cooking-home-recipes', 'cooking-outdoor-fire', 'cooking-weeknight-budget', 'food-review', 'foraging', 'specialty-coffee', 'cocktails-bartending', 'baking', 'homebrewing', 'tea-culture'] },
   { id: 'fitness', label: 'Fitness', subs: ['yoga', 'calisthenics', 'fitness-health'] },
-  { id: 'gaming', label: 'Gaming', subs: ['gaming-indie-reviews', 'gaming-variety-retro', 'retro-gaming-repair', 'board-game-deep-dives', 'podcast-gaming-pokemon', 'pc-gaming', 'sim-racing', 'fortnite', 'speedcubing', 'speedrunning'] },
+  // Chess moved here from Learning 2026-12-04 (Justin — chess is a game, not a
+  // study lane). Gaming now has 11 subs, over the 10-sub guideline — flagged, not trimmed.
+  { id: 'gaming', label: 'Gaming', subs: ['gaming-indie-reviews', 'gaming-variety-retro', 'retro-gaming-repair', 'board-game-deep-dives', 'chess', 'podcast-gaming-pokemon', 'pc-gaming', 'sim-racing', 'fortnite', 'speedcubing', 'speedrunning'] },
   { id: 'history', label: 'History', subs: ['history-ancient-civilisations', 'history-general', 'history-medieval-castles', 'history-ww2-relic-hunting', 'local-history-walks', 'mythology-folklore', 'metal-detecting'] },
   { id: 'kids-storytelling', label: 'Kids & Storytelling', subs: ['kids', 'storytelling-kids', 'storytelling'] },
-  { id: 'learning', label: 'Learning', subs: ['language-learning', 'study-productivity', 'chess'] },
+  { id: 'learning', label: 'Learning', subs: ['language-learning', 'study-productivity'] },
   { id: 'music', label: 'Music', subs: ['music-celtic-relaxation', 'music-chill-curation', 'music-indie-artist', 'music-production', 'podcast-music-interview-collector', 'djing-mixing'] },
   { id: 'podcasts', label: 'Podcasts', subs: ['podcast-comedy-conversational', 'podcast-comedy-interview', 'podcast-gaming-pokemon', 'podcast-interview', 'podcast-music-interview-collector', 'podcast-sports-nfl-team-fan', 'podcast-stand-up', 'podcast-true-crime'] },
   { id: 'performing-arts', label: 'Performing Arts', subs: ['magic-card-tricks', 'dance', 'cosplay', 'asmr', 'theatre-stage'] },
@@ -1275,12 +1313,21 @@ function buildGenresPanel(panelEl, listEl, searchEl, genresSet, onChange) {
   const clearSearch = panelEl.querySelector('.genre-no-match button');
   if (clearSearch && searchEl) clearSearch.addEventListener('click', () => { searchEl.value = ''; filterGenrePanel(panelEl, ''); searchEl.focus(); });
 }
+// Subscriber caps are SINGLE-select (2026-12-04, Justin): "up to" caps
+// stack — the highest checked cap is the one that filters anyway — so
+// picking one clears the others. The set still holds at most one entry;
+// unchecking the active cap clears the filter entirely. Applies to all
+// three panels (feed, Shorts, search) — they share this builder.
 function buildSubsPanel(listEl, subsSet, onChange) {
   listEl.innerHTML = SUBS_OPTIONS.map((n) => `
     <label class="panel-row"><input type="checkbox" data-subs="${n}" ${subsSet.has(n) ? 'checked' : ''}> <span>Up to ${n.toLocaleString('en-US')}</span></label>`).join('');
   listEl.querySelectorAll('input[type=checkbox]').forEach((cb) => cb.addEventListener('change', () => {
     const n = Number(cb.dataset.subs);
-    if (cb.checked) subsSet.add(n); else subsSet.delete(n);
+    if (cb.checked) {
+      subsSet.clear();
+      listEl.querySelectorAll('input[type=checkbox]').forEach((other) => { if (other !== cb) other.checked = false; });
+      subsSet.add(n);
+    } else subsSet.delete(n);
     onChange();
   }));
 }
@@ -1557,6 +1604,16 @@ function appendFeedChunk(d) {
   // advance the offset — shared by the visible fetch and by
   // consuming the buffer, so a buffered page lands identically to a
   // freshly fetched one (same dedupe, status line, featured pick).
+  // Update 96: baseline the session-NEW rule on the FIRST chunk that
+  // lands (page 1 at load): the newest firstSeenAt in it. Every video
+  // the server caches after that instant is NEW for this session. Set
+  // once — later chunks never move it, or videos cached mid-session
+  // would stop being new.
+  if (sessionNewBaseline === null) {
+    let newest = null;
+    for (const v of (d.videos || [])) if (v.firstSeenAt && (!newest || v.firstSeenAt > newest)) newest = v.firstSeenAt;
+    if (newest) sessionNewBaseline = newest;
+  }
   lastFeedPollAt = d.lastPollAt || lastFeedPollAt; // status line refreshes once channels land
   const seen = new Set(allVideos.map((v) => v.videoId));
   for (const v of (d.videos || [])) if (!seen.has(v.videoId)) { seen.add(v.videoId); allVideos.push(v); }
@@ -1611,11 +1668,11 @@ async function prefetchFeedPage() {
 async function fetchFeedPage({ reset = false } = {}) {
   if (feedLoading) return;
   if (reset) { feedVideos = []; feedOffset = 0; feedHasMore = true; feedTotal = 0; feedBuffered = null; feedBuffering = false; feedPrefetchGen++;
-    // Update 96: any reset wipes the previous NEW batch — a filter /
-    // sort change, or a fresh load, ends that batch. refreshFeedInPlace
-    // recomputes the set from the fresh page 1 right after its reset,
-    // so clearing here never loses the batch it is about to tag.
-    feedNewVideoIds.clear(); }
+    // Update 96 (reworked): a reset does NOT wipe the NEW batch. The
+    // batch is time-based (sessionNewBaseline), not a list, so a
+    // filter / sort change or a fresh load cannot end it — it ends
+    // only when the page reloads and the in-memory baseline dies.
+  }
   if (!feedHasMore) { renderFeed(); return; }
   // Buffered page ready: render it immediately — no fetch wait, no
   // ~1s gap at the end of the list — then refill the buffer in the
@@ -1714,7 +1771,9 @@ function videoCard(v, opts) {
   // (renderFeed). Channel pages, search results, watch-page related
   // cards and /shorts all call videoCard() without it, so the NEW
   // badge can never appear there — main feed only, by construction.
-  const isNew = !!(opts && opts.showNew && feedNewVideoIds.has(v.videoId));
+  // The badge is time-based (isSessionNew): any video the server first
+  // cached after this page loaded, wherever it sits in the feed.
+  const isNew = !!(opts && opts.showNew && isSessionNew(v));
   return `<article class="card" data-id="${v.videoId}">
     <div class="thumb-wrap"><img class="thumb" loading="lazy" src="${v.thumbnail}" alt="">${looksLikeShort(v) ? `<span class="short-badge">⚡ Short</span>` : ''}${v.durationSeconds ? `<span class="duration-badge">${fmtDuration(v.durationSeconds)}</span>` : ''}</div>
     <div class="card-body"><h3>${escapeHtml(v.title)}${isNew ? ` <span class="new-badge">NEW</span>` : ''}</h3>
@@ -1736,8 +1795,14 @@ function render() {
   renderFeed();
 }
 function channelCard(c) {
+  // Update 96: channel picture from the YouTube Data API (the server
+  // fetches the URL, the browser loads it straight from YouTube's CDN —
+  // no image file is stored anywhere). No avatar (no API key yet, or
+  // the fetch failed) = no picture, no placeholder, no broken-image
+  // icon — onerror removes a dead URL too.
+  const avatar = c.avatar ? `<img class="channel-avatar" src="${escapeHtml(c.avatar)}" alt="" loading="lazy" onerror="this.remove()">` : '';
   return `<article class="card channel-card" data-id="${c.channel_id}">
-    <div class="card-body"><h3>${escapeHtml(c.name)}</h3>
+    <div class="card-body">${avatar}<h3>${escapeHtml(c.name)}</h3>
     <p class="meta">${escapeHtml(c.handle || '')} · ${fmtSubs(c.subscribers)} subscribers ${graduatedBadgeHtml(c)} · ${escapeHtml(subLabel(c.sub_genre || ''))}${alsoLanesHtml(c)}</p>
     <p>${escapeHtml(c.blurb || c.description || '')}</p>
     <p><strong>Similar to ${(c.similar_to || []).map(escapeHtml).join(', ')}</strong></p>
@@ -1895,7 +1960,7 @@ function renderChannelVideos() {
 // re-rendered when the full records land after a slim first paint.
 function renderChannelHeader(ch) {
   $('channelHeader').innerHTML = `
-    <h1>${escapeHtml(ch.name)}</h1>
+    ${ch.avatar ? `<img class="channel-avatar channel-avatar-lg" src="${escapeHtml(ch.avatar)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<h1>${escapeHtml(ch.name)}</h1>
     <p class="meta">${escapeHtml(ch.handle || '')} · ${fmtSubs(ch.subscribers)} subscribers ${graduatedBadgeHtml(ch)} (checked ${escapeHtml(ch.subscribers_checked || '2026-12-03')}) · ${escapeHtml(subLabel(ch.sub_genre || ''))}${alsoLanesHtml(ch)}</p>
     ${isGraduatedCh(ch) ? `<p class="meta">🎓 This channel joined SmallTube under 500K subscribers and has since grown past 500K. It stays listed — its videos now appear at the very end of the main feed.</p>` : ''}
     <p>${escapeHtml(ch.blurb || ch.description || '')}</p>
@@ -2307,11 +2372,15 @@ async function showShorts() {
   // Update 76: ?genre= and ?genres= both parsed; bare parent ids
   // ('rc') become parent tokens ('parent:rc').
   [...(params.get('genre') || '').split(','), ...(params.get('genres') || '').split(',')].map((s) => s.trim()).filter(Boolean).forEach((g) => shortsGenres.add(normaliseGenreToken(g)));
+  // Single-select (2026-12-04, Justin): a shared /shorts link may still
+  // carry several caps (?subs=1000,50000) — the server filters by the
+  // highest anyway, so keep only that one as the active cap.
   shortsSubs.clear();
-  (params.get('subs') || '').split(',').map((s) => Number(s)).filter((n) => SUBS_OPTIONS.includes(n)).forEach((n) => shortsSubs.add(n));
+  const urlCaps = (params.get('subs') || '').split(',').map((s) => Number(s)).filter((n) => SUBS_OPTIONS.includes(n));
   shortsIncludeGraduated = params.get('graduated') === '1';
   const legacyMax = Number(params.get('maxSubs') || '');
-  if (SUBS_OPTIONS.includes(legacyMax)) shortsSubs.add(legacyMax);
+  if (SUBS_OPTIONS.includes(legacyMax)) urlCaps.push(legacyMax);
+  if (urlCaps.length) shortsSubs.add(Math.max(...urlCaps));
   syncPanelChecks(); syncToolbarLabels();
   const key = shortsCacheKeyFor();
   const cacheUsable = shortsList.length > 0
@@ -2649,10 +2718,10 @@ async function checkForNewVideos() {
 setInterval(checkForNewVideos, 60000);
 checkForNewVideos();
 function showSection(id) {
-  // Update 96: leaving the feed view ends the current NEW batch — a
-  // fresh load or a return from a watch / channel / Shorts / search
-  // page shows plain chronological order with no NEW tags.
-  if (id !== 'feedView') feedNewVideoIds.clear();
+  // Update 96 (reworked): leaving the feed view does NOT end the NEW
+  // batch — jumping to Shorts / a channel / search and back keeps the
+  // badges, because the batch is the time-based baseline, not a set
+  // that navigation can clear. It ends only on page reload.
   ['watchView', 'channelView', 'aboutView', 'privacyView', 'feedView', 'searchView', 'shortsView'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
   // /shorts immersive layout (Update 74): three-quarter player with the
   // Categories toolbar still on top — better than YouTube, which forces a
@@ -2775,7 +2844,7 @@ $('searchSortSelect').addEventListener('change', async (e) => {
 // Update 82: the header search-type selector was removed (see the
 // searchType note above), so there is no type button/menu to wire up.
 syncSearchToolbarLabels();
-document.querySelectorAll('input[name="tab"]').forEach((r) => r.addEventListener('change', (e) => { activeTab = e.target.value; if (activeTab === 'channels') feedNewVideoIds.clear(); /* Update 96: switching to the Channels tab ends the NEW batch */ render(); }));
+document.querySelectorAll('input[name="tab"]').forEach((r) => r.addEventListener('change', (e) => { activeTab = e.target.value; render(); }));
 // Shared in-place feed refresh (Update 77) — used by BOTH the ↻
 // "Refresh feed" button and the "N new videos" pill.
 // Root cause of the reported bug: the old refreshBtn handler only
@@ -2810,26 +2879,22 @@ async function refreshFeedInPlace() {
       $('statusLine').textContent = 'Refresh failed — showing previous videos. Try again.';
       return;
     }
-    // Update 96: NEW-after-refresh. The videos that just arrived are
-    // the fresh page-1 IDs that were NOT in the pre-refresh list
-    // (`before`). Only videos passing the user's current filters are
-    // in that result — nothing filtered out is forced in. The set is
-    // session-only in-memory (declared near the feed state); a fresh
-    // page load never populates it. Zero new videos = no tags, no
-    // reorder. Pressing Refresh again recomputes it from scratch.
-    const beforeIds = new Set(before.map((v) => v.videoId));
-    const fresh = feedVideos.filter((v) => !beforeIds.has(v.videoId));
-    feedNewVideoIds = new Set(fresh.map((v) => v.videoId));
-    if (fresh.length) {
-      if (sortMode !== 'top') {
-        // Newest-first order: the just-arrived videos go to the front
-        // in their existing newest-first order, the rest follow.
-        // (Top Rated keeps its own order — the NEW badge still shows
-        // on those cards in place, without reordering the sort.)
-        feedVideos = [...fresh, ...feedVideos.filter((v) => beforeIds.has(v.videoId))];
-      }
-      renderFeed(); // re-render so the NEW badges show
+    // Update 96 (reworked): NEW-after-refresh, time-based. The batch
+    // is every video the server first cached after this page loaded
+    // (isSessionNew) — wherever it sits, not just page-1 videos
+    // missing from the pre-refresh list. The old diff missed videos
+    // the visitor had already scrolled/prefetched past, so a refresh
+    // could show a bunch of new videos with only one badged. Pin the
+    // session-new videos to the front in their existing newest-first
+    // order, the rest follow. Top Rated keeps its own order (badges
+    // still show in place). A refresh with nothing new changes
+    // nothing — the previous batch's badges stay, because the
+    // baseline never moves mid-session.
+    if (sessionNewBaseline && sortMode !== 'top') {
+      const fresh = feedVideos.filter(isSessionNew);
+      if (fresh.length) feedVideos = [...fresh, ...feedVideos.filter((v) => !isSessionNew(v))];
     }
+    renderFeed(); // re-render so the NEW badges show
     window.scrollTo(0, 0);
   }
   // Re-baseline against the fresh cache so the pill does not reappear
@@ -2880,8 +2945,6 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown') { e.preventDefault(); shortStep(1); }
   if (e.key === 'ArrowUp') { e.preventDefault(); shortStep(-1); }
 });
-$('shortsPrev').onclick = () => shortStep(-1);
-$('shortsNext').onclick = () => shortStep(1);
 // Shorts TRUE fullscreen (Update 95, 2026-12-04) — the browser's native
 // Fullscreen API, on #shortsWrap (the container holding the feed, nav
 // buttons and pills), NOT on the iframe. That distinction is the whole
@@ -2990,15 +3053,10 @@ function onShortsFullscreenChange() {
 document.addEventListener('fullscreenchange', onShortsFullscreenChange);
 document.addEventListener('webkitfullscreenchange', onShortsFullscreenChange);
 function syncShortsFullscreenBtn() {
-  const btn = $('shortsFullscreenBtn');
-  if (!btn) return;
-  // Our fullscreen works everywhere — no API support check, the button
-  // is never hidden for lack of it.
-  btn.classList.remove('hidden');
-  btn.textContent = shortsFullscreen ? '✕' : '⛶';
-  btn.setAttribute('aria-label', shortsFullscreen ? 'Exit fullscreen' : 'Fullscreen Shorts player');
-  btn.title = shortsFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen';
-  // Update 84: keep the labelled top button in sync with the round one.
+  // 2026-12-04 (Justin, desktop testing): the round side-column buttons
+  // (up / down / fullscreen) were removed entirely — scroll wheel +
+  // arrow keys navigate, and the labelled top pill is the fullscreen
+  // control. This only syncs that pill now.
   const topBtn = $('shortsFullscreenTopBtn');
   if (topBtn) {
     topBtn.textContent = shortsFullscreen ? '✕ Exit fullscreen' : '⛶ Fullscreen';
@@ -3006,7 +3064,6 @@ function syncShortsFullscreenBtn() {
     topBtn.title = shortsFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen';
   }
 }
-$('shortsFullscreenBtn').onclick = toggleShortsFullscreen;
 const shortsTopFsBtn = $('shortsFullscreenTopBtn');
 if (shortsTopFsBtn) shortsTopFsBtn.onclick = toggleShortsFullscreen;
 syncShortsFullscreenBtn();

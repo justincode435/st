@@ -54,12 +54,16 @@ const POLL_INTERVAL_MS = 60 * 60 * 1000; // 60 minutes — full-cycle target for
 const STAGGER_MS = 1000; // 1 second between channel fetches
 // Rolling poller (Update 69): slice size / interval are env-overridable
 // ONLY so tests can use a short interval (POLL_SLICE_INTERVAL_MS,
-// POLL_SLICE_SIZE). Production defaults: 45 channels every 5 minutes —
-// 513 channels cycle in ~57 min at ~1 req/sec, same total YouTube load
-// as the old once-an-hour full sweep, but spread out so polling is
-// always running instead of idle for 51 minutes then busy for 9.
+// POLL_SLICE_SIZE). Production defaults: 90 channels every 5 minutes —
+// 2,469 channels cycle in ~2.3 hours. Update 97 (Justin: don't push
+// YouTube — the old 4.5-hour cycle was already fine): slice doubled from
+// 45, stagger UNCHANGED at 1 sec between fetches, so the fastest rate
+// YouTube ever sees is still 1 request/sec — only the idle gap between
+// slices shrinks, and each channel is checked ~10x/day instead of ~5x.
+// The 429/503 Retry-After backoff in fetchChannel is still the guard
+// if YouTube ever complains.
 const ROLLING_SLICE_INTERVAL_MS = Math.max(1000, parseInt(process.env.POLL_SLICE_INTERVAL_MS || '300000', 10) || 300000);
-const ROLLING_SLICE_SIZE = Math.max(1, parseInt(process.env.POLL_SLICE_SIZE || '45', 10) || 45);
+const ROLLING_SLICE_SIZE = Math.max(1, parseInt(process.env.POLL_SLICE_SIZE || '90', 10) || 90);
 const RENEW_INTERVAL_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
 // Cooldown (Update 67): once a channel's fetch finds a NEW video, that
 // channel is skipped by the RSS sweep for the next 6 hours — most
@@ -142,6 +146,17 @@ const MAX_SUGGESTIONS_PER_IP_PER_HOUR = 5;
 const suggestRate = new Map(); // ipHash -> [epochMs of accepted suggestions]
 const adminSessions = new Map(); // token -> expiryMs (24h)
 const DURATIONS_FILE = process.env.DURATIONS_FILE || path.join(__dirname, 'durations.json');
+// Channel avatars (Update 96, Justin: via the YouTube Data API, NOT
+// page-parse/download — no image files are stored anywhere, nothing to
+// host, upload or commit. The server fetches each channel's thumbnail
+// URL from channels.list snippet (batched 50, 1 quota unit per call —
+// ~50 units for all 2,469 channels) and the browser loads the picture
+// straight from YouTube's CDN. URLs are cached in avatars.json (same
+// atomic tmp+rename pattern as durations.json) so a restart doesn't
+// re-spend quota; without YOUTUBE_API_KEY nothing is fetched and no
+// avatar is shown, exactly like the duration/view-count fallbacks.
+const AVATARS_FILE = process.env.AVATARS_FILE || path.join(__dirname, 'avatars.json');
+let channelAvatars = new Map(); // channel_id -> avatar URL (yt3.ggpht.com)
 const FALLBACK_MAX_PER_POLL = parseInt(process.env.DURATION_FALLBACK_MAX_PER_POLL || '30', 10);
 const FALLBACK_STAGGER_MS = 2000;
 const VIEW_REFRESH_MS = 24 * 60 * 60 * 1000; // re-fetch cached view counts daily via the API (Update 71)
@@ -367,6 +382,71 @@ async function saveDurations() {
   } catch (e) { console.warn('[duration] could not save durations file:', e.message); }
   try { await store.persistDurations(durations.durations); } catch (e) { console.warn('[duration] Postgres write-through failed:', e.message); }
 }
+
+// ---------- Channel avatars (Update 96) ----------
+function loadAvatars() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(AVATARS_FILE, 'utf8'));
+    if (raw && typeof raw === 'object') {
+      channelAvatars = new Map(Object.entries(raw).filter(([, v]) => typeof v === 'string' && v));
+      console.log(`[avatar] loaded ${channelAvatars.size} cached avatars from ${AVATARS_FILE}`);
+    }
+  } catch (e) {
+    if (e.code !== 'ENOENT') console.warn('[avatar] could not load avatars file, starting empty:', e.message);
+  }
+}
+async function saveAvatars() {
+  try {
+    const tmp = AVATARS_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(channelAvatars), null, 2));
+    fs.renameSync(tmp, AVATARS_FILE);
+  } catch (e) { console.warn('[avatar] could not save avatars file:', e.message); }
+}
+function applyAvatarsToChannels() {
+  // Attach the cached URL onto each in-memory channel object, so every
+  // endpoint that returns channels (full /api/channels via ...c spread,
+  // /api/search, /api/video) carries it with no per-endpoint work.
+  // The slim list builds explicit objects, so it reads c.avatar too.
+  for (const c of channels) c.avatar = channelAvatars.get(c.channel_id) || null;
+}
+async function fetchChannelAvatars(ids) {
+  const out = new Map();
+  for (let i = 0; i < ids.length; i += 50) {
+    const batch = ids.slice(i, i + 50);
+    try {
+      const r = await fetch(`${YT_API_BASE}/channels?part=snippet&id=${batch.map(encodeURIComponent).join(',')}&key=${encodeURIComponent(YOUTUBE_API_KEY)}`, { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) { console.warn(`[avatar] channels.list HTTP ${r.status} — skipping this round`); return out; }
+      const d = await r.json();
+      for (const item of (d.items || [])) {
+        const th = item && item.snippet && item.snippet.thumbnails;
+        const url = (th && th.medium && th.medium.url) || (th && th.default && th.default.url) || null;
+        if (url) out.set(item.id, url);
+      }
+    } catch (e) {
+      console.warn('[avatar] channels.list failed:', e.message);
+      return out;
+    }
+  }
+  return out;
+}
+async function refreshAvatars(reason, onlyMissing = false) {
+  if (!YOUTUBE_API_KEY) {
+    console.log('[avatar] no YOUTUBE_API_KEY — avatars skipped (channel cards show no picture until a key is set)');
+    return 0;
+  }
+  const ids = onlyMissing
+    ? channels.filter((c) => !channelAvatars.has(c.channel_id)).map((c) => c.channel_id)
+    : channels.map((c) => c.channel_id);
+  if (!ids.length) { console.log(`[avatar] refresh (${reason}): nothing to fetch — all ${channels.length} avatars cached`); return 0; }
+  const fresh = await fetchChannelAvatars(ids);
+  if (!fresh.size) return 0;
+  let changed = 0;
+  for (const [id, url] of fresh) if (channelAvatars.get(id) !== url) { channelAvatars.set(id, url); changed++; }
+  applyAvatarsToChannels();
+  if (changed) await saveAvatars();
+  console.log(`[avatar] refresh (${reason}): ${fresh.size} avatars read, ${changed} new/changed`);
+  return fresh.size;
+}
 function durationBackoffMs(failures) {
   // Retry on the next polling cycle, with backoff: 1h, 2h, 4h ... capped at 24h.
   return Math.min(60 * Math.pow(2, Math.min(failures || 0, 5)), 1440) * 60 * 1000;
@@ -537,6 +617,8 @@ async function fetchDurations(reason) {
   } finally { durationsRunning = false; }
 }
 loadDurations();
+loadAvatars();
+applyAvatarsToChannels();
 
 async function fetchChannel(ch, { attempt = 1 } = {}) {
   const url = ch.rss_url;
@@ -578,6 +660,14 @@ async function fetchChannel(ch, { attempt = 1 } = {}) {
         descriptionSource: descFor(item) ? 'rss' : ((ch.blurb || ch.description) ? 'channel_blurb' : 'none'),
         publishedAt: item.pubDate ? new Date(item.pubDate).toISOString() : null,
         updatedAt: item.isoDate || null,
+        // firstSeenAt (Update 96): when THIS server first cached the
+        // video — stamped once, preserved across polls like duration /
+        // viewCount, never re-stamped. The client uses it for the
+        // session-only NEW rule (Refresh Feed): a video is NEW when it
+        // was first cached after the visitor's page loaded. Postgres
+        // restores it from first_seen_at at boot (store.js loadVideos);
+        // first_seen_at is never overwritten by persistVideos' upsert.
+        firstSeenAt: (prev && prev.firstSeenAt) || new Date().toISOString(),
         durationSeconds: (prev && prev.durationSeconds) || null,
         durationSource: (prev && prev.durationSource) || null,
         viewCount: (prev && prev.viewCount) || null, // Update 71: preserved across polls like the duration; null = unknown, never shown
@@ -712,9 +802,10 @@ async function pollAll(reason) {
 
 // Rolling poller (Update 69): one slice of the channel list per tick.
 // Same ~1 req/sec and same 6h cooldown as a full sweep, but the work is
-// spread out — a slice every 5 minutes cycles through all 513 channels
-// in ~57 minutes, and polling is visibly running the whole time instead
-// of only once an hour. The cursor wraps; each wrap is one full cycle.
+// spread out — a slice every 5 minutes cycles through all 2,469 channels
+// in ~2.3 hours (Update 97: slice 45 → 90), and polling is visibly
+// running the whole time instead of only once an hour. The cursor wraps;
+// each wrap is one full cycle.
 async function pollSlice(reason) {
   if (!channels.length) return { ok: 0, skipped: 0 };
   if (pollRunning) { console.log(`[poll] slice (${reason}) skipped — a poll is already running`); return { ok: lastSliceOk, skipped: 0, skippedRunning: true }; }
@@ -802,6 +893,7 @@ function watchChannelsFile(baseUrl) {
         const removed = channels.filter((c) => !freshIds.has(c.channel_id));
         channels = fresh;
         byId = new Map(channels.map((c) => [c.channel_id, c]));
+        applyAvatarsToChannels();
         for (const c of removed) console.log(`[channels] removed from channels.json: ${c.name} (${c.channel_id})`);
         for (const c of added) {
           console.log(`[channels] new channel in channels.json: ${c.name} — fetching its last 15 videos right away`);
@@ -1027,6 +1119,7 @@ app.get('/api/channels', (req, res) => {
   if (req.query.slim === '1') {
     return res.json(channels.map((c) => ({
       channel_id: c.channel_id, name: c.name, handle: c.handle,
+      avatar: c.avatar || null,
       subscribers: c.subscribers, sub_genre: c.sub_genre,
       secondary_sub_genre: c.secondary_sub_genre || null,
       additional_sub_genres: c.additional_sub_genres || [],
@@ -1611,6 +1704,7 @@ app.post('/api/refresh', async (req, res) => {
   pollAll('manual refresh').then(() => {
     fetchDurations('manual refresh').catch((e) => console.warn('[duration]', e.message));
     checkGraduation('manual refresh').catch((e) => console.warn('[graduated]', e.message));
+    refreshAvatars('manual refresh').catch((e) => console.warn('[avatar]', e.message));
   }).catch((e) => console.warn(e));
   res.json({ ok: true, message: 'Refresh started in the background' });
 });
@@ -1738,9 +1832,17 @@ app.listen(PORT, async () => {
   // Graduation re-check (Update 63): once a day, via the YouTube API
   // when YOUTUBE_API_KEY is set; skipped (logged) without a key.
   setInterval(() => checkGraduation('daily').catch((e) => console.warn('[graduated]', e.message)), 24 * 60 * 60 * 1000);
+  // Channel avatars (Update 96): same daily cadence as the graduation
+  // re-check, same key, same skip-without-a-key behaviour.
+  setInterval(() => refreshAvatars('daily').catch((e) => console.warn('[avatar]', e.message)), 24 * 60 * 60 * 1000);
   setInterval(() => subscribeAll(base).catch((e) => console.warn(e)), RENEW_INTERVAL_MS);
   // Startup sweep in the background — does NOT block the timers above.
   pollAll('startup').then(() => {
     fetchDurations('startup').catch((e) => console.warn('[duration]', e.message));
   }).catch((e) => console.warn('[poll]', e.message));
+  // Channel avatars (Update 96): fill gaps at boot — only channels
+  // missing an avatar hit the API, so a restart with a warm
+  // avatars.json costs no quota at all. Runs in the background, never
+  // blocks the startup poll or the server start.
+  refreshAvatars('startup', true).catch((e) => console.warn('[avatar]', e.message));
 });

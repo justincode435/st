@@ -255,6 +255,7 @@ async function loadVideos() {
       descriptionSource: row.description_source || 'none',
       publishedAt: row.published_at ? new Date(row.published_at).toISOString() : null,
       updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
+      firstSeenAt: row.first_seen_at ? new Date(row.first_seen_at).toISOString() : null,
       durationSeconds: row.duration_seconds || null,
       durationSource: row.duration_source || null,
       isShort: !!row.is_short,

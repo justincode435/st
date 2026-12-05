@@ -40,6 +40,9 @@ main{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
 .featured-sidebar .chip{margin:2px 4px 2px 0}
 .channel-header{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
 .channel-header h1{margin:0 0 6px}
+/* Channel pictures (Update 96, YouTube Data API): round, floated left of the name. */
+.channel-avatar{float:left;width:48px;height:48px;border-radius:50%;object-fit:cover;margin:2px 12px 8px 0}
+.channel-avatar-lg{width:64px;height:64px}
 @media(max-width:900px){.layout{flex-direction:column}.sidebar{width:100%;padding:0 20px 20px}}
 .filters{margin-bottom:16px}
 .filter-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
@@ -294,7 +297,6 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 .shorts-wrap.shorts-full .shorts-feed{flex:1;height:auto;min-height:0;border-radius:8px}
 .shorts-wrap.shorts-full .short-item{padding:0}
 .shorts-wrap.shorts-full .short-player{border-radius:8px}
-.shorts-wrap.shorts-full .shorts-nav{right:30px}
 /* Update 95: native fullscreen on #shortsWrap — edge-to-edge, no inset,
    no border, no radius, so the player genuinely fills the screen and
    the browser chrome is hidden. Same flex-column layout as the fallback
@@ -304,17 +306,26 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 #shortsWrap:fullscreen .shorts-feed,#shortsWrap:-webkit-full-screen .shorts-feed{flex:1;height:auto;min-height:0;border-radius:0}
 #shortsWrap:fullscreen .short-item,#shortsWrap:-webkit-full-screen .short-item{padding:0}
 #shortsWrap:fullscreen .short-player,#shortsWrap:-webkit-full-screen .short-player{border-radius:0}
-#shortsWrap:fullscreen .shorts-nav,#shortsWrap:-webkit-full-screen .shorts-nav{right:30px}
 #shortsWrap:fullscreen .shorts-sound-top,#shortsWrap:-webkit-full-screen .shorts-sound-top{top:16px;left:16px}
-#shortsWrap:fullscreen .shorts-fullscreen-top,#shortsWrap:-webkit-full-screen .shorts-fullscreen-top{top:16px;right:16px}
+#shortsWrap:fullscreen .shorts-fullscreen-top,#shortsWrap:-webkit-full-screen .shorts-fullscreen-top{top:64px;left:16px;right:auto}
+/* 2026-12-04 (Justin, desktop testing): in fullscreen the video itself
+   must sit dead-centre. Before, the 260px info panel beside it pushed
+   the whole row off-centre. Now the info becomes a bottom overlay over
+   the video (the same pattern as the mobile layout below), so the
+   player is the only in-flow child and justify-content centres it. */
+#shortsWrap:fullscreen .short-item,#shortsWrap:-webkit-full-screen .short-item{position:relative}
+#shortsWrap:fullscreen .short-info,#shortsWrap:-webkit-full-screen .short-info{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;width:min(520px,56.25dvh);pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0));padding:32px 12px 10px;border-radius:0 0 12px 12px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+#shortsWrap:fullscreen .short-info a,#shortsWrap:fullscreen .short-info button,#shortsWrap:fullscreen .short-info .rating,#shortsWrap:-webkit-full-screen .short-info a,#shortsWrap:-webkit-full-screen .short-info button,#shortsWrap:-webkit-full-screen .short-info .rating{pointer-events:auto}
 /* Update 84: labelled fullscreen pill at the top of the Shorts player.
    Absolutely positioned inside #shortsWrap (position:relative), so it
    rides along into fullscreen too (native since Update 95, .shorts-full
-   fallback before that). Solid surface background with
+   fallback before that). Since 2026-12-04 (Justin, desktop testing) it
+   sits on the LEFT, directly under the sound pill, instead of top-right.
+   Solid surface background with
    a border and shadow so it reads on the black feed and on the pale
    page background alike; the word "Fullscreen" is the point — the
    bare ⛶ symbol in the side column was being missed entirely. */
-.shorts-fullscreen-top{position:absolute;top:10px;right:10px;z-index:35;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.shorts-fullscreen-top{position:absolute;top:56px;left:10px;right:auto;z-index:35;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .shorts-fullscreen-top:hover{border-color:var(--accent)}
 /* Update 94: SmallTube sound toggle for Shorts — same pill style as
    the fullscreen pill, mirrored at the top-left so the two never
@@ -324,10 +335,12 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 .shorts-sound-top{position:absolute;top:10px;left:10px;z-index:35;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .shorts-sound-top:hover{border-color:var(--accent)}
 .shorts-wrap.shorts-full .shorts-sound-top{top:16px;left:16px}
-.shorts-wrap.shorts-full .shorts-fullscreen-top{top:16px;right:16px}
+.shorts-wrap.shorts-full .shorts-fullscreen-top{top:64px;left:16px;right:auto}
+/* Same centred-video layout for the .shorts-full fallback mode. */
+.shorts-wrap.shorts-full .short-item{position:relative}
+.shorts-wrap.shorts-full .short-info{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;width:min(520px,56.25dvh);pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0));padding:32px 12px 10px;border-radius:0 0 12px 12px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.shorts-wrap.shorts-full .short-info a,.shorts-wrap.shorts-full .short-info button,.shorts-wrap.shorts-full .short-info .rating{pointer-events:auto}
 body.shorts-full-active{overflow:hidden}
-.shorts-nav{position:fixed;right:24px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:20}
-.shorts-nav button{width:48px;height:48px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:20px;cursor:pointer}
 .shorts-end{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;text-align:center;margin-top:16px}
 .shorts-end h2{margin:0 0 12px;font-size:18px}
 @media(max-width:900px){
@@ -349,7 +362,6 @@ body.shorts-full-active{overflow:hidden}
   .short-player{height:100%;width:auto;max-width:100%}
   .short-info{position:absolute;left:12px;right:12px;bottom:12px;width:auto;max-width:520px;pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0));padding:32px 12px 10px;border-radius:0 0 12px 12px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
   .short-info a,.short-info button,.short-info .rating{pointer-events:auto}
-  .shorts-nav{right:12px}
   .shorts-feed{height:calc(100dvh - 180px);min-height:520px}
 }
 /* /shorts immersive layout (Update 74) — better than YouTube: YouTube
