@@ -4726,3 +4726,123 @@ The military-collecting subagent finished all three fragment files (10 channels,
 - **Shipped:** zip rebuilt as `smalltube-update101-2725ch.zip` (working copy
   `smalltube-render.zip` byte-identical). Nothing pushed to GitHub, nothing
   deployed to Render — Justin deploys himself.
+
+## Update 102 — Gemini vetting merge: 8 new lanes (2026-12-05)
+
+- **Result: 2,725 → 2,795 channels (+70).** Source: Gemini vetting round
+  (`gemini-vetting-channels.json`, 75 passes; `gemini-vetting-summary.md`).
+  Approval: Justin in voice chat 2026-12-05 — "Merge all those channels that
+  meet our vetting criteria." Flags 1–18 reviewed with him first.
+- **Merge set 73, merged 70:** Stochastip and House of Kush dropped before
+  the merge (below). Of the 73, 3 held on Facebook WOM (below). **Zero drops
+  at RSS/subs/activity re-check.** No padding, no substitutions.
+- **Re-checks (all 73, live 2026-12-05, chaninfo.py):** RSS HTTP 200 for all
+  73 (71 with 15 entries; Johnny Rolfe Alaska 5 — complete 5-video catalogue;
+  TOKOLY WOODWORK 13 — feed includes Shorts, /videos tab lists 9). Live subs
+  all under 450,000 (Super Bunnyhop 431,777; Mastering.com 426,317; Epic
+  Upcycling 423,892; Lawrence Systems 408,370 — re-check all four at the next
+  update). Inactivity (NEW >1-year rule): none dropped; oldest latest-uploads
+  Julian Krause 2026-02-22, TOKOLY 2026-03-13, suckerpinch 2026-04-13,
+  MrCrispin 2026-04-16, Timber Biscuit 2026-05-21. Skip-checked by
+  ID/handle/name vs live 2,725, denied register and back-burner file. Zero
+  collisions.
+- **New lanes (8 in the map):** mountaineering 1 (Matevz Anzic), linux-computing
+  1 (diinki), content-reviewing 1 (Zoology With Will), video-essay 1 (Bryony
+  Claire), guitar 1 (Trogly's Guitar Show), pc-home-lab 3 (Jim's Garage,
+  Lawrence Systems, TechHut), fabrication 1 (RTA Fabrication), cnc 0 (anchors
+  only, starts empty). Other adds: music-production 10, woodworking 9,
+  gaming-variety-retro 5, gaming-indie-reviews 4, engineering 3, photography 2,
+  retro-gaming-repair 2, blacksmithing-metalwork 2, camping 2, bushcraft 2,
+  history-general 2, coding-programming 2, board-game-deep-dives 2, plus 13
+  single-channel lanes. Tier spread: 4 under 10K, 33 in 10K–100K, 33 in
+  100K–450K.
+- **Map (big_creators.json): 219 → 227 lanes.** 8 new entries, all anchors
+  verified live 2026-12-05: mountaineering → Ethan Heinrichs (710,227) +
+  Hike Camp Climb (756,443); linux-computing → Learn Linux TV (1,130,380) +
+  Chris Titus Tech (784,730) + Mental Outlaw (800,934); content-reviewing →
+  SSSniperWolf (35,061,824) + penguinz0 (18,399,140); video-essay → Pursuit
+  of Wonder (3,527,994) + Nerdwriter1 (3,244,264); guitar → Marty Music
+  (4,999,339) + Paul Davids (3,703,911) + Andy Guitar (3,181,631);
+  pc-home-lab → Jeff Geerling (1,105,348) + ServeTheHome (1,068,365) +
+  NetworkChuck (5,493,275); fabrication → Alec Steele (3,381,863) + The
+  Fabrication Series (719,896); cnc → TITANS of CNC MACHINING (1,175,741) +
+  ToolsToday (1,211,413). **similar_to violations after merge: 0.**
+- **Parents (CATEGORIES_TREE):** Sports 23 → 24 (mountaineering), Tech 14 → 16
+  (linux-computing, pc-home-lab), Music 6 → 7 (guitar), Crafts 11 → 13
+  (fabrication, cnc). content-reviewing and video-essay intentionally
+  unlisted (Other categories, like documentary). Search aliases added for
+  all 8 new lanes.
+- **Moves:** RTA Fabrication blacksmithing-metalwork → fabrication; Jim's
+  Garage / Lawrence Systems / TechHut pc-repair → pc-home-lab; Zoology With
+  Will reptile-keeping → content-reviewing; Bryony Claire documentary →
+  video-essay; Trogly's Guitar Show music-production → guitar; diinki
+  coding-programming → linux-computing.
+- **Exclusions:** Stochastip (inactive >1 yr, last upload Sep 2025 — Justin
+  checked himself; created the new >1-year inactivity standing rule,
+  VETTING_PROCESS.md §1); House of Kush (founder-led company channel,
+  skipped by Justin). Both to denied register Section 1.
+- **Held — Facebook WOM (3, NOT denied on merits):** 3 Minute Board Games
+  (named-only 4–5/6), Totally Tabled (0–1/4), Black Pants Legion (0–1/6) —
+  passes rest on unnamed Facebook commenters (threads verified real, names
+  not recoverable via browser). Held for a logged-in Facebook check or
+  Justin's call; recorded in denied register Section 3 (WOM-unverified).
+  3 Minute Board Games' existing cluster13 Section 3 entry was UPDATED with
+  the resolved ID/handle — never duplicated.
+- **Kept despite flags (meet the bar):** Polylog (5 named + editorial
+  feature, per Justin); Gifgas (train-hopping/trespass, per Justin);
+  Wilderness Survival Man (language verified by Justin himself).
+- **Denied register: 2,423 → 2,608 unique (2,582 denied).** +183 (82 Section 1,
+  101 Section 4) from the Gemini evidence files, none already in the
+  register, none live — full list in `update102-denied-additions.json`.
+  Includes Nabi Asli, slow start, Bjorn Brenton, Geography King, KTZ
+  Systems, Stochastip, House of Kush. **Back-burner file: unchanged at 193
+  records.**
+- **Smoke test (fresh extract of the rebuilt zip, scratch server, no
+  DATABASE_URL / local-file mode; `npm install` run in the scratch dir first
+  since the zip excludes node_modules):** homepage 200, `/api/health` 2,795
+  channels, `/shorts` 200, `/about` 200, search returns new channels
+  (Matevz Anzic / diinki / Polylog). Test server stopped.
+- **Shipped:** zip rebuilt as `smalltube-update102-2795ch.zip` (working copy
+  `smalltube-render.zip` byte-identical). Nothing pushed to GitHub, nothing
+  deployed to Render — Justin deploys himself.
+
+## Update 103 — Jim Baird – Adventurer into bushcraft (2026-12-05)
+
+- **Result: 2,795 → 2,796 channels (+1, zero drops).** Source: off-YouTube
+  praise check of the 20 denied-audit conditional survivors
+  (`off-youtube-praise-check-20.md` §20) — Jim Baird was the only pass.
+  Approval: Justin in voice chat 2026-12-05 — bushcraft lane, then compile
+  everything into the new zip.
+- **Re-check (live 2026-12-05, before merge):** RSS HTTP 200, latest upload
+  2026-12-03 ("A Fallen Tree Could Block This Entire River #shorts"), live
+  subs 252,000 (Trari / SpeakRJ / Branzly, Nov 2026) — under the 450K hold
+  and the 500K cap. Skip-checked by ID/handle/name vs live 2,795, denied
+  register and back-burner file: conditional survivor in
+  `denied-no-lane-candidates.json` (Update 95 wrong lane fit, WOM met) —
+  NOT denied on merits. No collisions.
+- **Vetting: PASS 10/6, all off-YouTube, no YouTube comments counted:**
+  Kevin Callan (Explore Magazine), Jenna Caughey-Taylor (Woodland Woman
+  blog), BWCA.com (TomT, aruthenb, boonie, sconnie84, martian, Aldy1),
+  Song of the Paddle (Chris_B, fatshark). Caveat recorded in the channel's
+  vetting field: content is wilderness canoeing/expeditions/solo tripping,
+  not pure bushcraft; Justin approved bushcraft as the best single fit.
+- **Placement:** bushcraft 14 → 15 (DIY & Home + Travel parents, no map or
+  parent change — lane already existed). similar_to: Joe Robinet, TA
+  Outdoors (bushcraft anchors in big_creators.json: TA Outdoors 2,470,000;
+  Joe Robinet 1,530,000; Corporals Corner 1,100,000). **similar_to
+  violations after merge: 0.**
+- **Other 19 from the off-YouTube check: NOT merged** — per Justin's voice
+  call 2026-12-05: Banter and Boards OUT (0/4); Rob's Gaming Table to back
+  burner (0/4 verified off-YouTube); all Facebook-dependent similar ones
+  skipped as a group (Getting Games 2/4 and the others relying on
+  unverified Facebook threads stay held, not on the main list).
+- **Denied register:** Jim Baird's entry in `denied-channels-compiled.md`
+  marked ACCEPTED 2026-12-05 (Update 103, bushcraft) — not left denied.
+  No other denied-register changes.
+- **Pre-existing notes (not changed by this update):** Hilah Cooking still
+  recorded at 453,000 subs (live ~180,319 per Update 94 notes) — stale
+  record, no action taken. Two live channels share an empty handle string
+  (Denny-c TV, This American Life) — pre-existing, unrelated to this merge.
+- **Shipped:** zip rebuilt as `smalltube-update103-2796ch.zip` (working copy
+  `smalltube-render.zip` byte-identical). Nothing pushed to GitHub, nothing
+  deployed to Render — Justin deploys himself.

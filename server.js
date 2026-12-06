@@ -1022,6 +1022,22 @@ function channelSubGenres(c) {
 }
 const channelMatchesGenreSet = (c, set) => channelSubGenres(c).some((g) => set.has(g)) || (c.genres || []).some((g) => set.has(g));
 
+// Adult parent (Justin, 2026-12-06, voice): questionable niches —
+// cannabis, smoking, vaping, gambling (and psychoactive-drug content)
+// — live under a parent category called Adult. A channel is Adult if
+// it is flagged adult: true in channels.json OR any of its lanes is an
+// Adult lane. Adult videos are OFF the main feed by default and only
+// appear when the visitor selects Adult (?adult=1, or by picking an
+// Adult lane). Channel pages (?channel=) and text searches (?q=) are
+// unaffected, same as the Shorts rule.
+const ADULT_SUB_GENRES = new Set(['cannabis', 'smoking-vaping', 'gambling-casino', 'psychoactive-drugs']);
+const isAdultChannel = (c) => !!c && (c.adult === true || channelSubGenres(c).some((g) => ADULT_SUB_GENRES.has(g)));
+const wantsAdult = (req) => {
+  if (String(req.query.adult) === '1') return true;
+  const toks = [req.query.genre, ...String(req.query.genres || '').split(',')].map((t) => String(t || '').trim()).filter(Boolean);
+  return toks.some((t) => ADULT_SUB_GENRES.has(t) || t === 'adult' || t === 'parent:adult');
+};
+
 app.get('/api/videos', (req, res) => {
   // Paginated feed (Update 64): ?limit= (default 30, max 100) &
   // ?offset= (default 0). The full video list is NEVER sent in one
@@ -1052,6 +1068,10 @@ app.get('/api/videos', (req, res) => {
   //  are untouched — they still list Shorts.
   let list = sortedVideos();
   const { genre, genres, q, maxSubs, subs, length, graduated, channel, sort } = req.query;
+  // Adult (2026-12-06, Justin): off the main feed unless the visitor
+  // selects Adult — same shape as the Shorts rule. Channel pages and
+  // text searches are unaffected.
+  if (!channel && !q && !wantsAdult(req)) list = list.filter((v) => !isAdultChannel(byId.get(v.channelId)));
   const lengthRanges = String(req.query.length || '').split(',').map((s) => s.trim());
   const wantsShorts = String(req.query.shorts) === '1' || lengthRanges.includes('0-120');
   if (!channel && !q && !wantsShorts) {
@@ -1318,6 +1338,9 @@ app.get('/api/search', (req, res) => {
   // orders graduated last). Graduated CHANNELS stay searchable like any
   // other channel (Update 63) and show their badge either way.
   if (String(req.query.graduated) !== '1') videos = videos.filter((v) => !isGraduated(byId.get(v.channelId)));
+  // Adult (2026-12-06, Justin): adult videos are excluded from search
+  // video results by default, unless ?adult=1 or an Adult lane is picked.
+  if (!wantsAdult(req)) videos = videos.filter((v) => !isAdultChannel(byId.get(v.channelId)));
   // Top Rated sort (Update 78): Wilson-smoothed, rated items only.
   if (sortTop) {
     const vOrder = new Map(Object.entries(ratings.items).filter(([key, it]) => key.startsWith('video:') && (it.up + it.down) >= MIN_VOTES_TO_SHOW).map(([key, it]) => ({ id: key.slice(6), wilson: wilsonScore(it.up, it.down), total: it.up + it.down })).sort((a, b) => b.wilson - a.wilson || b.total - a.total).map((x, i) => [x.id, i]));
@@ -1373,6 +1396,9 @@ app.get('/api/shorts', async (req, res) => {
   // included when ?graduated=1 is passed. When included they sit at the
   // very end (sortedVideos orders graduated last), same as the main feed.
   if (String(graduated) !== '1') list = list.filter((v) => !isGraduated(byId.get(v.channelId)));
+  // Adult (2026-12-06, Justin): adult Shorts excluded by default, unless
+  // ?adult=1 or an Adult lane is picked.
+  if (!wantsAdult(req)) list = list.filter((v) => !isAdultChannel(byId.get(v.channelId)));
   if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || channelSubGenres(byId.get(v.channelId) || {}).includes(genre));
   if (genres) {
     const set = new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean));

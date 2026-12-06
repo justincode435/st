@@ -12,6 +12,23 @@ let lastFeedPollAt = null; // lastPollAt from the latest feed page, for the stat
 // the URL, per Update 51); /shorts selections live in the URL (Update 40).
 const feedGenres = new Set(); // Category tokens (Update 76): sub-genre slugs, e.g. 'true-crime-interrogation', and parent tokens, e.g. 'parent:rc' (a parent token means every subcategory under that parent; both count as 1 toward the Categories button total)
 const feedSubs = new Set(); // subscriber "up to" caps, e.g. 10000, 250000
+// Adult lanes (2026-12-06, Justin): cannabis, smoking-vaping,
+// gambling-casino, psychoactive-drugs. Shared by the age gate below and
+// by the /api/videos query builder — one list, not two.
+const ADULT_SUBS = ['cannabis', 'smoking-vaping', 'gambling-casino', 'psychoactive-drugs'];
+// Kids lanes (2026-12-06, Justin): the Kids top-bar shortcut filters
+// the feed to exactly the KIDS_LANES list below. The general 'storytelling' lane
+// is NOT included — it holds adult storytelling (horror, true crime,
+// RISK!, This American Life), not kids material.
+// Kids rule (Justin, 2026-12-06, voice): a kids-lane channel must make
+// videos DESIGNED FOR kids — not videos ABOUT kids. Kids may appear in
+// them, but the content itself has to be kid content (for children to
+// watch and learn from). Checked 2026-12-06: the 31 channels in 'kids' +
+// 'storytelling-kids' pass on their blurbs (nursery rhymes, read-alouds,
+// preschool series, edutainment for ages 7–14). The six new kids lanes
+// added 2026-12-06 (seasonal, education, shows, music, science, crafts)
+// start empty, pending vetting — same rule applies when they fill.
+const KIDS_LANES = ['kids', 'storytelling-kids', 'kids-seasonal', 'kids-education', 'kids-shows', 'kids-music', 'kids-science', 'kids-crafts'];
 const shortsGenres = new Set();
 const shortsSubs = new Set();
 let shortsIncludeGraduated = false; // Shorts Filters: "Include graduated Shorts" — off by default (2026-12-04, Justin)
@@ -689,6 +706,15 @@ async function load() {
   {
     const gp = new URLSearchParams(location.search);
     [...(gp.get('genres') || '').split(','), ...(gp.get('genre') || '').split(',')].map((s) => s.trim()).filter(Boolean).forEach((t) => feedGenres.add(normaliseGenreToken(t)));
+    // Age gate (2026-12-06, Justin): a shared / refreshed URL carrying
+    // Adult tokens does NOT load adult videos straight away — strip
+    // them before the first feed page, then offer them back through
+    // the "Are you 18 or older?" popup once the page is ready
+    // (maybeShowPendingAgeGate, called in both boot paths below).
+    if (setHasAdult(feedGenres) && !adultVerified()) {
+      pendingAdultRestore = [...feedGenres].filter(isAdultToken);
+      stripAdultTokens(feedGenres);
+    }
   }
   // Length filter from the URL (?length=...), so a shared / refreshed
   // filtered view restores its ranges (Update 51).
@@ -713,6 +739,7 @@ async function load() {
     try { allChannels = await (await fetch('/api/channels')).json() || []; channelsFullLoaded = true; }
     catch (e) { allChannels = await slimPromise; }
     buildFilterPanels(); buildSuggestGenreOptions(); syncToolbarLabels();
+    maybeShowPendingAgeGate();
     route();
     return;
   }
@@ -720,6 +747,7 @@ async function load() {
   const slim = await slimPromise;
   if (Array.isArray(slim) && slim.length) allChannels = slim;
   buildFilterPanels(); buildSuggestGenreOptions(); syncToolbarLabels();
+  maybeShowPendingAgeGate();
   refreshStatusLine();
   buildFeatured();
   // Mobile-load fix, Shorts follow-up (2026-12-04): the full-records
@@ -758,6 +786,81 @@ function refreshStatusLine() {
   const el = $('statusLine');
   if (!el || !feedTotal) return;
   el.textContent = `${feedTotal} videos · ${allChannels.length} channels · updated ${lastFeedPollAt ? timeAgo(lastFeedPollAt) : 'just now'} · auto-updating in background`;
+}
+// ---------- Adult age gate (2026-12-06, Justin) ----------
+// Picking the Adult parent category (or any Adult lane) pops a small
+// "Are you 18 or older?" Yes / No popup. Every other category just
+// applies with no popup. A Yes is remembered for this browser session
+// only (sessionStorage) — a fresh tab asks again. A No (or backdrop /
+// Esc) leaves Adult unselected and shows nothing adult. Adult videos
+// are excluded from the feed/search/Shorts by default server-side
+// unless adult is selected, so the gate is the only way in.
+const ADULT_KEY = 'smalltube-adult-verified';
+function adultVerified() { try { return sessionStorage.getItem(ADULT_KEY) === '1'; } catch (e) { return false; } }
+function setAdultVerified() { try { sessionStorage.setItem(ADULT_KEY, '1'); } catch (e) {} }
+function isAdultToken(t) { return t === 'parent:adult' || ADULT_SUBS.includes(t); }
+function setHasAdult(set) { return [...set].some(isAdultToken); }
+function stripAdultTokens(set) { [...set].forEach((t) => { if (isAdultToken(t)) set.delete(t); }); }
+// Tokens carried in a shared / refreshed URL (?genres=...adult...) that
+// were stripped before the first feed load because the visitor had not
+// verified yet — offered back through the gate once the page is ready.
+let pendingAdultRestore = null;
+let ageGateOpen = false;
+function showAgeGate(onYes, onNo) {
+  if (ageGateOpen) return;
+  ageGateOpen = true;
+  const modal = $('ageGateModal');
+  modal.classList.remove('hidden');
+  let finished = false;
+  const esc = (e) => { if (e.key === 'Escape') done(false); };
+  function done(yes) {
+    if (finished) return;
+    finished = true;
+    ageGateOpen = false;
+    document.removeEventListener('keydown', esc);
+    modal.classList.add('hidden');
+    if (yes) { setAdultVerified(); onYes && onYes(); }
+    else onNo && onNo();
+  }
+  document.addEventListener('keydown', esc);
+  $('ageGateYes').onclick = () => done(true);
+  $('ageGateNo').onclick = () => done(false);
+  $('ageGateBackdrop').onclick = () => done(false);
+}
+// After the first panels are built: if a shared URL carried Adult
+// tokens, offer them back through the gate (Yes re-adds them, No just
+// cleans the URL). Called in both boot paths.
+function maybeShowPendingAgeGate() {
+  if (!pendingAdultRestore) return;
+  const toks = pendingAdultRestore;
+  pendingAdultRestore = null;
+  showAgeGate(() => { toks.forEach((t) => feedGenres.add(t)); syncPanelChecks(); syncToolbarLabels(); syncFeedGenresUrl(); resetFeed(); }, () => { syncFeedGenresUrl(); });
+}
+// ---------- Kids shortcut (2026-12-06, Justin) ----------
+// Top-bar "Kids" button beside Shorts: one tap filters the main feed
+// to kids-only material (exactly the KIDS_LANES list);
+// tap again to go back to the full feed. Other filters (subscriber
+// caps, length) are left alone — only the category selection changes.
+// The choice lives in the URL (?genres=kids,storytelling-kids,...) via
+// syncFeedGenresUrl, so it is shareable and refresh-safe, and the
+// Categories panel checkboxes stay in sync through syncPanelChecks.
+function kidsFilterOn() {
+  return KIDS_LANES.every((g) => feedGenres.has(g)) && ![...feedGenres].some((g) => !KIDS_LANES.includes(g));
+}
+function syncKidsNav() {
+  const link = $('kidsNavLink');
+  if (link) link.classList.toggle('active', kidsFilterOn());
+}
+function applyKidsFilter() {
+  if (kidsFilterOn()) feedGenres.clear();
+  else { feedGenres.clear(); KIDS_LANES.forEach((g) => feedGenres.add(g)); }
+  syncPanelChecks();
+  collapseUnselectedGroups($('genresPanel'));
+  syncToolbarLabels();
+  syncFeedGenresUrl();
+  if (location.pathname !== '/') navigate('/');
+  else showSection('feedView');
+  resetFeed();
 }
 // ---------- Clean toolbar panels (Update 53 + 57 + 58, regrouped Update 76) ----------
 // Categories panel: parent categories with collapsible subcategories.
@@ -836,6 +939,19 @@ function refreshStatusLine() {
 //   despite the cap): 'kayaking-canoeing' (16) and
 //   'scuba-diving-freediving' (9). Sports now 18 subs — over the 10-sub
 //   cap, nothing trimmed.
+//   Update 102 merge (Gemini vetting, Justin-approved 2026-12-05) — six
+//   new lanes in the tree: 'mountaineering' under Sports (24 subs now),
+//   'linux-computing' + 'pc-home-lab' under Tech (16), 'guitar' under
+//   Music (7), 'fabrication' + 'cnc' under Crafts (13). 'content-reviewing'
+//   and 'video-essay' have no fitting parent and are intentionally
+//   unlisted, so they show under "Other categories" (like documentary).
+//   'cnc' starts EMPTY (anchors only, no small channel yet). RTA
+//   Fabrication moved blacksmithing-metalwork → fabrication; Jim's Garage,
+//   Lawrence Systems, TechHut moved pc-repair → pc-home-lab; Zoology With
+//   Will moved reptile-keeping → content-reviewing; Bryony Claire moved
+//   documentary → video-essay; Trogly's Guitar Show moved
+//   music-production → guitar; diinki moved coding-programming →
+//   linux-computing.
 const CATEGORIES_TREE = [
   { id: 'art-comics', label: 'Art & Comics', subs: ['art-design', 'independent-comics', 'photography'] },
   // Motorcycles moved here 2026-12-04 (Justin — was a live lane with no
@@ -844,32 +960,41 @@ const CATEGORIES_TREE = [
   { id: 'cars', label: 'Vehicles', subs: ['cars', 'car-reviews', 'formula-1', 'drag-racing', 'classic-cars', 'car-restoration', 'car-modifications', 'car-detailing', 'circle-track-stock-car', 'rally-racing', 'car-drifting', 'aviation-planes', 'car-repair', 'motorcycles', 'ev-conversions'] },
   { id: 'comedy', label: 'Comedy', subs: ['comedy-sketch', 'stand-up-comedy', 'podcast-stand-up', 'podcast-comedy-conversational', 'podcast-comedy-interview', 'improv-comedy'] },
   { id: 'collecting', label: 'Collecting', subs: ['pokemon-collecting', 'coin-collecting', 'military-collecting', 'vintage-camera-collecting', 'sneaker-collecting', 'vinyl-collecting', 'sports-cards-collecting', 'antiques-collecting'] },
-  { id: 'crafts', label: 'Crafts', subs: ['knitting-crochet', 'woodworking', 'blacksmithing-metalwork', 'pottery-ceramics', 'sewing-quilting', 'lego-brick-building', 'glassblowing', 'leatherworking', 'candle-soap-making', 'arts-crafts', 'jewelry-making'] },
-  { id: 'diy-home', label: 'DIY & Home', subs: ['diy-cabin-builds', 'diy-home', 'gardening', 'community-gardening', 'farm-life', 'beekeeping', 'aquaponics', 'off-grid-living', 'tiny-house-living', 'diesel-heaters', 'traditional-boat-building', 'model-railroad', 'vintage-tech-restoration', 'bushcraft', 'interior-design', 'home-cleaning-tidying', 'bonsai', 'home-repair', 'lock-picking'] },
+  { id: 'crafts', label: 'Crafts', subs: ['knitting-crochet', 'woodworking', 'blacksmithing-metalwork', 'pottery-ceramics', 'sewing-quilting', 'lego-brick-building', 'glassblowing', 'leatherworking', 'candle-soap-making', 'arts-crafts', 'jewelry-making', 'fabrication', 'cnc'] },
+  { id: 'diy-home', label: 'DIY & Home', subs: ['diy-cabin-builds', 'diy-home', 'gardening', 'community-gardening', 'farm-life', 'beekeeping', 'aquaponics', 'off-grid-living', 'tiny-house-living', 'container-homes', 'diesel-heaters', 'traditional-boat-building', 'model-railroad', 'vintage-tech-restoration', 'bushcraft', 'interior-design', 'home-cleaning-tidying', 'bonsai', 'home-repair', 'lock-picking'] },
   { id: 'food', label: 'Food', subs: ['cooking-bbq-griddle', 'cooking-home-recipes', 'cooking-outdoor-fire', 'cooking-weeknight-budget', 'food-review', 'foraging', 'specialty-coffee', 'cocktails-bartending', 'baking', 'homebrewing', 'tea-culture'] },
   { id: 'fitness', label: 'Fitness', subs: ['yoga', 'calisthenics', 'fitness-health', 'pilates', 'powerlifting-strength'] },
   // Chess moved here from Learning 2026-12-04 (Justin — chess is a game, not a
   // study lane). Gaming now has 11 subs, over the 10-sub guideline — flagged, not trimmed.
   { id: 'gaming', label: 'Gaming', subs: ['gaming-indie-reviews', 'gaming-variety-retro', 'retro-gaming-repair', 'board-game-deep-dives', 'chess', 'podcast-gaming-pokemon', 'pc-gaming', 'sim-racing', 'fortnite', 'speedcubing', 'speedrunning', 'minecraft', 'tabletop-rpg'] },
   { id: 'history', label: 'History', subs: ['history-ancient-civilisations', 'history-general', 'history-medieval-castles', 'history-ww2-relic-hunting', 'local-history-walks', 'mythology-folklore', 'metal-detecting', 'genealogy-family-history', 'maritime-history', 'archaeology-fieldwork'] },
-  { id: 'kids-storytelling', label: 'Kids & Storytelling', subs: ['kids', 'storytelling-kids', 'storytelling'] },
+  { id: 'kids-storytelling', label: 'Kids & Storytelling', subs: ['kids', 'storytelling-kids', 'storytelling', 'kids-seasonal', 'kids-education', 'kids-shows', 'kids-music', 'kids-science', 'kids-crafts'] },
   { id: 'learning', label: 'Learning', subs: ['language-learning', 'study-productivity'] },
-  { id: 'music', label: 'Music', subs: ['music-celtic-relaxation', 'music-chill-curation', 'music-indie-artist', 'music-production', 'podcast-music-interview-collector', 'djing-mixing'] },
+  { id: 'music', label: 'Music', subs: ['music-celtic-relaxation', 'music-chill-curation', 'music-indie-artist', 'music-production', 'podcast-music-interview-collector', 'djing-mixing', 'guitar'] },
   { id: 'podcasts', label: 'Podcasts', subs: ['podcast-comedy-conversational', 'podcast-comedy-interview', 'podcast-gaming-pokemon', 'podcast-interview', 'podcast-music-interview-collector', 'podcast-sports-nfl-team-fan', 'podcast-stand-up', 'podcast-true-crime', 'podcast-history', 'podcast-science', 'podcast-books-literature'] },
   { id: 'performing-arts', label: 'Performing Arts', subs: ['magic-card-tricks', 'dance', 'cosplay', 'asmr', 'theatre-stage'] },
   { id: 'pranks', label: 'Pranks', subs: ['prank-bushman', 'prank-challenge', 'prank-public'] },
   { id: 'racing', label: 'Racing', subs: ['formula-1', 'drag-racing', 'rally-racing', 'circle-track-stock-car', 'car-drifting', 'rc-drag-cars', 'rc-drift-cars', 'sports-track-field'] },
   { id: 'rc', label: 'RC', subs: ['rc-bashing', 'rc-crawling', 'rc-drag-cars', 'rc-drift-cars', 'rc-modifications', 'rc-reviews', 'rc-unboxing', 'drones-fpv', 'rc-planes'] },
   { id: 'science', label: 'Science', subs: ['science-marine-biology', 'science-space-physics', 'rockhounding-geology', 'astrophotography', 'storm-chasing-weather', 'birdwatching', 'engineering', 'paleontology-dinosaurs', 'psychology-neuroscience'] },
-  { id: 'sports', label: 'Sports', subs: ['sports-basketball-1v1', 'sports-track-field', 'podcast-sports-nfl-team-fan', 'fishing', 'cycling', 'skateboarding', 'climbing-bouldering', 'martial-arts', 'hunting', 'sports-general', 'trail-running', 'archery', 'surfing', 'golf', 'skiing-snowboarding', 'horse-riding-equestrian', 'kayaking-canoeing', 'scuba-diving-freediving', 'soccer-football', 'road-running-marathon', 'ice-hockey', 'baseball', 'parkour-freerunning'] },
-  { id: 'tech', label: 'Tech', subs: ['tech-ai-education', 'tech-electronics-maker', 'tech-gadgets', 'unboxing-tech', 'vintage-tech-restoration', 'retro-gaming-repair', '3d-printing', 'coding-programming', 'drones-fpv', 'watches', 'tech-repair', 'pc-repair', 'pc-reviews', '3d-modelling-blender'] },
+  { id: 'sports', label: 'Sports', subs: ['sports-basketball-1v1', 'sports-track-field', 'podcast-sports-nfl-team-fan', 'fishing', 'cycling', 'skateboarding', 'climbing-bouldering', 'martial-arts', 'hunting', 'sports-general', 'trail-running', 'archery', 'surfing', 'golf', 'skiing-snowboarding', 'horse-riding-equestrian', 'kayaking-canoeing', 'scuba-diving-freediving', 'soccer-football', 'road-running-marathon', 'ice-hockey', 'baseball', 'parkour-freerunning', 'mountaineering'] },
+  { id: 'tech', label: 'Tech', subs: ['tech-ai-education', 'tech-electronics-maker', 'tech-gadgets', 'unboxing-tech', 'vintage-tech-restoration', 'retro-gaming-repair', '3d-printing', 'coding-programming', 'drones-fpv', 'watches', 'tech-repair', 'pc-repair', 'pc-reviews', '3d-modelling-blender', 'linux-computing', 'pc-home-lab'] },
   { id: 'travel', label: 'Travel', subs: ['travel-europe-city-guides', 'travel-vlog', 'travel-walking-tours', 'solo-travel', 'living-abroad', 'van-life', 'overlanding', 'neurodivergent-travel', 'local-history-walks', 'urban-exploration', 'bushcraft', 'prepping', 'sailing', 'camping', 'rv-living'] },
   { id: 'pets', label: 'Pets', subs: ['aquariums', 'pets-animals', 'dog-training', 'cat-care', 'bird-keeping', 'reptile-keeping', 'veterinary-life'] },
   { id: 'crypto', label: 'Crypto', subs: ['crypto-news', 'crypto-gaming'] },
   // Business & Money created Update 100 (2026-12-05): finance-business was
   // a live lane with no parent; entrepreneurship-side-hustles is its sibling.
-  { id: 'business-money', label: 'Business & Money', subs: ['finance-business', 'entrepreneurship-side-hustles'] },
+  // Bullion added 2026-12-05 (Justin): sub-lane under Business & Money, NOT
+  // a standalone parent — precious-metals investing, tied to finance.
+  // First member: Spegtacular (bullion primary, coin-collecting secondary — Justin, 2026-12-05: majority of his content is bullion/stacking).
+  { id: 'business-money', label: 'Business & Money', subs: ['finance-business', 'entrepreneurship-side-hustles', 'bullion'] },
   { id: 'true-crime', label: 'True Crime', subs: ['true-crime-behavioural-analysis', 'true-crime-contemporary-reporting', 'true-crime-documentary', 'true-crime-interrogation', 'true-crime-long-form-investigation', 'true-crime-long-form-legal', 'true-crime-missing-persons', 'police-bodycam', 'podcast-true-crime'] },
+  // Adult parent (Justin, 2026-12-06, voice): questionable niches —
+  // cannabis, smoking, vaping, gambling (and psychoactive-drug content)
+  // — live here, not in the main feed. Adult videos are OFF the main
+  // feed by default and only appear when the visitor selects Adult.
+  // Lanes start empty; vetting fills them as passing channels are found.
+  { id: 'adult', label: 'Adult', subs: ['cannabis', 'smoking-vaping', 'gambling-casino', 'psychoactive-drugs'] },
 ];
 // Search-only synonyms (Update 76): extra words a visitor might type
 // that do not appear in the label or slug. Never shown as labels, never
@@ -892,8 +1017,11 @@ const CATEGORY_ALIASES = {
   'unboxing-tech': 'unboxing', 'model-railroad': 'trains model trains',
   'traditional-boat-building': 'boats wooden boat', 'film-tv-animation': 'movies tv shows',
   'documentary': 'documentaries', 'kids': 'children', 'storytelling-kids': 'children stories bedtime',
+  'kids-seasonal': 'halloween christmas easter holiday seasonal', 'kids-education': 'counting numbers letters learning preschool',
+  'kids-shows': 'kids show cartoon series', 'kids-music': 'nursery rhymes sing-along songs',
+  'kids-science': 'science experiments kids', 'kids-crafts': 'drawing art crafts kids',
   'storytelling': 'stories', 'minimalist-living': 'minimalism simple living',
-  'tiny-house-living': 'tiny home small house', 'off-grid-living': 'homestead self sufficient',
+  'tiny-house-living': 'tiny home small house', 'container-homes': 'shipping container home sea can', 'off-grid-living': 'homestead self sufficient',
   // Update 79 new lanes (search-only synonyms):
   'knitting-crochet': 'knit knitting yarn crochet', 'woodworking': 'wood carpentry furniture making',
   'blacksmithing-metalwork': 'forge forging smithing metalwork', 'pottery-ceramics': 'clay ceramics wheel throwing',
@@ -938,6 +1066,7 @@ const CATEGORY_ALIASES = {
   'sports-general': 'surfing soccer football golf tennis volleyball baseball snowboard ski parkour sports',
   'pokemon-collecting': 'pokemon cards tcg pack openings grading',
   'coin-collecting': 'coins numismatics coin roll hunting rare coins',
+  'bullion': 'silver gold precious metals stacking investing',
   'military-collecting': 'militaria uniforms medals helmets military antiques',
   'cooking-outdoor-fire': 'campfire cooking', 'cooking-weeknight-budget': 'budget meals cheap',
   'food-review': 'food restaurant eating', 'solo-travel': 'travelling alone',
@@ -1012,6 +1141,15 @@ const CATEGORY_ALIASES = {
   'entrepreneurship-side-hustles': 'entrepreneur side hustle business startup',
   'veterinary-life': 'veterinary vet animals',
   'parkour-freerunning': 'parkour freerunning',
+  // Update 102 new lanes (search-only synonyms):
+  'mountaineering': 'mountaineering mountain climbing alpinism',
+  'linux-computing': 'linux ubuntu debian',
+  'pc-home-lab': 'homelab home lab server nas self hosting',
+  'guitar': 'guitar lessons gear',
+  'fabrication': 'fabrication metal fabrication machining',
+  'cnc': 'cnc machining mill lathe',
+  'content-reviewing': 'content review reaction clips',
+  'video-essay': 'video essay essays',
 };
 // Parent-name synonyms, also search-only: e.g. "motorsport" finds the
 // Racing parent and everything under it; "remote control" finds RC.
@@ -1301,6 +1439,15 @@ function buildGenresPanel(panelEl, listEl, searchEl, genresSet, onChange) {
   // "select all, then deselect the ones you don't want" works.
   listEl.querySelectorAll('.panel-row input[type=checkbox]').forEach((cb) => cb.addEventListener('change', () => {
     const sub = cb.dataset.sub;
+    // Age gate (2026-12-06, Justin): checking an Adult lane pops the
+    // "Are you 18 or older?" Yes / No — Yes re-checks the box and the
+    // selection applies; No leaves it unchecked. Other lanes apply
+    // with no popup.
+    if (cb.checked && ADULT_SUBS.includes(sub) && !adultVerified()) {
+      cb.checked = false;
+      showAgeGate(() => { cb.checked = true; cb.dispatchEvent(new Event('change')); });
+      return;
+    }
     if (cb.checked) {
       genresSet.add(sub);
       for (const pid of subGenreParents(sub)) {
@@ -1322,6 +1469,13 @@ function buildGenresPanel(panelEl, listEl, searchEl, genresSet, onChange) {
   // what it covers and can deselect individual subcategories.
   listEl.querySelectorAll('.panel-group-head input[type=checkbox]').forEach((cb) => cb.addEventListener('change', () => {
     const pid = cb.dataset.parent;
+    // Age gate (2026-12-06, Justin): checking the Adult parent pops
+    // the "Are you 18 or older?" Yes / No — same as an Adult lane.
+    if (cb.checked && pid === 'adult' && !adultVerified()) {
+      cb.checked = false;
+      showAgeGate(() => { cb.checked = true; cb.dispatchEvent(new Event('change')); });
+      return;
+    }
     if (cb.checked) {
       parentSubs(pid).forEach((sub) => genresSet.delete(sub));
       genresSet.add(parentToken(pid));
@@ -1429,6 +1583,7 @@ function syncToolbarLabels() {
   $('shortsFiltersBtn').textContent = sCount ? `Filters (${sCount})` : 'Filters';
   const anyFeed = feedGenres.size || feedSubs.size || selectedLengths.length || feedGraduatedOnly || feedShowShorts || ($('searchInput') && $('searchInput').value.trim());
   $('clearFiltersBtn').classList.toggle('hidden', !anyFeed);
+  syncKidsNav(); // Kids shortcut reads as "on" while the feed is kids-only.
 }
 function openPanel(id) {
   closePanels();
@@ -1616,6 +1771,11 @@ function feedQueryParams() {
   if (feedSubs.size) q.set('subs', [...feedSubs].sort((a, b) => a - b).join(','));
   if (selectedLengths.length) q.set('length', selectedLengths.join(','));
   if (feedGraduatedOnly) q.set('graduated', '1');
+  // Adult (2026-12-06, Justin): selecting Adult (or any Adult lane)
+  // opts adult videos back in — otherwise the server excludes them
+  // from the main feed by default.
+  // (ADULT_SUBS is the top-level const — one list for the whole file.)
+  if ([...feedGenres].some((g) => g === 'parent:adult' || ADULT_SUBS.includes(g))) q.set('adult', '1');
   // Update 69b (clarified): either opt-in includes Shorts — the toggle,
   // or picking the Under-2-min length range (which means short videos).
   // The server applies the same rule, so this param is belt-and-braces.
@@ -2968,6 +3128,7 @@ $('aboutBackBtn').onclick = () => { navigate('/'); };
 $('privacyBackBtn').onclick = () => { navigate('/'); };
 $('homeBtn').onclick = () => { navigate('/'); };
 $('shortsNavLink').onclick = (e) => { e.preventDefault(); navigate('/shorts'); };
+$('kidsNavLink').onclick = (e) => { e.preventDefault(); applyKidsFilter(); };
 // /shorts navigation (Update 37): wheel = exactly one Short per step.
 $('shortsFeed').addEventListener('wheel', (e) => {
   e.preventDefault(); // no free-scroll: one wheel step = one Short, snap locks it

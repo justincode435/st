@@ -174,6 +174,10 @@
     <span class="wordmark">Small<span class="wordmark-tube">Tube</span></span>
   </div>
   <a href="/shorts" id="shortsNavLink" class="nav-link">Shorts</a>
+  <!-- Kids (2026-12-06, Justin): top-bar shortcut beside Shorts — one
+       tap filters the main feed to kids-only material (the kids and
+       storytelling-kids lanes). Tap again to go back to the full feed. -->
+  <a href="/kids" id="kidsNavLink" class="nav-link">Kids</a>
   <!-- Header search (Update 79): desktop order is SmallTube, Shorts,
        search, then Contact us + theme toggle over on the right. The
        search div is flex:1, so it absorbs the middle space and pushes
@@ -705,6 +709,23 @@
       <p class="thanks">✓ Thanks — message received.</p>
       <p>If you suggested a channel, it will be checked by hand (including that it is under 500,000 subscribers) before it is added.</p>
       <button id="suggestDone" class="btn-primary">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Age gate (2026-12-06, Justin): picking the Adult parent category
+     (or any Adult lane) pops this up — "Are you 18 or older?" Yes / No.
+     Yes remembers the choice for this browser session only; No leaves
+     Adult unselected and shows nothing adult. Every other category
+     applies with no popup. -->
+<div id="ageGateModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ageGateTitle">
+  <div class="modal-backdrop" id="ageGateBackdrop"></div>
+  <div class="modal-box">
+    <h2 id="ageGateTitle">Are you 18 or older?</h2>
+    <p>This category contains adult content. You must be 18 or older to view it.</p>
+    <div class="age-gate-actions">
+      <button id="ageGateYes" class="btn-primary" type="button">Yes, I'm 18 or older</button>
+      <button id="ageGateNo" class="btn-secondary" type="button">No</button>
     </div>
   </div>
 </div>
