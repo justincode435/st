@@ -23,12 +23,16 @@ const ADULT_SUBS = ['cannabis', 'smoking-vaping', 'gambling-casino', 'psychoacti
 // Kids rule (Justin, 2026-12-06, voice): a kids-lane channel must make
 // videos DESIGNED FOR kids — not videos ABOUT kids. Kids may appear in
 // them, but the content itself has to be kid content (for children to
-// watch and learn from). Checked 2026-12-06: the 31 channels in 'kids' +
-// 'storytelling-kids' pass on their blurbs (nursery rhymes, read-alouds,
-// preschool series, edutainment for ages 7–14). The six new kids lanes
-// added 2026-12-06 (seasonal, education, shows, music, science, crafts)
-// start empty, pending vetting — same rule applies when they fill.
-const KIDS_LANES = ['kids', 'storytelling-kids', 'kids-seasonal', 'kids-education', 'kids-shows', 'kids-music', 'kids-science', 'kids-crafts'];
+// watch and learn from). Reorg 2026-12-06: the generic 'kids' lane is
+// retired — its 14 channels were reassigned to their single best-fit
+// specific lane (5 music, 3 education, 3 shows, 2 science, 1 storytelling-
+// kids). Update 106 (2026-12-07): the Kids section expands to 28 lanes
+// and kids-education is retired — Starfall → kids-reading, Paisley's
+// Corner → kids-math (Okie School of Adventure was removed on the embed
+// rule). kids-sign-language was removed by Justin 2026-12-07 and never
+// built. Kids-seasonal and kids-crafts are still empty, pending vetting —
+// the same rule applies when they fill.
+const KIDS_LANES = ['storytelling-kids', 'kids-seasonal', 'kids-shows', 'kids-music', 'kids-science', 'kids-crafts', 'kids-animals', 'kids-vehicles', 'kids-movement', 'kids-math', 'kids-reading', 'kids-cooking', 'kids-dinosaurs', 'kids-history', 'kids-building', 'kids-bedtime', 'kids-space', 'kids-coding', 'kids-emotions', 'kids-health', 'kids-superheroes', 'kids-magic', 'kids-comedy', 'kids-colors-shapes', 'kids-action', 'kids-puzzles', 'kids-other', 'kids-gaming'];
 const shortsGenres = new Set();
 const shortsSubs = new Set();
 let shortsIncludeGraduated = false; // Shorts Filters: "Include graduated Shorts" — off by default (2026-12-04, Justin)
@@ -161,6 +165,9 @@ let feedOffset = 0;
 let feedHasMore = true;
 let feedLoading = false;
 let feedTotal = 0;
+// Update 106 (2026-12-06): live references to the scroll observers so
+// they can never be garbage-collected while the page is open.
+const scrollObservers = [];
 // Update 94 (third fix): one page buffered ahead, never more — a
 // fetched-but-not-yet-rendered page (30 videos) plus a flag for a
 // prefetch in flight. One buffered page is the target; two is the
@@ -440,6 +447,10 @@ function renderSearchVideos() {
   document.querySelectorAll('#searchVideoGrid .card').forEach((el) => { if (!el.dataset.id) return; el.onclick = (e) => { if (e.target.closest('.desc-toggle')) return; const cl = e.target.closest('.channel-link'); if (cl) { e.preventDefault(); navigate('/channel/' + cl.dataset.channel); return; } navigate('/watch/' + el.dataset.id); }; });
   attachCardRatings();
   const spin = $('searchLoading'); if (spin) spin.classList.toggle('hidden', !searchLoading);
+  // Update 106: same rule as the main feed — a stale "no results"
+  // message from a previous search must not sit beside the spinner
+  // while the next search is still loading.
+  const se = $('searchEmpty'); if (se && searchLoading) se.classList.add('hidden');
   const end = $('searchEnd'); if (end) end.classList.toggle('hidden', searchLoading || searchHasMore || !searchVideos.length);
   const sen = $('searchSentinel'); if (sen) sen.classList.toggle('hidden', !searchHasMore);
 }
@@ -555,17 +566,19 @@ function showDbBanner(h) {
   $('dbBannerAbout').classList.toggle('hidden', aboutDone);
   $('dbBannerPromote').classList.remove('hidden'); // Promotion reminder: never auto-hides — Justin's standing reminder, on his own terms
   $('dbBannerReddit').classList.remove('hidden'); // Reddit reminder: never auto-hides either
-  // Consolidated bar (Update 78): the count is the REMAINING setup
-  // items only (database, notifications, secrets, API key, AdSense,
-  // About review). Promotion/Reddit are standing reminders, not setup
-  // tasks, so they are not counted. When zero setup items remain the
-  // whole bar hides — the Promotion/Reddit reminders live inside the
-  // dropdown, so they go with it; if Justin wants the bar to stay up
-  // for those two after setup is done, that is a one-line change here.
+  // Consolidated bar (Update 78, count fixed Update 106): the count
+  // is the number of items actually listed in the dropdown — the
+  // remaining setup items (database, notifications, secrets, API key,
+  // AdSense, About review) PLUS the two standing reminders
+  // (Promotion, Reddit), which are always listed. The live test caught
+  // the bar saying "6 things left" while the dropdown listed 8. When
+  // zero setup items remain the whole bar hides — the Promotion/Reddit
+  // reminders live inside the dropdown, so they go with it.
   const remaining = [!dbDone, !notifyDone, !secretsDone, !apiKeyDone, !adsenseDone, !aboutDone].filter(Boolean).length;
   if (remaining === 0) { banner.classList.add('hidden'); return; }
   banner.classList.remove('hidden');
-  $('dbBannerToggleLabel').textContent = `⚠ Finish setting up SmallTube, ${remaining} thing${remaining === 1 ? '' : 's'} left`;
+  const listed = remaining + 2; // + Promotion + Reddit, both always shown in the dropdown
+  $('dbBannerToggleLabel').textContent = `⚠ Finish setting up SmallTube, ${listed} thing${listed === 1 ? '' : 's'} left`;
   const err = $('dbBannerError');
   if (h.dbConfigured && h.dbError && !dbDone) {
     err.classList.remove('hidden');
@@ -841,7 +854,7 @@ function maybeShowPendingAgeGate() {
 // to kids-only material (exactly the KIDS_LANES list);
 // tap again to go back to the full feed. Other filters (subscriber
 // caps, length) are left alone — only the category selection changes.
-// The choice lives in the URL (?genres=kids,storytelling-kids,...) via
+// The choice lives in the URL (?genres=storytelling-kids,kids-music,...) via
 // syncFeedGenresUrl, so it is shareable and refresh-safe, and the
 // Categories panel checkboxes stay in sync through syncPanelChecks.
 function kidsFilterOn() {
@@ -903,9 +916,11 @@ function applyKidsFilter() {
 //   'rc-racing' is NOT a lane: there is no such sub_genre in
 //   channels.json. The RC racing lanes are rc-drag-cars and
 //   rc-drift-cars; both are cross-listed under RC and Racing.
-//   'podcast-true-crime' lives under Podcasts AND True Crime; the other
-//   podcast-* lanes live under Podcasts and, where they genuinely fit,
-//   under their topic parent too (Comedy / Gaming / Music / Sports).
+//   'podcast-true-crime' lives under True Crime ONLY (Update 106 —
+//   single best-fit lane; the live test flagged it under both Podcasts
+//   and True Crime). The other podcast-* lanes live under Podcasts and,
+//   where they genuinely fit, under their topic parent too (Comedy /
+//   Gaming / Music / Sports).
 //   'local-history-walks' lives under Travel AND History.
 //   'retro-gaming-repair' lives under Gaming AND Tech;
 //   'vintage-tech-restoration' lives under Tech AND DIY & Home.
@@ -942,13 +957,16 @@ function applyKidsFilter() {
 //   Update 102 merge (Gemini vetting, Justin-approved 2026-12-05) — six
 //   new lanes in the tree: 'mountaineering' under Sports (24 subs now),
 //   'linux-computing' + 'pc-home-lab' under Tech (16), 'guitar' under
-//   Music (7), 'fabrication' + 'cnc' under Crafts (13). 'content-reviewing'
-//   and 'video-essay' have no fitting parent and are intentionally
-//   unlisted, so they show under "Other categories" (like documentary).
+//   Music (7), 'fabrication' + 'cnc' under Crafts (13). 'video-essay'
+//   has no fitting parent and is intentionally unlisted, so it shows
+//   under "Other categories" (like documentary). 'content-reviewing'
+//   was removed 2026-12-07 by Justin (reaction-video section — slop /
+//   lazy content): its 3 channels (Zoology With Will, Spectrum Pulse,
+//   Nightmare Movies) were removed from channels.json and its
+//   big_creators map entry deleted, so the lane no longer shows.
 //   'cnc' starts EMPTY (anchors only, no small channel yet). RTA
 //   Fabrication moved blacksmithing-metalwork → fabrication; Jim's Garage,
-//   Lawrence Systems, TechHut moved pc-repair → pc-home-lab; Zoology With
-//   Will moved reptile-keeping → content-reviewing; Bryony Claire moved
+//   Lawrence Systems, TechHut moved pc-repair → pc-home-lab; Bryony Claire moved
 //   documentary → video-essay; Trogly's Guitar Show moved
 //   music-production → guitar; diinki moved coding-programming →
 //   linux-computing.
@@ -968,10 +986,16 @@ const CATEGORIES_TREE = [
   // study lane). Gaming now has 11 subs, over the 10-sub guideline — flagged, not trimmed.
   { id: 'gaming', label: 'Gaming', subs: ['gaming-indie-reviews', 'gaming-variety-retro', 'retro-gaming-repair', 'board-game-deep-dives', 'chess', 'podcast-gaming-pokemon', 'pc-gaming', 'sim-racing', 'fortnite', 'speedcubing', 'speedrunning', 'minecraft', 'tabletop-rpg'] },
   { id: 'history', label: 'History', subs: ['history-ancient-civilisations', 'history-general', 'history-medieval-castles', 'history-ww2-relic-hunting', 'local-history-walks', 'mythology-folklore', 'metal-detecting', 'genealogy-family-history', 'maritime-history', 'archaeology-fieldwork'] },
-  { id: 'kids-storytelling', label: 'Kids & Storytelling', subs: ['kids', 'storytelling-kids', 'storytelling', 'kids-seasonal', 'kids-education', 'kids-shows', 'kids-music', 'kids-science', 'kids-crafts'] },
+  // Kids parent reorg 2026-12-06 (Justin): generic 'kids' lane retired,
+  // general 'storytelling' moved out to its own parent below — it is adult
+  // material (horror, true crime) and must never sit under Kids.
+  // Update 106 (2026-12-07): 28 kids lanes; kids-education retired
+  // (Starfall → kids-reading, Paisley's Corner → kids-math).
+  { id: 'kids', label: 'Kids', subs: ['storytelling-kids', 'kids-seasonal', 'kids-shows', 'kids-music', 'kids-science', 'kids-crafts', 'kids-animals', 'kids-vehicles', 'kids-movement', 'kids-math', 'kids-reading', 'kids-cooking', 'kids-dinosaurs', 'kids-history', 'kids-building', 'kids-bedtime', 'kids-space', 'kids-coding', 'kids-emotions', 'kids-health', 'kids-superheroes', 'kids-magic', 'kids-comedy', 'kids-colors-shapes', 'kids-action', 'kids-puzzles', 'kids-other', 'kids-gaming'] },
+  { id: 'storytelling', label: 'Storytelling', subs: ['storytelling'] },
   { id: 'learning', label: 'Learning', subs: ['language-learning', 'study-productivity'] },
   { id: 'music', label: 'Music', subs: ['music-celtic-relaxation', 'music-chill-curation', 'music-indie-artist', 'music-production', 'podcast-music-interview-collector', 'djing-mixing', 'guitar'] },
-  { id: 'podcasts', label: 'Podcasts', subs: ['podcast-comedy-conversational', 'podcast-comedy-interview', 'podcast-gaming-pokemon', 'podcast-interview', 'podcast-music-interview-collector', 'podcast-sports-nfl-team-fan', 'podcast-stand-up', 'podcast-true-crime', 'podcast-history', 'podcast-science', 'podcast-books-literature'] },
+  { id: 'podcasts', label: 'Podcasts', subs: ['podcast-comedy-conversational', 'podcast-comedy-interview', 'podcast-gaming-pokemon', 'podcast-interview', 'podcast-music-interview-collector', 'podcast-sports-nfl-team-fan', 'podcast-stand-up', 'podcast-history', 'podcast-science', 'podcast-books-literature'] },
   { id: 'performing-arts', label: 'Performing Arts', subs: ['magic-card-tricks', 'dance', 'cosplay', 'asmr', 'theatre-stage'] },
   { id: 'pranks', label: 'Pranks', subs: ['prank-bushman', 'prank-challenge', 'prank-public'] },
   { id: 'racing', label: 'Racing', subs: ['formula-1', 'drag-racing', 'rally-racing', 'circle-track-stock-car', 'car-drifting', 'rc-drag-cars', 'rc-drift-cars', 'sports-track-field'] },
@@ -1016,10 +1040,22 @@ const CATEGORY_ALIASES = {
   'retro-gaming-repair': 'repair fix', 'vintage-tech-restoration': 'repair restoration retro',
   'unboxing-tech': 'unboxing', 'model-railroad': 'trains model trains',
   'traditional-boat-building': 'boats wooden boat', 'film-tv-animation': 'movies tv shows',
-  'documentary': 'documentaries', 'kids': 'children', 'storytelling-kids': 'children stories bedtime',
-  'kids-seasonal': 'halloween christmas easter holiday seasonal', 'kids-education': 'counting numbers letters learning preschool',
+  'documentary': 'documentaries', 'storytelling-kids': 'children stories bedtime',
+  'kids-seasonal': 'halloween christmas easter holiday seasonal',
   'kids-shows': 'kids show cartoon series', 'kids-music': 'nursery rhymes sing-along songs',
   'kids-science': 'science experiments kids', 'kids-crafts': 'drawing art crafts kids',
+  // Update 106 kids lanes (2026-12-07): search keywords for the 22 new lanes.
+  'kids-animals': 'animals wildlife pets nature ocean bugs', 'kids-vehicles': 'trains trucks vehicles cars planes construction',
+  'kids-movement': 'dance yoga movement sports exercise', 'kids-math': 'counting numbers maths math',
+  'kids-reading': 'reading phonics letters spelling', 'kids-cooking': 'cooking baking recipes kitchen',
+  'kids-dinosaurs': 'dinosaurs dino fossils', 'kids-history': 'history geography cultures',
+  'kids-building': 'building lego blocks making engineering', 'kids-bedtime': 'bedtime lullabies sleep calm',
+  'kids-space': 'space planets astronauts astronomy rockets', 'kids-coding': 'coding programming code computer scratch',
+  'kids-emotions': 'feelings emotions social emotional kindness', 'kids-health': 'health bodies doctors hygiene habits',
+  'kids-superheroes': 'superheroes superhero heroes', 'kids-magic': 'magic tricks magician',
+  'kids-comedy': 'comedy funny jokes laughing', 'kids-colors-shapes': 'colors colours shapes',
+  'kids-action': 'action adventure heroes cartoons', 'kids-puzzles': 'puzzles riddles brain games quiz',
+  'kids-other': 'kids other', 'kids-gaming': 'gaming minecraft roblox games',
   'storytelling': 'stories', 'minimalist-living': 'minimalism simple living',
   'tiny-house-living': 'tiny home small house', 'container-homes': 'shipping container home sea can', 'off-grid-living': 'homestead self sufficient',
   // Update 79 new lanes (search-only synonyms):
@@ -1148,7 +1184,6 @@ const CATEGORY_ALIASES = {
   'guitar': 'guitar lessons gear',
   'fabrication': 'fabrication metal fabrication machining',
   'cnc': 'cnc machining mill lathe',
-  'content-reviewing': 'content review reaction clips',
   'video-essay': 'video essay essays',
 };
 // Parent-name synonyms, also search-only: e.g. "motorsport" finds the
@@ -1159,7 +1194,7 @@ const PARENT_ALIASES = {
   food: 'recipes eating', tech: 'technology gadgets', science: 'space',
   history: 'past', gaming: 'games video games', music: 'songs',
   comedy: 'funny humour humor', sports: 'athletics', pranks: 'prank funny',
-  'kids-storytelling': 'children stories', 'art-comics': 'art comics',
+  'kids': 'children stories', 'storytelling': 'stories', 'art-comics': 'art comics',
   podcasts: 'audio shows', 'true-crime': 'crime',
   collecting: 'collectors collections hobby',
   pets: 'pets animals dogs cats birds reptiles',
@@ -1614,6 +1649,22 @@ function togglePanel(id) { if (openPanelId === id) closePanels(); else openPanel
 // changes with the pool size. The frozen pick is only reused while
 // its channel still has a video in the loaded feed; if it drops out
 // (e.g. a filter change), a fresh pick is made from the same rule.
+// Update 106 (2026-12-07, Justin): the featured pick follows the view
+// the visitor is actually in. Before this, the pool was every channel
+// with a video anywhere in the session-accumulated allVideos list, so
+// a sex-talk podcast (Girls Gotta Eat) picked on the main feed stayed
+// featured after switching to Kids — allVideos is never cleared on a
+// filter change, and the frozen daily pick kept it. Now:
+//   Kids mode -> only channels in a kids lane.
+//   Adult mode (Adult selected + age gate passed) -> only adult channels.
+//   Main feed -> adult channels excluded (adult: true or an Adult lane).
+function isAdultChannel(c) { return c.adult === true || ADULT_SUBS.includes(c.sub_genre); }
+function featuredPool() {
+  const withVideo = allChannels.filter((c) => allVideos.some((v) => v.channelId === c.channel_id));
+  if (kidsFilterOn()) return withVideo.filter((c) => KIDS_LANES.includes(c.sub_genre));
+  if (setHasAdult(feedGenres) && adultVerified()) return withVideo.filter(isAdultChannel);
+  return withVideo.filter((c) => !isAdultChannel(c));
+}
 let featuredPick = null; // { day: 'YYYY-M-D', channelId }
 function buildFeatured() {
   // Featured pick (Update 80): the smallest channel with a video in the
@@ -1624,9 +1675,12 @@ function buildFeatured() {
   // the top of the feed. Guard: if the elements are missing (e.g. an
   // old cached page) or no feed videos have loaded yet, leave the card
   // hidden and let the next successful feed fetch build it.
+  // Update 106: the pool comes from featuredPool() (view-aware), so a
+  // pick frozen in one view is re-picked when the visitor switches
+  // views and the frozen channel is not in the new pool.
   const el = $('featured');
   if (!el || !$('featuredBody')) return;
-  const withVideo = allChannels.filter((c) => allVideos.some((v) => v.channelId === c.channel_id));
+  const withVideo = featuredPool();
   if (!withVideo.length) return;
   const sorted = [...withVideo].sort((a, b) => a.subscribers - b.subscribers);
   const now = new Date();
@@ -1644,7 +1698,7 @@ function buildFeatured() {
   // paragraph and the "Watch first" line are gone: they repeated the
   // blurb and made the card read like two descriptions stacked.
   const similarLine = (pick.similar_to || []).length
-    ? `<p><strong>Similar to ${(pick.similar_to || []).map(escapeHtml).join(', ')}</strong> (${escapeHtml(subLabel(pick.sub_genre || ''))})</p>`
+    ? `<p><strong>Similar to ${[...new Set(pick.similar_to || [])].map(escapeHtml).join(', ')}</strong> (${escapeHtml(subLabel(pick.sub_genre || ''))})</p>`
     : `<p>(${escapeHtml(subLabel(pick.sub_genre || ''))})</p>`;
   $('featuredBody').innerHTML = `
     <h3>${escapeHtml(pick.name)} — ${fmtSubs(pick.subscribers)} subscribers ${graduatedBadgeHtml(pick)}</h3>
@@ -1901,8 +1955,24 @@ function renderFeedState() {
   const spin = $('feedLoading'), end = $('feedEnd');
   if (spin) spin.classList.toggle('hidden', !feedLoading);
   if (end) end.classList.toggle('hidden', feedLoading || feedHasMore || !feedVideos.length);
+  // Update 106: the empty state must never show while a fetch is still
+  // loading — it goes stale when a filter change starts a new fetch
+  // (the live test saw "No videos match" beside the "Loading more
+  // videos…" spinner). renderFeed re-applies it once loading finishes.
+  const em = $('emptyMsg');
+  if (em && feedLoading) em.classList.add('hidden');
+  // Update 106: manual Load more button — visible whenever there are
+  // more videos to load and no fetch is in flight.
+  const more = $('loadMoreBtn');
+  if (more) more.classList.toggle('hidden', !feedHasMore || feedLoading || !feedVideos.length);
 }
 function renderFeed() {
+  // Update 106: final dedupe pass — appendFeedChunk already dedupes by
+  // videoId, but never render the same video twice even if any path
+  // ever double-appends (the live test saw one title four times in the
+  // feed). First occurrence wins, order unchanged.
+  const seenFeed = new Set();
+  for (let i = feedVideos.length - 1; i >= 0; i--) { if (seenFeed.has(feedVideos[i].videoId)) feedVideos.splice(i, 1); else seenFeed.add(feedVideos[i].videoId); }
   const list = feedVideos;
   $('emptyMsg').classList.toggle('hidden', list.length > 0 || feedLoading);
   // Update 69b (clarified): picking Under-2-min opts Shorts back in,
@@ -1914,7 +1984,6 @@ function renderFeed() {
   document.querySelectorAll('#videoGrid .card').forEach((el) => { if (!el.dataset.id) return; el.onclick = (e) => { if (e.target.closest('.desc-toggle')) return; const cl = e.target.closest('.channel-link'); if (cl) { e.preventDefault(); navigate('/channel/' + cl.dataset.channel); return; } navigate('/watch/' + el.dataset.id); }; });
   attachCardRatings();
   renderFeedState();
-  syncFeedWide();
   // Update 94 (third fix): keep the one-page buffer topped up after
   // every render — this also covers switching back to the videos tab,
   // where the sentinel may not re-fire. The prefetch itself no-ops
@@ -1987,23 +2056,35 @@ function render() {
   if (showChannels) return renderChannels();
   renderFeed();
 }
+// Update 106: letter avatar — avatars come only from the YouTube Data
+// API, and with no key set there is no avatar URL anywhere (no
+// avatars.json, no RSS avatar pattern in the codebase), so the live
+// test flagged avatar-less channel pages as looking broken. A plain
+// initial in a red circle is local (no new service, no network fetch);
+// a real avatar URL still wins whenever one exists.
+function avatarHtml(c, large) {
+  const cls = 'channel-avatar' + (large ? ' channel-avatar-lg' : '');
+  if (c.avatar) return `<img class="${cls}" src="${escapeHtml(c.avatar)}" alt="" loading="lazy" onerror="this.remove()">`;
+  const initial = escapeHtml((((c.name || '?').trim().charAt(0)) || '?').toUpperCase());
+  return `<span class="${cls} channel-avatar-fallback" aria-hidden="true">${initial}</span>`;
+}
 function channelCard(c) {
   // Update 96: channel picture from the YouTube Data API (the server
   // fetches the URL, the browser loads it straight from YouTube's CDN —
-  // no image file is stored anywhere). No avatar (no API key yet, or
-  // the fetch failed) = no picture, no placeholder, no broken-image
-  // icon — onerror removes a dead URL too.
-  const avatar = c.avatar ? `<img class="channel-avatar" src="${escapeHtml(c.avatar)}" alt="" loading="lazy" onerror="this.remove()">` : '';
+  // no image file is stored anywhere). No avatar URL (no API key yet,
+  // or the fetch failed) = the letter fallback from avatarHtml() above,
+  // never a broken-image icon — onerror removes a dead URL too.
+  const avatar = avatarHtml(c, false);
   return `<article class="card channel-card" data-id="${c.channel_id}">
     <div class="card-body">${avatar}<h3>${escapeHtml(c.name)}</h3>
     <p class="meta">${escapeHtml(c.handle || '')} · ${fmtSubs(c.subscribers)} subscribers ${graduatedBadgeHtml(c)} · ${escapeHtml(subLabel(c.sub_genre || ''))}${alsoLanesHtml(c)}</p>
     <p>${escapeHtml(c.blurb || c.description || '')}</p>
-    <p><strong>Similar to ${(c.similar_to || []).map(escapeHtml).join(', ')}</strong></p>
+    <p><strong>Similar to ${[...new Set(c.similar_to || [])].map(escapeHtml).join(', ')}</strong></p>
     <p class="meta">${escapeHtml(c.why_similar || '')}</p>
     <p><em>Watch first:</em> ${escapeHtml(c.watch_first || '')}</p>
     <p class="meta rating-line" data-rating-for="channel:${c.channel_id}"></p>
     ${(c.genres || []).map((g) => `<span class="badge">${escapeHtml(g)}</span>`).join('')}
-    <p class="meta"><a href="https://www.youtube.com/channel/${c.channel_id}" target="_blank" rel="noopener">Channel on YouTube ↗</a></p></div>
+    <p class="meta"><a href="/channel/${c.channel_id}">View on SmallTube</a> · <a href="https://www.youtube.com/channel/${c.channel_id}" target="_blank" rel="noopener">Channel on YouTube ↗</a></p></div>
   </article>`;
 }
 function filteredChannelList() {
@@ -2103,7 +2184,7 @@ function fillWatchAbout(v) {
   // description block below (watchDescHtml). Similar-to / sub-genre /
   // why_similar / Watch first stay exactly as they were.
   $('watchAbout').innerHTML = ch ? `
-    <h2>Similar to ${(ch.similar_to || []).map(escapeHtml).join(', ')}</h2>
+    <h2>Similar to ${[...new Set(ch.similar_to || [])].map(escapeHtml).join(', ')}</h2>
     <p><strong>Category:</strong> ${escapeHtml(subLabel(ch.sub_genre || ''))}${alsoLanesHtml(ch)}</p>
     <p>${escapeHtml(ch.why_similar || '')}</p>
     <p><em>Watch first:</em> ${escapeHtml(ch.watch_first || '')}</p>
@@ -2153,11 +2234,11 @@ function renderChannelVideos() {
 // re-rendered when the full records land after a slim first paint.
 function renderChannelHeader(ch) {
   $('channelHeader').innerHTML = `
-    ${ch.avatar ? `<img class="channel-avatar channel-avatar-lg" src="${escapeHtml(ch.avatar)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<h1>${escapeHtml(ch.name)}</h1>
+    ${avatarHtml(ch, true)}<h1>${escapeHtml(ch.name)}</h1>
     <p class="meta">${escapeHtml(ch.handle || '')} · ${fmtSubs(ch.subscribers)} subscribers ${graduatedBadgeHtml(ch)} (checked ${escapeHtml(ch.subscribers_checked || '2026-12-03')}) · ${escapeHtml(subLabel(ch.sub_genre || ''))}${alsoLanesHtml(ch)}</p>
     ${isGraduatedCh(ch) ? `<p class="meta">🎓 This channel joined SmallTube under 500K subscribers and has since grown past 500K. It stays listed — its videos now appear at the very end of the main feed.</p>` : ''}
     <p>${escapeHtml(ch.blurb || ch.description || '')}</p>
-    <div class="watch-about"><h2>Similar to ${(ch.similar_to || []).map(escapeHtml).join(', ')}</h2><p>${escapeHtml(ch.why_similar || '')}</p><p><em>Watch first:</em> ${escapeHtml(ch.watch_first || '')}</p></div>
+    <div class="watch-about"><h2>Similar to ${[...new Set(ch.similar_to || [])].map(escapeHtml).join(', ')}</h2><p>${escapeHtml(ch.why_similar || '')}</p><p><em>Watch first:</em> ${escapeHtml(ch.watch_first || '')}</p></div>
     <div id="channelRating" class="rating"></div>
     <p><a href="https://www.youtube.com/channel/${ch.channel_id}" target="_blank" rel="noopener">Channel on YouTube ↗</a></p>
     <p class="meta">Videos come from this channel’s public RSS feed, which only returns the latest 15 — older videos appear here only after an optional backfill (see README).</p>`;
@@ -2936,7 +3017,6 @@ function showSection(id) {
   // Update 79: navigation closes the expanded mobile search.
   const bar = document.querySelector('.topbar');
   if (bar) { bar.classList.remove('search-open'); const sb = $('searchIconBtn'); if (sb) sb.setAttribute('aria-expanded', 'false'); }
-  syncFeedWide();
 }
 function route() {
   // Real separate pages: /watch/VIDEO_ID, /channel/CHANNEL_ID, /shorts,
@@ -3122,6 +3202,10 @@ $('refreshBtn').onclick = async () => {
   await refreshFeedInPlace();
 };
 $('newVideosBtn').onclick = () => { refreshFeedInPlace(); };
+// Update 106: manual Load more button — same next-page fetch the
+// sentinel observers trigger, so the feed can always advance.
+const loadMoreBtn = $('loadMoreBtn');
+if (loadMoreBtn) loadMoreBtn.onclick = () => { fetchFeedPage(); };
 $('backBtn').onclick = () => { navigate('/'); };
 $('channelBackBtn').onclick = () => { navigate('/'); };
 $('aboutBackBtn').onclick = () => { navigate('/'); };
@@ -3328,105 +3412,15 @@ document.addEventListener('keydown', (e) => {
 function syncThemeBtn() { $('themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'; }
 $('themeBtn').onclick = () => { const h = document.documentElement; const next = h.dataset.theme === 'dark' ? 'light' : 'dark'; h.dataset.theme = next; localStorage.setItem('smalltube-theme', next); syncThemeBtn(); };
 const savedTheme = localStorage.getItem('smalltube-theme'); if (savedTheme) { document.documentElement.dataset.theme = savedTheme; } syncThemeBtn();
-// ---------- Desktop feed full-width on scroll (Update 79, trigger fixed Update 83) ----------
-// Once the visitor scrolls past the sidebar (About box + ad + New here
-// box), the main feed expands to the full width of the screen — 4 videos
-// wide instead of 3 — so the freed-up sidebar space is used for videos.
-// Trigger (Update 83): the sidebar's BOTTOM edge reaching the BOTTOM of
-// the viewport — NOT, as before, its bottom edge leaving the top of the
-// viewport. The old trigger waited until the whole sidebar had scrolled
-// off-screen, by which time the visitor was already deep into the feed;
-// the 3->4 reflow then shrank the page and the next row landed half-cut
-// at the top, only its bottom quarter visible. Expanding early means the
-// reflow happens while that row is still fully in view below the fold,
-// and the height shrink pulls it UP into view instead of stranding it.
-// Scrolling back up restores the sidebar and the 3-wide grid. Desktop
-// only (min-width 901px, matching the CSS breakpoint); mobile stacks
-// the sidebar below the feed and is untouched. Only applies while the
-// main feed view is shown — channel / watch / search pages keep the
-// sidebar. Runs on scroll (passive), wheel, resize, every feed render,
-// and every view switch (showSection scrolls to top, which clears it).
-// Subtlety 1: while expanded the sidebar is display:none, so its
-// getBoundingClientRect() is all zeros and can never report "back in
-// view" — so the sidebar's document Y of its bottom edge is cached
-// while it is visible, and the restore decision uses scrollY against
-// that cached value, with a 24px dead band so it can't flicker at the
-// boundary. The sidebar sits at the top of the page with static
-// content, so the cached value stays valid; it is re-cached on every
-// call while the sidebar is visible.
-// Subtlety 2 (the real trap): toggling reflows the grid (3 <-> 4
-// columns), which changes the document height, and the browser's scroll
-// anchoring / clamping then moves scrollY on its own — on a short page
-// that swing can cross the restore threshold and toggle straight back,
-// oscillating forever. So toggles are gated on the visitor's scroll
-// DIRECTION, tracked from wheel / touch / keyboard input and from
-// scroll deltas: expand only while moving down (or before any input,
-// e.g. back-button scroll restore), restore only while moving up.
-// Anchoring swings carry no input direction, so they can never
-// re-trigger a toggle. Scroll-delta direction updates pause for 500ms
-// after a toggle, so the anchoring swing itself can't overwrite the
-// recorded direction either.
-let sidebarBottomDocY = null;
-let feedWideDir = null; // 'up' | 'down' | null (no scroll input seen yet)
-let feedWideDirLockUntil = 0;
-let feedWideLastY = null;
-function feedWideNoteInput(dir) { feedWideDir = dir; }
-window.addEventListener('wheel', (e) => { if (e.deltaY) feedWideNoteInput(e.deltaY < 0 ? 'up' : 'down'); syncFeedWide(); }, { passive: true });
-let feedWideTouchY = null;
-window.addEventListener('touchstart', (e) => { feedWideTouchY = e.touches[0] ? e.touches[0].clientY : null; }, { passive: true });
-window.addEventListener('touchmove', (e) => {
-  if (feedWideTouchY == null || !e.touches[0]) return;
-  const d = feedWideTouchY - e.touches[0].clientY;
-  if (Math.abs(d) > 4) feedWideNoteInput(d < 0 ? 'up' : 'down');
-  feedWideTouchY = e.touches[0].clientY;
-}, { passive: true });
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === 'Home') feedWideNoteInput('up');
-  else if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === 'End') feedWideNoteInput('down');
-  else if (e.key === ' ') feedWideNoteInput(e.shiftKey ? 'up' : 'down');
-});
-function onFeedWideScroll() {
-  const y = window.scrollY;
-  if (Date.now() >= feedWideDirLockUntil && feedWideLastY != null && y !== feedWideLastY) {
-    feedWideDir = y < feedWideLastY ? 'up' : 'down';
-  }
-  feedWideLastY = y;
-  syncFeedWide();
-}
-function syncFeedWide() {
-  const layout = document.querySelector('.layout');
-  const sidebar = document.querySelector('.sidebar');
-  if (!layout || !sidebar) return;
-  if (!window.matchMedia('(min-width: 901px)').matches
-    || $('feedView').classList.contains('hidden')) {
-    layout.classList.remove('feed-wide');
-    return;
-  }
-  if (!layout.classList.contains('feed-wide')) {
-    // Sidebar visible: measure live and cache its document bottom.
-    // Update 83: expand when the sidebar's bottom edge reaches the
-    // BOTTOM of the viewport (rect.bottom <= innerHeight), while the
-    // sidebar's top has already scrolled off (rect.top < 0, so a short
-    // sidebar fully visible on load never triggers this). The old
-    // `rectBottom <= 0` trigger waited until the sidebar was entirely
-    // gone, so the reflow landed a row half-cut at the top of the screen.
-    const rect = sidebar.getBoundingClientRect();
-    const rectBottom = rect.bottom;
-    sidebarBottomDocY = rectBottom + window.scrollY;
-    if (rectBottom <= window.innerHeight && rect.top < 0 && feedWideDir !== 'up') {
-      layout.classList.add('feed-wide');
-      feedWideDirLockUntil = Date.now() + 500;
-    }
-  } else if (sidebarBottomDocY != null && window.scrollY < sidebarBottomDocY - window.innerHeight - 24 && feedWideDir === 'up') {
-    // Sidebar hidden: restore only on a genuine upward scroll, once the
-    // user has come back up far enough that its bottom edge would be
-    // inside the viewport again.
-    layout.classList.remove('feed-wide');
-    feedWideDirLockUntil = Date.now() + 500;
-  }
-}
-window.addEventListener('scroll', onFeedWideScroll, { passive: true });
-window.addEventListener('resize', syncFeedWide);
+// ---------- Static feed layout (Update 106, 2026-12-06, Justin) ----------
+// The Update 79/83 feed-wide mechanism lived here: once the visitor
+// scrolled past the sidebar it hid the sidebar and jumped the grid
+// 3-wide -> 4-wide. That scroll-triggered reflow flashed and jumped,
+// so it was REMOVED outright — there is no layout switching on scroll
+// any more. The sidebar is now a grid item inside .feed-layout in
+// index.html (column 4, rows 1-3); rows 1-3 show 3 video cards +
+// sidebar, row 4 onward is 4 videos across. Nothing in this file
+// toggles the layout now.
 // ---------- Infinite scroll observers (Update 64) ----------
 // One sentinel per paged list; when it scrolls within 600px of the
 // viewport, the next chunk loads. Loading spinner + "You're caught up"
@@ -3436,12 +3430,22 @@ window.addEventListener('resize', syncFeedWide);
 // auto-load — the Refresh button still works.
 function setupScrollObservers() {
   if (!('IntersectionObserver' in window)) return;
+  // Update 106 (2026-12-06): keep the observers referenced — an
+  // unreferenced IntersectionObserver is eligible for garbage
+  // collection in some browsers, which silently stops observation.
+  // The live Update 105 test found the main feed stuck at 30 videos
+  // with the sentinel never firing and no error anywhere; the server
+  // pagination was verified correct, so the client now has redundant
+  // loading paths: the observers below, the scroll fallback in
+  // maybeLoadMoreOnScroll, and the manual Load more button.
   const watch = (id, fn, visible) => {
     const el = $(id);
     if (!el) return;
-    new IntersectionObserver((entries) => {
+    const ob = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting) && visible()) fn();
-    }, { rootMargin: '600px' }).observe(el);
+    }, { rootMargin: '600px' });
+    ob.observe(el);
+    scrollObservers.push(ob);
   };
   watch('feedSentinel', () => fetchFeedPage(), () => activeTab === 'videos' && !$('feedView').classList.contains('hidden'));
   // Update 94 (third fix): a SECOND observer on the same feed
@@ -3451,12 +3455,36 @@ function setupScrollObservers() {
   // the last render (e.g. an earlier prefetch failed). The prefetch
   // only fetches one page and only when no buffer is full.
   const feedEl = $('feedSentinel');
-  if (feedEl) new IntersectionObserver((entries) => {
-    if (entries.some((e) => e.isIntersecting) && activeTab === 'videos' && !$('feedView').classList.contains('hidden')) prefetchFeedPage();
-  }, { rootMargin: '2000px' }).observe(feedEl);
+  if (feedEl) {
+    const preOb = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting) && activeTab === 'videos' && !$('feedView').classList.contains('hidden')) prefetchFeedPage();
+    }, { rootMargin: '2000px' });
+    preOb.observe(feedEl);
+    scrollObservers.push(preOb);
+  }
   watch('channelsSentinel', () => showMoreChannels(), () => activeTab === 'channels' && !$('feedView').classList.contains('hidden'));
   watch('channelSentinel', () => fetchChannelPage(), () => !$('channelView').classList.contains('hidden'));
   watch('searchSentinel', () => fetchSearchPage(), () => !$('searchView').classList.contains('hidden'));
+  // Update 106: scroll-position fallback for the main feed — if the
+  // sentinel observers ever fail to fire (as the live test showed),
+  // a plain scroll/resize check loads the next page when the sentinel
+  // is near the viewport. rAF-throttled; no-ops while a fetch is in
+  // flight, while there is nothing more, or while the feed is hidden.
+  let scrollFallbackQueued = false;
+  const maybeLoadMoreOnScroll = () => {
+    if (scrollFallbackQueued) return;
+    scrollFallbackQueued = true;
+    requestAnimationFrame(() => {
+      scrollFallbackQueued = false;
+      if (activeTab !== 'videos' || $('feedView').classList.contains('hidden')) return;
+      if (!feedHasMore || feedLoading || !feedVideos.length) return;
+      const sen = $('feedSentinel');
+      if (!sen) return;
+      if (sen.getBoundingClientRect().top <= window.innerHeight + 1200) fetchFeedPage();
+    });
+  };
+  window.addEventListener('scroll', maybeLoadMoreOnScroll, { passive: true });
+  window.addEventListener('resize', maybeLoadMoreOnScroll, { passive: true });
 }
 // Update 85: show the right page immediately, before the channel list
 // finishes loading. load() awaits /api/channels before it calls route(),

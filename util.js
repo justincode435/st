@@ -106,4 +106,54 @@ function isShortVideo(v) {
   return false;
 }
 
-module.exports = { sleep, videoIdFromLink, thumbFor, cleanDescription, descFor, parseISO8601Duration, formatDuration, SHORTS_MAX_SECONDS, rawDescFor, isShortVideo };
+// ---------- Video language (Update 106, Justin 2026-12-07, voice — C1
+// Cyberchase) ----------
+// Rule: a channel whose primary language is English stays a pass even if
+// it occasionally posts a non-English video — but that video must NOT
+// show up in the feed. Detection, in order of preference:
+//   1. YouTube Data API snippet fields (defaultAudioLanguage /
+//      defaultLanguage) when the duration sweeper has fetched them —
+//      authoritative, stored as languageSource 'api'.
+//   2. This heuristic on the video title + description, computed at
+//      ingest (no API key needed, no quota, no extra requests).
+// The heuristic only hides a video on POSITIVE evidence it is not
+// English; anything unclassified defaults to English, so an English
+// video with a foreign word in the title is never hidden.
+// Returns 'en' or 'non-en'.
+const NON_LATIN_SCRIPT = /[\u0400-\u04FF\u0370-\u03FF\u0590-\u05FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF]/;
+const NON_ENGLISH_MARKERS = [
+  // Spanish
+  'español', 'en español', 'en espanol', 'para niños', 'para ninos', 'canciones infantiles',
+  'dibujos animados', 'subtitulado', 'doblado al español',
+  // French
+  'en français', 'en francais', 'français', 'pour enfants', 'les enfants', 'comptines',
+  // Portuguese
+  'em português', 'em portugues', 'português', 'para crianças', 'desenhos animados',
+  // German
+  'für kinder', 'fur kinder', 'auf deutsch', 'kinderlieder',
+  // Italian
+  'per bambini', 'in italiano', 'cartoni animati',
+  // Dutch
+  'nederlands', 'voor kinderen',
+];
+function detectVideoLanguage(title, description) {
+  const text = `${title || ''} ${description || ''}`;
+  if (!text.trim()) return 'en';
+  if (NON_LATIN_SCRIPT.test(text)) return 'non-en';
+  const lower = ` ${text.toLowerCase()} `;
+  for (const m of NON_ENGLISH_MARKERS) {
+    if (lower.includes(` ${m} `) || lower.includes(` ${m},`) || lower.includes(` ${m}.`) || lower.includes(` ${m}:`) || lower.includes(` ${m} |`) || lower.includes(` ${m} -`) || lower.includes(` ${m}(`) || lower.endsWith(` ${m}`)) return 'non-en';
+  }
+  return 'en';
+}
+// Feed predicate: true when the video may appear in the feed. A video
+// with no language recorded yet (ingested before Update 106, or loaded
+// from Postgres before its next poll) is treated as English.
+function isEnglishVideo(v) {
+  if (!v) return true;
+  if (v.language === 'non-en') return false;
+  if (v.language === 'en') return true;
+  return detectVideoLanguage(v.title, v.description) === 'en';
+}
+
+module.exports = { sleep, videoIdFromLink, thumbFor, cleanDescription, descFor, parseISO8601Duration, formatDuration, SHORTS_MAX_SECONDS, rawDescFor, isShortVideo, detectVideoLanguage, isEnglishVideo };

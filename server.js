@@ -38,7 +38,7 @@ const fs = require('fs');
 const path = require('path');
 const Parser = require('rss-parser');
 const store = require('./store'); // Postgres persistence (Update 26) + local-file fallback
-const { sleep, videoIdFromLink, thumbFor, descFor, parseISO8601Duration, rawDescFor, isShortVideo } = require('./util');
+const { sleep, videoIdFromLink, thumbFor, descFor, parseISO8601Duration, rawDescFor, isShortVideo, detectVideoLanguage, isEnglishVideo } = require('./util');
 
 const app = express();
 app.set('trust proxy', true); // so req.ip is the real visitor IP behind Render's proxy
@@ -461,7 +461,11 @@ function durationDue(videoId) {
 }
 function storeDuration(videoId, seconds, source) {
   if (!seconds || seconds <= 0) return false;
-  durations.durations[videoId] = { seconds, source, fetchedAt: new Date().toISOString(), failures: 0, lastTriedAt: new Date().toISOString() };
+  // Merge-preserving (Update 106): the old wholesale replace wiped the
+  // views/language fields stored on the same entry. Keep them.
+  const d = durations.durations[videoId] || { seconds: null, source: null, fetchedAt: null, failures: 0 };
+  d.seconds = seconds; d.source = source; d.fetchedAt = new Date().toISOString(); d.failures = 0; d.lastTriedAt = new Date().toISOString();
+  durations.durations[videoId] = d;
   const v = videos.get(videoId);
   if (v) { v.durationSeconds = seconds; v.durationSource = source; }
   return true;
@@ -488,6 +492,23 @@ function storeViews(videoId, views, source) {
   if (v) { v.viewCount = d.views; v.viewCountSource = source; }
   return true;
 }
+// ---------- Video language (Update 106, Justin 2026-12-07 — C1 Cyberchase) ----------
+// Stored on the SAME per-video cache entry as duration/views, so one
+// durations.json / Postgres row carries all three. language is 'en' or
+// 'non-en'; languageSource 'api' means the YouTube snippet fields said
+// so (authoritative), 'heuristic' means the title/description check.
+// Unknown (no entry) is treated as English by isEnglishVideo.
+function storeLanguage(videoId, lang, source) {
+  if (lang !== 'en' && lang !== 'non-en') return false;
+  const d = durations.durations[videoId] || { seconds: null, source: null, fetchedAt: null, failures: 0 };
+  d.language = lang;
+  d.languageSource = source;
+  d.languageFetchedAt = new Date().toISOString();
+  durations.durations[videoId] = d;
+  const v = videos.get(videoId);
+  if (v) { v.language = lang; v.languageSource = source; }
+  return true;
+}
 function viewsDue(videoId) {
   const d = durations.durations[videoId];
   if (!d || d.views == null) return true;
@@ -498,7 +519,8 @@ async function fetchDurationsApi(ids) {
   // Batched, 50 IDs per call. Returns the IDs still missing durations
   // afterwards. One call returns BOTH duration and viewCount for the
   // whole batch (part=contentDetails,statistics) — same 1 quota unit,
-  // so view counts cost no extra quota (Update 71).
+  // so view counts cost no extra quota (Update 71). Update 106: snippet
+  // rides along in the same call (still 1 unit) for the video language.
   const missing = [];
   for (let i = 0; i < ids.length; i += 50) {
     const batch = ids.slice(i, i + 50);
@@ -506,7 +528,7 @@ async function fetchDurationsApi(ids) {
       // Uses YT_API_BASE so the endpoint is overridable in tests
       // (default is the real Google API). Same base as the
       // graduation subscriber check.
-      const url = `${YT_API_BASE}/videos?part=contentDetails,statistics&id=${batch.join(',')}&key=${YOUTUBE_API_KEY}`;
+      const url = `${YT_API_BASE}/videos?part=contentDetails,statistics,snippet&id=${batch.join(',')}&key=${YOUTUBE_API_KEY}`;
       const res = await fetch(url);
       if (!res.ok) { console.warn(`[duration] API videos.list HTTP ${res.status} — will fall back to page parse for this batch`); missing.push(...batch); continue; }
       const data = await res.json();
@@ -516,6 +538,12 @@ async function fetchDurationsApi(ids) {
         if (sec && sec > 0) { storeDuration(item.id, sec, 'api'); got.add(item.id); }
         const vc = item.statistics && item.statistics.viewCount != null ? Number(item.statistics.viewCount) : null;
         if (vc != null && Number.isFinite(vc) && vc >= 0) storeViews(item.id, vc, 'api');
+        // Update 106: snippet rides along in the same call (still 1 quota
+        // unit) — capture the video language; authoritative over the
+        // title/description heuristic.
+        const sn = item.snippet || {};
+        const apiLang = (sn.defaultAudioLanguage || sn.defaultLanguage || '').toLowerCase();
+        if (apiLang) storeLanguage(item.id, apiLang.startsWith('en') ? 'en' : 'non-en', 'api');
       }
       for (const id of batch) if (!got.has(id)) missing.push(id);
     } catch (e) {
@@ -566,12 +594,13 @@ function attachCachedDurations() {
   // Durations persist in durations.json across restarts, but video objects
   // are rebuilt on every poll — so re-attach cached durations each cycle.
   // Without this, a restart would lose every badge until a re-fetch.
-  // Same for cached view counts (Update 71).
+  // Same for cached view counts (Update 71) and API languages (Update 106).
   for (const [id, d] of Object.entries(durations.durations)) {
     const v = videos.get(id);
     if (!v || !d) continue;
     if (d.seconds && d.seconds > 0) { v.durationSeconds = d.seconds; v.durationSource = d.source; }
     if (d.views != null && d.views >= 0) { v.viewCount = d.views; v.viewCountSource = d.viewsSource; }
+    if (d.language === 'en' || d.language === 'non-en') { v.language = d.language; v.languageSource = d.languageSource || 'api'; }
   }
 }
 let durationsRunning = false;
@@ -643,6 +672,15 @@ async function fetchChannel(ch, { attempt = 1 } = {}) {
       // The /api/shorts endpoint re-checks dynamically too, so a video
       // whose duration is learned later still qualifies.
       const isShort = isShortVideo({ title: item.title, description: rawDescFor(item), link: item.link, durationSeconds: (prev && prev.durationSeconds) || null });
+      // Language at ingest (Update 106, Justin 2026-12-07 — C1
+      // Cyberchase): non-English videos must not show up in the feed.
+      // Heuristic on title + raw description; an API language (when the
+      // duration sweeper has fetched snippet fields) overwrites it via
+      // attachCachedDurations. A previously stored API value is kept
+      // across polls (API is authoritative over the heuristic).
+      const langHeuristic = detectVideoLanguage(item.title, rawDescFor(item));
+      const language = (prev && prev.language) || langHeuristic;
+      const languageSource = (prev && prev.languageSource) || 'heuristic';
       const video = {
         videoId,
         title: item.title || 'Untitled',
@@ -672,6 +710,8 @@ async function fetchChannel(ch, { attempt = 1 } = {}) {
         durationSource: (prev && prev.durationSource) || null,
         viewCount: (prev && prev.viewCount) || null, // Update 71: preserved across polls like the duration; null = unknown, never shown
         viewCountSource: (prev && prev.viewCountSource) || null,
+        language, // Update 106: 'en' | 'non-en' (heuristic at ingest, API overwrites)
+        languageSource, // 'heuristic' | 'api'
         isShort,
       };
       videos.set(videoId, video);
@@ -1020,7 +1060,17 @@ function channelSubGenres(c) {
   }
   return out;
 }
-const channelMatchesGenreSet = (c, set) => channelSubGenres(c).some((g) => set.has(g)) || (c.genres || []).some((g) => set.has(g));
+const channelMatchesGenreSet = (c, set) => channelSubGenres(c).some((g) => set.has(g)) || (c.genres || []).some((g) => set.has(g)) || (adultParentSelected(set) && isAdultChannel(c));
+// Adult parent selection (Update 106 fix — found by the Update 106
+// functionality test, 2026-12-07): the Adult parent sends all four adult
+// lane slugs (the client expands the parent token). A genre set that IS
+// the Adult parent (all four adult lanes, or the parent token itself)
+// means "show me Adult" — adult-flagged channels (adult: true, no adult
+// lane) belong to that view too. A single adult lane stays lane-pure.
+// Without this the Adult view is EMPTY: no channel sits in an adult lane
+// yet — the only adult channels are the two flagged ones (Girls Gotta
+// Eat, Revere Glass) — so the age gate led nowhere.
+const adultParentSelected = (set) => !!set && (set.has('parent:adult') || set.has('adult') || [...ADULT_SUB_GENRES].every((g) => set.has(g)));
 
 // Adult parent (Justin, 2026-12-06, voice): questionable niches —
 // cannabis, smoking, vaping, gambling (and psychoactive-drug content)
@@ -1072,12 +1122,18 @@ app.get('/api/videos', (req, res) => {
   // selects Adult — same shape as the Shorts rule. Channel pages and
   // text searches are unaffected.
   if (!channel && !q && !wantsAdult(req)) list = list.filter((v) => !isAdultChannel(byId.get(v.channelId)));
+  // Non-English videos (Update 106, Justin 2026-12-07 — C1 Cyberchase):
+  // never in the feed. Same carve-out shape as the Adult rule — channel
+  // pages (?channel=) and text searches (?q=) are unaffected, so a
+  // visitor who opens a channel or searches for it still sees its
+  // non-English videos there.
+  if (!channel && !q) list = list.filter((v) => isEnglishVideo(v));
   const lengthRanges = String(req.query.length || '').split(',').map((s) => s.trim());
   const wantsShorts = String(req.query.shorts) === '1' || lengthRanges.includes('0-120');
   if (!channel && !q && !wantsShorts) {
     list = list.filter((v) => !(v.isShort || isShortVideo(v)));
   }
-  if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || channelSubGenres(byId.get(v.channelId) || {}).includes(genre));
+  if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || channelSubGenres(byId.get(v.channelId) || {}).includes(genre) || ((genre === 'parent:adult' || genre === 'adult') && isAdultChannel(byId.get(v.channelId) || {})));
   if (genres) {
     const set = new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean));
     if (set.size) list = list.filter((v) => { const c = byId.get(v.channelId) || {}; return channelMatchesGenreSet(c, set) || (v.genres || []).some((g) => set.has(g)); });
@@ -1120,7 +1176,14 @@ app.get('/api/videos', (req, res) => {
   const limit = Math.min(Math.max(parseInt(req.query.limit || '30', 10) || 30, 1), 100);
   const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
   const page = list.slice(offset, offset + limit);
-  res.json({ videos: page, total: list.length, offset, limit, hasMore: offset + page.length < list.length, lastPollAt, channels: channels.length });
+  // Update 106: belt-and-braces page dedupe — the cache is a Map keyed
+  // by videoId, so a page cannot contain the same video twice, but
+  // never let a duplicate slip through to the client if the list is
+  // ever built another way (the live test saw one title four times in
+  // the feed). Order preserved; hasMore still reflects the full list.
+  const seenPage = new Set();
+  const dedupedPage = page.filter((v) => { if (seenPage.has(v.videoId)) return false; seenPage.add(v.videoId); return true; });
+  res.json({ videos: dedupedPage, total: list.length, offset, limit, hasMore: offset + page.length < list.length, lastPollAt, channels: channels.length });
 });
 
 // GET /api/video/:id — one video (watch page when the video is not in
@@ -1139,9 +1202,11 @@ app.get('/api/channels', (req, res) => {
   // it ran. One pass over the videos now.
   const counts = new Map();
   for (const v of videos.values()) counts.set(v.channelId, (counts.get(v.channelId) || 0) + 1);
-  // ?slim=1 — first-paint list only: id, name, handle, subs, lanes and
-  // the graduated flag. That is all the feed, the filter panels and the
-  // featured pick need. It drops the long text fields (description,
+  // ?slim=1 — first-paint list only: id, name, handle, subs, lanes, the
+  // graduated flag and the adult flag. That is all the feed, the filter
+  // panels and the featured pick need (Update 106: the featured pick
+  // must see `adult` at first paint, or a sex-talk channel could be
+  // picked before the full records backfill). It drops the long text fields (description,
   // blurb, why_similar, watch_first, vetting) plus status/videoCount:
   // 3.5MB raw / 802KB gzipped full → 0.5MB raw / 96KB gzipped slim.
   // Full records still load in the background after first paint (the
@@ -1156,6 +1221,7 @@ app.get('/api/channels', (req, res) => {
       secondary_sub_genre: c.secondary_sub_genre || null,
       additional_sub_genres: c.additional_sub_genres || [],
       genres: c.genres || [], graduated: !!c.graduated,
+      adult: !!c.adult,
     })));
   }
   res.json(channels.map((c) => ({
@@ -1348,7 +1414,13 @@ app.get('/api/search', (req, res) => {
     const cOrder = new Map(Object.entries(ratings.items).filter(([key, it]) => key.startsWith('channel:') && (it.up + it.down) >= MIN_VOTES_TO_SHOW).map(([key, it]) => ({ id: key.slice(8), wilson: wilsonScore(it.up, it.down), total: it.up + it.down })).sort((a, b) => b.wilson - a.wilson || b.total - a.total).map((x, i) => [x.id, i]));
     matchedChannels = matchedChannels.filter((c) => cOrder.has(c.channel_id)).sort((a, b) => cOrder.get(a.channel_id) - cOrder.get(b.channel_id));
   } else {
+    // Update 106 (2026-12-06): exact name/handle matches first — the
+    // live test found "Cheesehead TV" listed LAST among 19 matches
+    // because the list was purely smallest-first. Stable sort keeps
+    // subscriber-ascending order within each group.
+    const isExact = (c) => c.name.toLowerCase() === q || (c.handle || '').toLowerCase().replace(/^@/, '') === q;
     matchedChannels.sort((a, b) => a.subscribers - b.subscribers);
+    matchedChannels.sort((a, b) => (isExact(b) ? 1 : 0) - (isExact(a) ? 1 : 0));
   }
   matchedChannels = matchedChannels.slice(0, 20);
   // Paginated videos (Update 64): ?limit= (default 30, max 100) &
@@ -1399,7 +1471,10 @@ app.get('/api/shorts', async (req, res) => {
   // Adult (2026-12-06, Justin): adult Shorts excluded by default, unless
   // ?adult=1 or an Adult lane is picked.
   if (!wantsAdult(req)) list = list.filter((v) => !isAdultChannel(byId.get(v.channelId)));
-  if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || channelSubGenres(byId.get(v.channelId) || {}).includes(genre));
+  // Non-English videos (Update 106, Justin 2026-12-07 — C1 Cyberchase):
+  // never in the Shorts feed. Channel pages (?channel=) are unaffected.
+  if (!channel) list = list.filter((v) => isEnglishVideo(v));
+  if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || channelSubGenres(byId.get(v.channelId) || {}).includes(genre) || ((genre === 'parent:adult' || genre === 'adult') && isAdultChannel(byId.get(v.channelId) || {})));
   if (genres) {
     const set = new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean));
     if (set.size) list = list.filter((v) => { const c = byId.get(v.channelId) || {}; return channelMatchesGenreSet(c, set) || (v.genres || []).some((g) => set.has(g)); });

@@ -30,11 +30,11 @@ main{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
 .featured h3{margin:0 0 6px}
 .featured p{margin:6px 0;line-height:1.55}
 /* Featured pick in the sidebar (Update 80): same card as the old
-   top-of-feed version, sized to the 300px sidebar like the About box.
-   The sidebar is hidden by the Update 79 feed-wide rule once the
-   visitor scrolls past it on desktop, so the pick goes with the
-   About box — it is visible at the top of the feed, not while
-   scrolled deep. On mobile the sidebar stacks below the feed. */
+   top-of-feed version, sized to the sidebar like the About box.
+   The sidebar is a grid item in .feed-layout (Update 106 static
+   layout) — column 4, rows 1-3 — so the pick sits at the top of the
+   feed, beside the first rows of videos. On mobile the sidebar stacks
+   below the feed. */
 .featured-sidebar h2{font-size:16px}
 .featured-sidebar h3{font-size:15px}
 .featured-sidebar .chip{margin:2px 4px 2px 0}
@@ -43,6 +43,13 @@ main{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
 /* Channel pictures (Update 96, YouTube Data API): round, floated left of the name. */
 .channel-avatar{float:left;width:48px;height:48px;border-radius:50%;object-fit:cover;margin:2px 12px 8px 0}
 .channel-avatar-lg{width:64px;height:64px}
+/* Update 106: letter avatar fallback — shown when a channel has no
+   avatar URL (no YouTube API key, so no avatar exists anywhere). Same
+   size, shape and float as the photo avatar, so desktop and mobile
+   layouts are unchanged; white initial on the red accent, like the
+   NEW badge. */
+.channel-avatar-fallback{display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-size:22px;font-weight:700}
+.channel-avatar-fallback.channel-avatar-lg{font-size:28px}
 @media(max-width:900px){.layout{flex-direction:column}.sidebar{width:100%;padding:0 20px 20px}}
 .filters{margin-bottom:16px}
 .filter-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
@@ -53,17 +60,26 @@ select{padding:7px;border-radius:8px;border:1px solid var(--border);background:v
 .refresh{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 12px;cursor:pointer}
 .status{color:var(--muted);font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
-/* Update 79: desktop main feed goes full-width once the visitor has
-   scrolled past the sidebar (About box + ad + New here box). Beside
-   the 300px sidebar the grid is 3 videos wide (auto-fill at ~280px);
-   with the sidebar hidden it becomes exactly 4 wide, using the freed
-   space. Desktop only (min-width 901px) — mobile stacks the sidebar
-   below the feed and is unchanged. The class is toggled by
-   syncFeedWide() in app.js; the grid rule covers both the videos tab
-   and the channels tab. */
+/* Static feed layout (Update 106, 2026-12-06, Justin): NO scroll-triggered
+   layout switching. The old Update 79/83 feed-wide rule hid the sidebar
+   once the visitor scrolled past it and jumped the grid 3-wide -> 4-wide
+   — the flash/jump Justin hated. Now the sidebar is a grid item inside
+   .feed-layout (see index.html): it sits in column 4 spanning rows 1-3,
+   so rows 1-3 show 3 video cards + the sidebar, and row 4 onward is a
+   full 4 videos across, lined up underneath. Nothing moves on scroll.
+   Desktop only (min-width 901px) — mobile stacks the sidebar below the
+   feed and is unchanged. The two grids use display:contents so their
+   cards are items of .feed-layout (covers both the videos tab and the
+   channels tab); the in-feed ad cards flow the same way. */
 @media(min-width:901px){
-  .layout.feed-wide .sidebar{display:none}
-  .layout.feed-wide #videoGrid,.layout.feed-wide #channelGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .feed-layout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
+  .feed-layout #videoGrid,.feed-layout #channelGrid{display:contents}
+  .feed-layout .sidebar{grid-column:4;grid-row:1 / span 3;width:auto;padding:0;align-self:start}
+}
+@media(max-width:900px){
+  .feed-layout{display:block}
+  .feed-layout #videoGrid,.feed-layout #channelGrid{display:grid}
+  .feed-layout .sidebar{width:100%;padding:0 20px 20px}
 }
 .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer}
 .card img.thumb{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
@@ -156,7 +172,7 @@ footer a{color:var(--muted)}
 .desc-toggle{display:inline-flex;align-items:center;gap:6px;min-height:30px;border:1px solid var(--border);background:var(--surface);color:var(--accent);cursor:pointer;font-size:14px;font-weight:600;padding:4px 10px;border-radius:999px;margin-top:4px}
 .desc-toggle:hover{border-color:var(--accent)}
 .desc-chevron{font-size:16px;line-height:1}
-.channel-link{color:var(--text);text-decoration:none;font-weight:600}
+.channel-link{color:var(--accent);text-decoration:none;font-weight:600}
 .channel-link:hover{text-decoration:underline;color:var(--accent)}
 .thumb-wrap{position:relative}
 .duration-badge{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.82);color:#fff;font-size:12px;font-weight:600;padding:2px 6px;border-radius:4px}
@@ -347,6 +363,25 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 .shorts-wrap.shorts-full .short-item{position:relative}
 .shorts-wrap.shorts-full .short-info{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;width:min(520px,56.25dvh);pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0));padding:32px 12px 10px;border-radius:0 0 12px 12px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 .shorts-wrap.shorts-full .short-info a,.shorts-wrap.shorts-full .short-info button,.shorts-wrap.shorts-full .short-info .rating{pointer-events:auto}
+/* 2026-12-06 (Justin, desktop testing): in fullscreen the info used to be
+   a bottom overlay over the video, so our title/rating text sat on top of
+   the description text burned into the Short itself — a jumbled mess of
+   overlapping words. On desktop/wide screens only, fullscreen now uses a
+   side panel instead: video on the left, .short-info as a panel on the
+   right, nothing of ours overlapping the video. These rules sit after
+   (and override, same selectors, later in the file) the overlay rules
+   above, for BOTH the native :fullscreen mode and the .shorts-full
+   fallback. Non-fullscreen is untouched — desktop already uses the side
+   panel there. Mobile/narrow screens (<=900px) keep the bottom overlay:
+   there is no room for a side panel, and the max-width:900px block
+   below is unchanged. The panel is full-height and scrolls if the text
+   is long; the whole panel (not just links/buttons) takes pointer
+   events, so the rating stars stay clickable. */
+@media (min-width:901px){
+  #shortsWrap:fullscreen .short-info,
+  #shortsWrap:-webkit-full-screen .short-info,
+  .shorts-wrap.shorts-full .short-info{position:static;left:auto;transform:none;bottom:auto;width:320px;flex-shrink:0;align-self:stretch;max-height:100%;overflow-y:auto;pointer-events:auto;background:rgba(255,255,255,.06);padding:16px;border-radius:12px;text-shadow:none}
+}
 body.shorts-full-active{overflow:hidden}
 .shorts-end{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;text-align:center;margin-top:16px}
 .shorts-end h2{margin:0 0 12px;font-size:18px}
@@ -454,3 +489,8 @@ body.shorts-immersive .shorts-feed{height:75dvh;min-height:480px}
 .spinner{width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:st-spin .8s linear infinite}
 @keyframes st-spin{to{transform:rotate(360deg)}}
 .feed-end{color:var(--muted);text-align:center;padding:32px 0 40px}
+/* Update 106: manual Load more button — shows whenever the feed has
+   more videos and is not already loading, so there is always a way to
+   load the next page even if the scroll observers ever fail to fire. */
+.load-more-wrap{text-align:center;padding:4px 0 28px}
+.load-more-wrap .chip{font-size:15px;padding:10px 22px}

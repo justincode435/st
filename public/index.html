@@ -175,8 +175,8 @@
   </div>
   <a href="/shorts" id="shortsNavLink" class="nav-link">Shorts</a>
   <!-- Kids (2026-12-06, Justin): top-bar shortcut beside Shorts — one
-       tap filters the main feed to kids-only material (the kids and
-       storytelling-kids lanes). Tap again to go back to the full feed. -->
+       tap filters the main feed to kids-only material (the 28 kids
+       lanes). Tap again to go back to the full feed. -->
   <a href="/kids" id="kidsNavLink" class="nav-link">Kids</a>
   <!-- Header search (Update 79): desktop order is SmallTube, Shorts,
        search, then Contact us + theme toggle over on the right. The
@@ -568,9 +568,58 @@
       <button id="clearFiltersBtn" class="chip hidden" title="Clear all filters">Clear all ✕</button>
     </div>
 
-    <div id="videoGrid" class="grid"></div>
-    <div id="channelGrid" class="grid hidden"></div>
+    <!-- Static feed layout (Update 106, 2026-12-06, Justin): the sidebar
+         is a grid item inside .feed-layout (see style.css) — column 4,
+         rows 1-3 — so rows 1-3 show 3 video cards + sidebar and row 4+
+         is 4 videos across. No scroll-triggered layout switching. -->
+    <div class="feed-layout">
+      <div id="videoGrid" class="grid"></div>
+      <div id="channelGrid" class="grid hidden"></div>
+      <aside class="sidebar">
+        <!-- Featured pick (Update 80): moved here from the top of the main
+             feed at Justin's request — it now lives in the right sidebar,
+             directly above the About SmallTube box (moved above it at Justin's
+             request), and shows on every
+             main-feed load (buildFeatured in app.js). Same card/content as
+             before, just sidebar-sized. On mobile the sidebar stacks below
+             the feed (≤900px media query), so the pick appears below the
+             feed there instead of beside it. -->
+        <section id="featured" class="featured featured-sidebar hidden" aria-label="Featured pick">
+          <h2>⭐ Featured pick — why this channel</h2>
+          <div id="featuredBody"></div>
+        </section>
+        <div class="side-box">
+          <h3>About SmallTube</h3>
+          <p>Hand-picked small creators, under 500K subscribers. Each channel is matched to the big creators in its exact category — so you instantly know what you are about to watch.</p>
+          <!-- Update 79: the list keeps growing — new small channels are
+               found, checked and added all the time. The live count is filled
+               in by JS from /api/health (renderAboutChannelCount); the span
+               stays empty if that fetch fails, so no number is ever made up.
+               The Suggest a channel link opens the Contact us modal straight
+               on the suggest-a-channel option. Plain <a>, same blue as the
+               Privacy Policy link below. -->
+          <p>The list keeps growing — new small channels are found, checked and added all the time.<span id="aboutChannelCount"></span> <a href="#" id="aboutSuggestLink">Suggest a channel</a></p>
+          <button id="aboutBtn2" class="chip">Read more about the curation →</button>
+          <!-- Update 78: the Privacy Policy link lives HERE (desktop sidebar
+               About area) — not in the Contact Us menu, and not in the footer
+               (endless scroll makes the footer effectively unreachable). On
+               mobile the sidebar stacks below the feed, so the link is still
+               reachable in the About box. Normal link, no pop-up or gate. -->
+          <p class="meta"><a href="/privacy">Privacy Policy</a></p>
+        </div>
+        <!-- AdSense placeholder — sidebar. Placeholder only: no live AdSense code.
+             Lives inside the feed layout (Update 106 static layout), so it shows
+             on the main feed only — watch / channel / search pages are full-width.
+             Never over the player. -->
+        <div class="ad-slot ad-sidebar" data-ad-slot="global-sidebar" role="complementary" aria-label="Advertisement placeholder">Advertisement — AdSense placeholder (no live ads yet)</div>
+        <div class="side-box">
+          <h3>New here?</h3>
+          <p>Filter by subscriber size — the tiniest channels are under 10,000 subscribers.</p>
+        </div>
+      </aside>
+    </div>
     <div id="feedLoading" class="feed-loading hidden"><span class="spinner" aria-hidden="true"></span> Loading more videos…</div>
+    <div class="load-more-wrap"><button id="loadMoreBtn" class="chip hidden">Load more videos ↓</button></div>
     <p id="feedEnd" class="feed-end hidden">You're caught up — that's everything for these filters.</p>
     <p id="channelsEnd" class="feed-end hidden">You're caught up — that's all the channels for these filters.</p>
     <div id="feedSentinel" class="feed-sentinel" aria-hidden="true"></div>
@@ -580,46 +629,7 @@
 
 </main>
 
-<aside class="sidebar">
-  <!-- Featured pick (Update 80): moved here from the top of the main
-       feed at Justin's request — it now lives in the right sidebar,
-       directly above the About SmallTube box (moved above it at Justin's
-       request), and shows on every
-       main-feed load (buildFeatured in app.js). Same card/content as
-       before, just sidebar-sized. On mobile the sidebar stacks below
-       the feed (≤900px media query), so the pick appears below the
-       feed there instead of beside it. -->
-  <section id="featured" class="featured featured-sidebar hidden" aria-label="Featured pick">
-    <h2>⭐ Featured pick — why this channel</h2>
-    <div id="featuredBody"></div>
-  </section>
-  <div class="side-box">
-    <h3>About SmallTube</h3>
-    <p>Hand-picked small creators, under 500K subscribers. Each channel is matched to the big creators in its exact category — so you instantly know what you are about to watch.</p>
-    <!-- Update 79: the list keeps growing — new small channels are
-         found, checked and added all the time. The live count is filled
-         in by JS from /api/health (renderAboutChannelCount); the span
-         stays empty if that fetch fails, so no number is ever made up.
-         The Suggest a channel link opens the Contact us modal straight
-         on the suggest-a-channel option. Plain <a>, same blue as the
-         Privacy Policy link below. -->
-    <p>The list keeps growing — new small channels are found, checked and added all the time.<span id="aboutChannelCount"></span> <a href="#" id="aboutSuggestLink">Suggest a channel</a></p>
-    <button id="aboutBtn2" class="chip">Read more about the curation →</button>
-    <!-- Update 78: the Privacy Policy link lives HERE (desktop sidebar
-         About area) — not in the Contact Us menu, and not in the footer
-         (endless scroll makes the footer effectively unreachable). On
-         mobile the sidebar stacks below the feed, so the link is still
-         reachable in the About box. Normal link, no pop-up or gate. -->
-    <p class="meta"><a href="/privacy">Privacy Policy</a></p>
-  </div>
-  <!-- AdSense placeholder — sidebar. Placeholder only: no live AdSense code.
-       Shown on every page including the watch page, never over the player. -->
-  <div class="ad-slot ad-sidebar" data-ad-slot="global-sidebar" role="complementary" aria-label="Advertisement placeholder">Advertisement — AdSense placeholder (no live ads yet)</div>
-  <div class="side-box">
-    <h3>New here?</h3>
-    <p>Filter by subscriber size — the tiniest channels are under 10,000 subscribers.</p>
-  </div>
-</aside>
+
 </div>
 
 <footer>
