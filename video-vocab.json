@@ -1,0 +1,3750 @@
+{
+  "generatedFrom": "src/public/app.js (CATEGORIES_TREE, CATEGORY_ALIASES, KIDS_LANES) + src/channels.json (unlisted lanes)",
+  "generatedAt": "2026-12-07T15:43:04.653Z",
+  "parents": {
+    "art-comics": [
+      "art-design",
+      "independent-comics",
+      "photography"
+    ],
+    "cars": [
+      "cars",
+      "car-reviews",
+      "formula-1",
+      "drag-racing",
+      "classic-cars",
+      "car-restoration",
+      "car-modifications",
+      "car-detailing",
+      "circle-track-stock-car",
+      "rally-racing",
+      "car-drifting",
+      "aviation-planes",
+      "car-repair",
+      "motorcycles",
+      "ev-conversions"
+    ],
+    "comedy": [
+      "comedy-sketch",
+      "stand-up-comedy",
+      "podcast-stand-up",
+      "podcast-comedy-conversational",
+      "podcast-comedy-interview",
+      "improv-comedy"
+    ],
+    "collecting": [
+      "pokemon-collecting",
+      "coin-collecting",
+      "military-collecting",
+      "vintage-camera-collecting",
+      "sneaker-collecting",
+      "vinyl-collecting",
+      "sports-cards-collecting",
+      "antiques-collecting"
+    ],
+    "crafts": [
+      "knitting-crochet",
+      "woodworking",
+      "blacksmithing-metalwork",
+      "pottery-ceramics",
+      "sewing-quilting",
+      "lego-brick-building",
+      "glassblowing",
+      "leatherworking",
+      "candle-soap-making",
+      "arts-crafts",
+      "jewelry-making",
+      "fabrication",
+      "cnc"
+    ],
+    "diy-home": [
+      "diy-cabin-builds",
+      "diy-home",
+      "gardening",
+      "community-gardening",
+      "farm-life",
+      "beekeeping",
+      "aquaponics",
+      "off-grid-living",
+      "tiny-house-living",
+      "container-homes",
+      "diesel-heaters",
+      "traditional-boat-building",
+      "model-railroad",
+      "vintage-tech-restoration",
+      "bushcraft",
+      "interior-design",
+      "home-cleaning-tidying",
+      "bonsai",
+      "home-repair",
+      "lock-picking"
+    ],
+    "food": [
+      "cooking-bbq-griddle",
+      "cooking-home-recipes",
+      "cooking-outdoor-fire",
+      "cooking-weeknight-budget",
+      "food-review",
+      "foraging",
+      "specialty-coffee",
+      "cocktails-bartending",
+      "baking",
+      "homebrewing",
+      "tea-culture"
+    ],
+    "fitness": [
+      "yoga",
+      "calisthenics",
+      "fitness-health",
+      "pilates",
+      "powerlifting-strength"
+    ],
+    "gaming": [
+      "gaming-indie-reviews",
+      "gaming-variety-retro",
+      "retro-gaming-repair",
+      "board-game-deep-dives",
+      "chess",
+      "podcast-gaming-pokemon",
+      "pc-gaming",
+      "sim-racing",
+      "fortnite",
+      "speedcubing",
+      "speedrunning",
+      "minecraft",
+      "tabletop-rpg"
+    ],
+    "history": [
+      "history-ancient-civilisations",
+      "history-general",
+      "history-medieval-castles",
+      "history-ww2-relic-hunting",
+      "local-history-walks",
+      "mythology-folklore",
+      "metal-detecting",
+      "genealogy-family-history",
+      "maritime-history",
+      "archaeology-fieldwork"
+    ],
+    "kids": [
+      "storytelling-kids",
+      "kids-seasonal",
+      "kids-shows",
+      "kids-music",
+      "kids-science",
+      "kids-crafts",
+      "kids-animals",
+      "kids-vehicles",
+      "kids-movement",
+      "kids-math",
+      "kids-reading",
+      "kids-cooking",
+      "kids-dinosaurs",
+      "kids-history",
+      "kids-building",
+      "kids-bedtime",
+      "kids-space",
+      "kids-coding",
+      "kids-emotions",
+      "kids-health",
+      "kids-superheroes",
+      "kids-magic",
+      "kids-comedy",
+      "kids-colors-shapes",
+      "kids-action",
+      "kids-puzzles",
+      "kids-other",
+      "kids-gaming"
+    ],
+    "storytelling": [
+      "storytelling"
+    ],
+    "learning": [
+      "language-learning",
+      "study-productivity"
+    ],
+    "music": [
+      "music-celtic-relaxation",
+      "music-chill-curation",
+      "music-indie-artist",
+      "music-production",
+      "podcast-music-interview-collector",
+      "djing-mixing",
+      "guitar"
+    ],
+    "podcasts": [
+      "podcast-comedy-conversational",
+      "podcast-comedy-interview",
+      "podcast-gaming-pokemon",
+      "podcast-interview",
+      "podcast-music-interview-collector",
+      "podcast-sports-nfl-team-fan",
+      "podcast-stand-up",
+      "podcast-history",
+      "podcast-science",
+      "podcast-books-literature"
+    ],
+    "performing-arts": [
+      "magic-card-tricks",
+      "dance",
+      "cosplay",
+      "asmr",
+      "theatre-stage"
+    ],
+    "pranks": [
+      "prank-bushman",
+      "prank-challenge",
+      "prank-public"
+    ],
+    "racing": [
+      "formula-1",
+      "drag-racing",
+      "rally-racing",
+      "circle-track-stock-car",
+      "car-drifting",
+      "rc-drag-cars",
+      "rc-drift-cars",
+      "sports-track-field"
+    ],
+    "rc": [
+      "rc-bashing",
+      "rc-crawling",
+      "rc-drag-cars",
+      "rc-drift-cars",
+      "rc-modifications",
+      "rc-reviews",
+      "rc-unboxing",
+      "drones-fpv",
+      "rc-planes"
+    ],
+    "science": [
+      "science-marine-biology",
+      "science-space-physics",
+      "rockhounding-geology",
+      "astrophotography",
+      "storm-chasing-weather",
+      "birdwatching",
+      "engineering",
+      "paleontology-dinosaurs",
+      "psychology-neuroscience"
+    ],
+    "sports": [
+      "sports-basketball-1v1",
+      "sports-track-field",
+      "podcast-sports-nfl-team-fan",
+      "fishing",
+      "cycling",
+      "skateboarding",
+      "climbing-bouldering",
+      "martial-arts",
+      "hunting",
+      "sports-general",
+      "trail-running",
+      "archery",
+      "surfing",
+      "golf",
+      "skiing-snowboarding",
+      "horse-riding-equestrian",
+      "kayaking-canoeing",
+      "scuba-diving-freediving",
+      "soccer-football",
+      "road-running-marathon",
+      "ice-hockey",
+      "baseball",
+      "parkour-freerunning",
+      "mountaineering"
+    ],
+    "tech": [
+      "tech-ai-education",
+      "tech-electronics-maker",
+      "tech-gadgets",
+      "unboxing-tech",
+      "vintage-tech-restoration",
+      "retro-gaming-repair",
+      "3d-printing",
+      "coding-programming",
+      "drones-fpv",
+      "watches",
+      "tech-repair",
+      "pc-repair",
+      "pc-reviews",
+      "3d-modelling-blender",
+      "linux-computing",
+      "pc-home-lab"
+    ],
+    "travel": [
+      "travel-europe-city-guides",
+      "travel-vlog",
+      "travel-walking-tours",
+      "solo-travel",
+      "living-abroad",
+      "van-life",
+      "overlanding",
+      "neurodivergent-travel",
+      "local-history-walks",
+      "urban-exploration",
+      "bushcraft",
+      "prepping",
+      "sailing",
+      "camping",
+      "rv-living"
+    ],
+    "pets": [
+      "aquariums",
+      "pets-animals",
+      "dog-training",
+      "cat-care",
+      "bird-keeping",
+      "reptile-keeping",
+      "veterinary-life"
+    ],
+    "crypto": [
+      "crypto-news",
+      "crypto-gaming"
+    ],
+    "business-money": [
+      "finance-business",
+      "entrepreneurship-side-hustles",
+      "bullion"
+    ],
+    "true-crime": [
+      "true-crime-behavioural-analysis",
+      "true-crime-contemporary-reporting",
+      "true-crime-documentary",
+      "true-crime-interrogation",
+      "true-crime-long-form-investigation",
+      "true-crime-long-form-legal",
+      "true-crime-missing-persons",
+      "police-bodycam",
+      "podcast-true-crime"
+    ],
+    "adult": [
+      "cannabis",
+      "smoking-vaping",
+      "gambling-casino",
+      "psychoactive-drugs"
+    ],
+    "other": [
+      "other"
+    ]
+  },
+  "treeOrder": [
+    "art-design",
+    "independent-comics",
+    "photography",
+    "cars",
+    "car-reviews",
+    "formula-1",
+    "drag-racing",
+    "classic-cars",
+    "car-restoration",
+    "car-modifications",
+    "car-detailing",
+    "circle-track-stock-car",
+    "rally-racing",
+    "car-drifting",
+    "aviation-planes",
+    "car-repair",
+    "motorcycles",
+    "ev-conversions",
+    "comedy-sketch",
+    "stand-up-comedy",
+    "podcast-stand-up",
+    "podcast-comedy-conversational",
+    "podcast-comedy-interview",
+    "improv-comedy",
+    "pokemon-collecting",
+    "coin-collecting",
+    "military-collecting",
+    "vintage-camera-collecting",
+    "sneaker-collecting",
+    "vinyl-collecting",
+    "sports-cards-collecting",
+    "antiques-collecting",
+    "knitting-crochet",
+    "woodworking",
+    "blacksmithing-metalwork",
+    "pottery-ceramics",
+    "sewing-quilting",
+    "lego-brick-building",
+    "glassblowing",
+    "leatherworking",
+    "candle-soap-making",
+    "arts-crafts",
+    "jewelry-making",
+    "fabrication",
+    "cnc",
+    "diy-cabin-builds",
+    "diy-home",
+    "gardening",
+    "community-gardening",
+    "farm-life",
+    "beekeeping",
+    "aquaponics",
+    "off-grid-living",
+    "tiny-house-living",
+    "container-homes",
+    "diesel-heaters",
+    "traditional-boat-building",
+    "model-railroad",
+    "vintage-tech-restoration",
+    "bushcraft",
+    "interior-design",
+    "home-cleaning-tidying",
+    "bonsai",
+    "home-repair",
+    "lock-picking",
+    "cooking-bbq-griddle",
+    "cooking-home-recipes",
+    "cooking-outdoor-fire",
+    "cooking-weeknight-budget",
+    "food-review",
+    "foraging",
+    "specialty-coffee",
+    "cocktails-bartending",
+    "baking",
+    "homebrewing",
+    "tea-culture",
+    "yoga",
+    "calisthenics",
+    "fitness-health",
+    "pilates",
+    "powerlifting-strength",
+    "gaming-indie-reviews",
+    "gaming-variety-retro",
+    "retro-gaming-repair",
+    "board-game-deep-dives",
+    "chess",
+    "podcast-gaming-pokemon",
+    "pc-gaming",
+    "sim-racing",
+    "fortnite",
+    "speedcubing",
+    "speedrunning",
+    "minecraft",
+    "tabletop-rpg",
+    "history-ancient-civilisations",
+    "history-general",
+    "history-medieval-castles",
+    "history-ww2-relic-hunting",
+    "local-history-walks",
+    "mythology-folklore",
+    "metal-detecting",
+    "genealogy-family-history",
+    "maritime-history",
+    "archaeology-fieldwork",
+    "storytelling-kids",
+    "kids-seasonal",
+    "kids-shows",
+    "kids-music",
+    "kids-science",
+    "kids-crafts",
+    "kids-animals",
+    "kids-vehicles",
+    "kids-movement",
+    "kids-math",
+    "kids-reading",
+    "kids-cooking",
+    "kids-dinosaurs",
+    "kids-history",
+    "kids-building",
+    "kids-bedtime",
+    "kids-space",
+    "kids-coding",
+    "kids-emotions",
+    "kids-health",
+    "kids-superheroes",
+    "kids-magic",
+    "kids-comedy",
+    "kids-colors-shapes",
+    "kids-action",
+    "kids-puzzles",
+    "kids-other",
+    "kids-gaming",
+    "storytelling",
+    "language-learning",
+    "study-productivity",
+    "music-celtic-relaxation",
+    "music-chill-curation",
+    "music-indie-artist",
+    "music-production",
+    "podcast-music-interview-collector",
+    "djing-mixing",
+    "guitar",
+    "podcast-interview",
+    "podcast-sports-nfl-team-fan",
+    "podcast-history",
+    "podcast-science",
+    "podcast-books-literature",
+    "magic-card-tricks",
+    "dance",
+    "cosplay",
+    "asmr",
+    "theatre-stage",
+    "prank-bushman",
+    "prank-challenge",
+    "prank-public",
+    "rc-drag-cars",
+    "rc-drift-cars",
+    "sports-track-field",
+    "rc-bashing",
+    "rc-crawling",
+    "rc-modifications",
+    "rc-reviews",
+    "rc-unboxing",
+    "drones-fpv",
+    "rc-planes",
+    "science-marine-biology",
+    "science-space-physics",
+    "rockhounding-geology",
+    "astrophotography",
+    "storm-chasing-weather",
+    "birdwatching",
+    "engineering",
+    "paleontology-dinosaurs",
+    "psychology-neuroscience",
+    "sports-basketball-1v1",
+    "fishing",
+    "cycling",
+    "skateboarding",
+    "climbing-bouldering",
+    "martial-arts",
+    "hunting",
+    "sports-general",
+    "trail-running",
+    "archery",
+    "surfing",
+    "golf",
+    "skiing-snowboarding",
+    "horse-riding-equestrian",
+    "kayaking-canoeing",
+    "scuba-diving-freediving",
+    "soccer-football",
+    "road-running-marathon",
+    "ice-hockey",
+    "baseball",
+    "parkour-freerunning",
+    "mountaineering",
+    "tech-ai-education",
+    "tech-electronics-maker",
+    "tech-gadgets",
+    "unboxing-tech",
+    "3d-printing",
+    "coding-programming",
+    "watches",
+    "tech-repair",
+    "pc-repair",
+    "pc-reviews",
+    "3d-modelling-blender",
+    "linux-computing",
+    "pc-home-lab",
+    "travel-europe-city-guides",
+    "travel-vlog",
+    "travel-walking-tours",
+    "solo-travel",
+    "living-abroad",
+    "van-life",
+    "overlanding",
+    "neurodivergent-travel",
+    "urban-exploration",
+    "prepping",
+    "sailing",
+    "camping",
+    "rv-living",
+    "aquariums",
+    "pets-animals",
+    "dog-training",
+    "cat-care",
+    "bird-keeping",
+    "reptile-keeping",
+    "veterinary-life",
+    "crypto-news",
+    "crypto-gaming",
+    "finance-business",
+    "entrepreneurship-side-hustles",
+    "bullion",
+    "true-crime-behavioural-analysis",
+    "true-crime-contemporary-reporting",
+    "true-crime-documentary",
+    "true-crime-interrogation",
+    "true-crime-long-form-investigation",
+    "true-crime-long-form-legal",
+    "true-crime-missing-persons",
+    "police-bodycam",
+    "podcast-true-crime",
+    "cannabis",
+    "smoking-vaping",
+    "gambling-casino",
+    "psychoactive-drugs",
+    "other",
+    "beauty-fashion",
+    "challenges-entertainment",
+    "documentary",
+    "drama",
+    "education",
+    "film-tv-animation",
+    "minimalist-living",
+    "news",
+    "paranormal-ghost-hunting",
+    "parenting-family-life",
+    "video-essay",
+    "vlog"
+  ],
+  "kidsLanes": [
+    "storytelling-kids",
+    "kids-seasonal",
+    "kids-shows",
+    "kids-music",
+    "kids-science",
+    "kids-crafts",
+    "kids-animals",
+    "kids-vehicles",
+    "kids-movement",
+    "kids-math",
+    "kids-reading",
+    "kids-cooking",
+    "kids-dinosaurs",
+    "kids-history",
+    "kids-building",
+    "kids-bedtime",
+    "kids-space",
+    "kids-coding",
+    "kids-emotions",
+    "kids-health",
+    "kids-superheroes",
+    "kids-magic",
+    "kids-comedy",
+    "kids-colors-shapes",
+    "kids-action",
+    "kids-puzzles",
+    "kids-other",
+    "kids-gaming"
+  ],
+  "adultLanes": [
+    "cannabis",
+    "smoking-vaping",
+    "gambling-casino",
+    "psychoactive-drugs"
+  ],
+  "lanes": {
+    "art-design": {
+      "slugWords": [
+        "art",
+        "design"
+      ],
+      "aliasWords": [
+        "art",
+        "illustration",
+        "painting"
+      ]
+    },
+    "independent-comics": {
+      "slugWords": [
+        "independent",
+        "comics"
+      ],
+      "aliasWords": [
+        "comics",
+        "graphic",
+        "novels"
+      ]
+    },
+    "photography": {
+      "slugWords": [
+        "photography"
+      ],
+      "aliasWords": [
+        "photo",
+        "camera",
+        "portrait",
+        "landscape"
+      ]
+    },
+    "cars": {
+      "slugWords": [
+        "cars"
+      ],
+      "aliasWords": [
+        "automobile",
+        "vehicle"
+      ]
+    },
+    "car-reviews": {
+      "slugWords": [
+        "car",
+        "reviews"
+      ],
+      "aliasWords": [
+        "car",
+        "review"
+      ]
+    },
+    "formula-1": {
+      "slugWords": [
+        "formula",
+        "1"
+      ],
+      "aliasWords": [
+        "racing",
+        "motorsport",
+        "f1",
+        "formula",
+        "one"
+      ]
+    },
+    "drag-racing": {
+      "slugWords": [
+        "drag",
+        "racing"
+      ],
+      "aliasWords": [
+        "racing",
+        "car"
+      ]
+    },
+    "classic-cars": {
+      "slugWords": [
+        "classic",
+        "cars"
+      ],
+      "aliasWords": [
+        "vintage",
+        "old",
+        "cars"
+      ]
+    },
+    "car-restoration": {
+      "slugWords": [
+        "car",
+        "restoration"
+      ],
+      "aliasWords": [
+        "restoring",
+        "classic"
+      ]
+    },
+    "car-modifications": {
+      "slugWords": [
+        "car",
+        "modifications"
+      ],
+      "aliasWords": [
+        "mods",
+        "tuning"
+      ]
+    },
+    "car-detailing": {
+      "slugWords": [
+        "car",
+        "detailing"
+      ],
+      "aliasWords": [
+        "cleaning"
+      ]
+    },
+    "circle-track-stock-car": {
+      "slugWords": [
+        "circle",
+        "track",
+        "stock",
+        "car"
+      ],
+      "aliasWords": [
+        "racing",
+        "car",
+        "nascar",
+        "stock",
+        "car"
+      ]
+    },
+    "rally-racing": {
+      "slugWords": [
+        "rally",
+        "racing"
+      ],
+      "aliasWords": [
+        "racing",
+        "car"
+      ]
+    },
+    "car-drifting": {
+      "slugWords": [
+        "car",
+        "drifting"
+      ],
+      "aliasWords": [
+        "racing",
+        "drifting"
+      ]
+    },
+    "aviation-planes": {
+      "slugWords": [
+        "aviation",
+        "planes"
+      ],
+      "aliasWords": [
+        "airplane",
+        "aircraft",
+        "flying",
+        "pilot",
+        "aviation",
+        "airline",
+        "airlines",
+        "airport",
+        "airports"
+      ]
+    },
+    "car-repair": {
+      "slugWords": [
+        "car",
+        "repair"
+      ],
+      "aliasWords": [
+        "car",
+        "repair",
+        "mechanic",
+        "fix",
+        "auto"
+      ]
+    },
+    "motorcycles": {
+      "slugWords": [
+        "motorcycles"
+      ],
+      "aliasWords": []
+    },
+    "ev-conversions": {
+      "slugWords": [
+        "ev",
+        "conversions"
+      ],
+      "aliasWords": [
+        "electric",
+        "vehicle",
+        "conversion",
+        "ev",
+        "swap"
+      ]
+    },
+    "comedy-sketch": {
+      "slugWords": [
+        "comedy",
+        "sketch"
+      ],
+      "aliasWords": [
+        "sketch",
+        "funny"
+      ]
+    },
+    "stand-up-comedy": {
+      "slugWords": [
+        "stand",
+        "up",
+        "comedy"
+      ],
+      "aliasWords": [
+        "standup",
+        "comedian"
+      ]
+    },
+    "podcast-stand-up": {
+      "slugWords": [
+        "podcast",
+        "stand",
+        "up"
+      ],
+      "aliasWords": [
+        "standup",
+        "comedian"
+      ]
+    },
+    "podcast-comedy-conversational": {
+      "slugWords": [
+        "podcast",
+        "comedy",
+        "conversational"
+      ],
+      "aliasWords": []
+    },
+    "podcast-comedy-interview": {
+      "slugWords": [
+        "podcast",
+        "comedy",
+        "interview"
+      ],
+      "aliasWords": []
+    },
+    "improv-comedy": {
+      "slugWords": [
+        "improv",
+        "comedy"
+      ],
+      "aliasWords": [
+        "improv",
+        "improvisation",
+        "comedy"
+      ]
+    },
+    "pokemon-collecting": {
+      "slugWords": [
+        "pokemon",
+        "collecting"
+      ],
+      "aliasWords": [
+        "pokemon",
+        "cards",
+        "tcg",
+        "pack",
+        "openings",
+        "grading"
+      ]
+    },
+    "coin-collecting": {
+      "slugWords": [
+        "coin",
+        "collecting"
+      ],
+      "aliasWords": [
+        "coins",
+        "numismatics",
+        "coin",
+        "roll",
+        "hunting",
+        "rare",
+        "coins"
+      ]
+    },
+    "military-collecting": {
+      "slugWords": [
+        "military",
+        "collecting"
+      ],
+      "aliasWords": [
+        "militaria",
+        "uniforms",
+        "medals",
+        "helmets",
+        "military",
+        "antiques"
+      ]
+    },
+    "vintage-camera-collecting": {
+      "slugWords": [
+        "vintage",
+        "camera",
+        "collecting"
+      ],
+      "aliasWords": [
+        "cameras",
+        "photography",
+        "film",
+        "cameras"
+      ]
+    },
+    "sneaker-collecting": {
+      "slugWords": [
+        "sneaker",
+        "collecting"
+      ],
+      "aliasWords": [
+        "sneakers",
+        "trainers",
+        "shoes",
+        "collecting"
+      ]
+    },
+    "vinyl-collecting": {
+      "slugWords": [
+        "vinyl",
+        "collecting"
+      ],
+      "aliasWords": [
+        "vinyl",
+        "records",
+        "lp",
+        "record",
+        "collecting"
+      ]
+    },
+    "sports-cards-collecting": {
+      "slugWords": [
+        "sports",
+        "cards",
+        "collecting"
+      ],
+      "aliasWords": [
+        "sports",
+        "cards",
+        "trading",
+        "cards",
+        "baseball",
+        "cards"
+      ]
+    },
+    "antiques-collecting": {
+      "slugWords": [
+        "antiques",
+        "collecting"
+      ],
+      "aliasWords": [
+        "antiques",
+        "vintage",
+        "picking",
+        "thrift",
+        "appraisal"
+      ]
+    },
+    "knitting-crochet": {
+      "slugWords": [
+        "knitting",
+        "crochet"
+      ],
+      "aliasWords": [
+        "knit",
+        "knitting",
+        "yarn",
+        "crochet"
+      ]
+    },
+    "woodworking": {
+      "slugWords": [
+        "woodworking"
+      ],
+      "aliasWords": [
+        "wood",
+        "carpentry",
+        "furniture",
+        "making",
+        "build",
+        "workshop",
+        "drawer",
+        "drawers",
+        "cabinet",
+        "pallet",
+        "pallets",
+        "scrap"
+      ]
+    },
+    "blacksmithing-metalwork": {
+      "slugWords": [
+        "blacksmithing",
+        "metalwork"
+      ],
+      "aliasWords": [
+        "forge",
+        "forging",
+        "smithing",
+        "metalwork"
+      ]
+    },
+    "pottery-ceramics": {
+      "slugWords": [
+        "pottery",
+        "ceramics"
+      ],
+      "aliasWords": [
+        "clay",
+        "ceramics",
+        "wheel",
+        "throwing"
+      ]
+    },
+    "sewing-quilting": {
+      "slugWords": [
+        "sewing",
+        "quilting"
+      ],
+      "aliasWords": [
+        "sew",
+        "sewing",
+        "quilt",
+        "fabric"
+      ]
+    },
+    "lego-brick-building": {
+      "slugWords": [
+        "lego",
+        "brick",
+        "building"
+      ],
+      "aliasWords": [
+        "lego",
+        "bricks",
+        "afol",
+        "building",
+        "blocks"
+      ]
+    },
+    "glassblowing": {
+      "slugWords": [
+        "glassblowing"
+      ],
+      "aliasWords": [
+        "glass",
+        "blowing",
+        "lampworking",
+        "flameworking",
+        "glass",
+        "art"
+      ]
+    },
+    "leatherworking": {
+      "slugWords": [
+        "leatherworking"
+      ],
+      "aliasWords": [
+        "leather",
+        "craft",
+        "leathercraft",
+        "wallets",
+        "bags",
+        "tooling"
+      ]
+    },
+    "candle-soap-making": {
+      "slugWords": [
+        "candle",
+        "soap",
+        "making"
+      ],
+      "aliasWords": [
+        "candle",
+        "candles",
+        "soap",
+        "soapmaking",
+        "handmade",
+        "candles"
+      ]
+    },
+    "arts-crafts": {
+      "slugWords": [
+        "arts",
+        "crafts"
+      ],
+      "aliasWords": [
+        "arts",
+        "crafts",
+        "handmade",
+        "craft",
+        "diy",
+        "art"
+      ]
+    },
+    "jewelry-making": {
+      "slugWords": [
+        "jewelry",
+        "making"
+      ],
+      "aliasWords": [
+        "jewellery",
+        "jewelry",
+        "beads",
+        "beading",
+        "wire",
+        "wrapping"
+      ]
+    },
+    "fabrication": {
+      "slugWords": [
+        "fabrication"
+      ],
+      "aliasWords": [
+        "fabrication",
+        "metal",
+        "fabrication",
+        "machining"
+      ]
+    },
+    "cnc": {
+      "slugWords": [
+        "cnc"
+      ],
+      "aliasWords": [
+        "cnc",
+        "machining",
+        "mill",
+        "lathe"
+      ]
+    },
+    "diy-cabin-builds": {
+      "slugWords": [
+        "diy",
+        "cabin",
+        "builds"
+      ],
+      "aliasWords": []
+    },
+    "diy-home": {
+      "slugWords": [
+        "diy",
+        "home"
+      ],
+      "aliasWords": []
+    },
+    "gardening": {
+      "slugWords": [
+        "gardening"
+      ],
+      "aliasWords": [
+        "garden",
+        "plants"
+      ]
+    },
+    "community-gardening": {
+      "slugWords": [
+        "community",
+        "gardening"
+      ],
+      "aliasWords": [
+        "garden",
+        "allotment"
+      ]
+    },
+    "farm-life": {
+      "slugWords": [
+        "farm",
+        "life"
+      ],
+      "aliasWords": [
+        "homestead",
+        "farming"
+      ]
+    },
+    "beekeeping": {
+      "slugWords": [
+        "beekeeping"
+      ],
+      "aliasWords": [
+        "bees",
+        "honey"
+      ]
+    },
+    "aquaponics": {
+      "slugWords": [
+        "aquaponics"
+      ],
+      "aliasWords": [
+        "fish",
+        "farming",
+        "hydroponics"
+      ]
+    },
+    "off-grid-living": {
+      "slugWords": [
+        "off",
+        "grid",
+        "living"
+      ],
+      "aliasWords": [
+        "homestead",
+        "self",
+        "sufficient"
+      ]
+    },
+    "tiny-house-living": {
+      "slugWords": [
+        "tiny",
+        "house",
+        "living"
+      ],
+      "aliasWords": [
+        "tiny",
+        "home",
+        "small",
+        "house"
+      ]
+    },
+    "container-homes": {
+      "slugWords": [
+        "container",
+        "homes"
+      ],
+      "aliasWords": [
+        "shipping",
+        "container",
+        "home",
+        "sea",
+        "can"
+      ]
+    },
+    "diesel-heaters": {
+      "slugWords": [
+        "diesel",
+        "heaters"
+      ],
+      "aliasWords": [
+        "heater",
+        "heating"
+      ]
+    },
+    "traditional-boat-building": {
+      "slugWords": [
+        "traditional",
+        "boat",
+        "building"
+      ],
+      "aliasWords": [
+        "boats",
+        "wooden",
+        "boat"
+      ]
+    },
+    "model-railroad": {
+      "slugWords": [
+        "model",
+        "railroad"
+      ],
+      "aliasWords": [
+        "trains",
+        "model",
+        "trains"
+      ]
+    },
+    "vintage-tech-restoration": {
+      "slugWords": [
+        "vintage",
+        "tech",
+        "restoration"
+      ],
+      "aliasWords": [
+        "repair",
+        "restoration",
+        "retro"
+      ]
+    },
+    "bushcraft": {
+      "slugWords": [
+        "bushcraft"
+      ],
+      "aliasWords": [
+        "wilderness",
+        "shelter",
+        "firecraft",
+        "campcraft"
+      ]
+    },
+    "interior-design": {
+      "slugWords": [
+        "interior",
+        "design"
+      ],
+      "aliasWords": [
+        "interior",
+        "decorating",
+        "home",
+        "decor",
+        "room",
+        "makeover",
+        "styling"
+      ]
+    },
+    "home-cleaning-tidying": {
+      "slugWords": [
+        "home",
+        "cleaning",
+        "tidying"
+      ],
+      "aliasWords": [
+        "cleaning",
+        "tidy",
+        "declutter",
+        "organise",
+        "organising",
+        "housework"
+      ]
+    },
+    "bonsai": {
+      "slugWords": [
+        "bonsai"
+      ],
+      "aliasWords": [
+        "bonsai",
+        "tree",
+        "miniature",
+        "tree",
+        "pruning"
+      ]
+    },
+    "home-repair": {
+      "slugWords": [
+        "home",
+        "repair"
+      ],
+      "aliasWords": [
+        "home",
+        "repair",
+        "fix",
+        "diy",
+        "repairs",
+        "maintenance"
+      ]
+    },
+    "lock-picking": {
+      "slugWords": [
+        "lock",
+        "picking"
+      ],
+      "aliasWords": [
+        "lockpicking",
+        "locks",
+        "picking"
+      ]
+    },
+    "cooking-bbq-griddle": {
+      "slugWords": [
+        "cooking",
+        "bbq",
+        "griddle"
+      ],
+      "aliasWords": [
+        "barbecue",
+        "grilling"
+      ]
+    },
+    "cooking-home-recipes": {
+      "slugWords": [
+        "cooking",
+        "home",
+        "recipes"
+      ],
+      "aliasWords": [
+        "chicken",
+        "rice",
+        "curry",
+        "noodles",
+        "fish",
+        "beef",
+        "pork",
+        "bread",
+        "cake",
+        "pie",
+        "pasta",
+        "soup",
+        "salad",
+        "egg",
+        "eggs",
+        "breakfast"
+      ]
+    },
+    "cooking-outdoor-fire": {
+      "slugWords": [
+        "cooking",
+        "outdoor",
+        "fire"
+      ],
+      "aliasWords": [
+        "campfire",
+        "cooking"
+      ]
+    },
+    "cooking-weeknight-budget": {
+      "slugWords": [
+        "cooking",
+        "weeknight",
+        "budget"
+      ],
+      "aliasWords": [
+        "budget",
+        "meals",
+        "cheap"
+      ]
+    },
+    "food-review": {
+      "slugWords": [
+        "food",
+        "review"
+      ],
+      "aliasWords": [
+        "food",
+        "restaurant",
+        "eating"
+      ]
+    },
+    "foraging": {
+      "slugWords": [
+        "foraging"
+      ],
+      "aliasWords": [
+        "mushrooms",
+        "wild",
+        "food"
+      ]
+    },
+    "specialty-coffee": {
+      "slugWords": [
+        "specialty",
+        "coffee"
+      ],
+      "aliasWords": [
+        "coffee"
+      ]
+    },
+    "cocktails-bartending": {
+      "slugWords": [
+        "cocktails",
+        "bartending"
+      ],
+      "aliasWords": [
+        "drinks",
+        "mixology",
+        "bartender",
+        "cocktail"
+      ]
+    },
+    "baking": {
+      "slugWords": [
+        "baking"
+      ],
+      "aliasWords": [
+        "bake",
+        "bread",
+        "sourdough",
+        "cakes",
+        "pastries",
+        "desserts",
+        "cookie",
+        "cookies",
+        "brownie",
+        "brownies",
+        "shortbread"
+      ]
+    },
+    "homebrewing": {
+      "slugWords": [
+        "homebrewing"
+      ],
+      "aliasWords": [
+        "homebrew",
+        "beer",
+        "brewing",
+        "mead",
+        "cider",
+        "home",
+        "brew"
+      ]
+    },
+    "tea-culture": {
+      "slugWords": [
+        "tea",
+        "culture"
+      ],
+      "aliasWords": [
+        "tea",
+        "matcha",
+        "teapot",
+        "gongfu"
+      ]
+    },
+    "yoga": {
+      "slugWords": [
+        "yoga"
+      ],
+      "aliasWords": [
+        "yoga",
+        "yoga",
+        "instruction",
+        "yoga",
+        "classes",
+        "yoga",
+        "practice",
+        "vinyasa",
+        "yin",
+        "yoga",
+        "beginner",
+        "yoga",
+        "yoga",
+        "flow",
+        "power",
+        "yoga",
+        "restorative",
+        "yoga"
+      ]
+    },
+    "calisthenics": {
+      "slugWords": [
+        "calisthenics"
+      ],
+      "aliasWords": [
+        "bodyweight",
+        "training",
+        "street",
+        "workout",
+        "pull-ups",
+        "handstands",
+        "planche",
+        "front",
+        "lever",
+        "muscle-ups"
+      ]
+    },
+    "fitness-health": {
+      "slugWords": [
+        "fitness",
+        "health"
+      ],
+      "aliasWords": [
+        "workout",
+        "exercise",
+        "health",
+        "gym"
+      ]
+    },
+    "pilates": {
+      "slugWords": [
+        "pilates"
+      ],
+      "aliasWords": [
+        "pilates",
+        "reformer",
+        "mat",
+        "pilates"
+      ]
+    },
+    "powerlifting-strength": {
+      "slugWords": [
+        "powerlifting",
+        "strength"
+      ],
+      "aliasWords": [
+        "powerlifting",
+        "strength",
+        "training",
+        "squat",
+        "bench",
+        "deadlift"
+      ]
+    },
+    "gaming-indie-reviews": {
+      "slugWords": [
+        "gaming",
+        "indie",
+        "reviews"
+      ],
+      "aliasWords": []
+    },
+    "gaming-variety-retro": {
+      "slugWords": [
+        "gaming",
+        "variety",
+        "retro"
+      ],
+      "aliasWords": []
+    },
+    "retro-gaming-repair": {
+      "slugWords": [
+        "retro",
+        "gaming",
+        "repair"
+      ],
+      "aliasWords": [
+        "repair",
+        "fix"
+      ]
+    },
+    "board-game-deep-dives": {
+      "slugWords": [
+        "board",
+        "game",
+        "deep",
+        "dives"
+      ],
+      "aliasWords": [
+        "board",
+        "games",
+        "tabletop"
+      ]
+    },
+    "chess": {
+      "slugWords": [
+        "chess"
+      ],
+      "aliasWords": []
+    },
+    "podcast-gaming-pokemon": {
+      "slugWords": [
+        "podcast",
+        "gaming",
+        "pokemon"
+      ],
+      "aliasWords": []
+    },
+    "pc-gaming": {
+      "slugWords": [
+        "pc",
+        "gaming"
+      ],
+      "aliasWords": [
+        "pc",
+        "computer",
+        "gaming",
+        "games",
+        "steam"
+      ]
+    },
+    "sim-racing": {
+      "slugWords": [
+        "sim",
+        "racing"
+      ],
+      "aliasWords": [
+        "sim",
+        "racing",
+        "simulator",
+        "race",
+        "driving",
+        "wheel"
+      ]
+    },
+    "fortnite": {
+      "slugWords": [
+        "fortnite"
+      ],
+      "aliasWords": [
+        "fortnite",
+        "battle",
+        "royale",
+        "epic",
+        "games"
+      ]
+    },
+    "speedcubing": {
+      "slugWords": [
+        "speedcubing"
+      ],
+      "aliasWords": [
+        "rubiks",
+        "cube",
+        "cubing",
+        "speedcube"
+      ]
+    },
+    "speedrunning": {
+      "slugWords": [
+        "speedrunning"
+      ],
+      "aliasWords": [
+        "speedrun",
+        "speedrunning",
+        "world",
+        "record",
+        "glitch"
+      ]
+    },
+    "minecraft": {
+      "slugWords": [
+        "minecraft"
+      ],
+      "aliasWords": [
+        "minecraft",
+        "mojang",
+        "blocks",
+        "crafting",
+        "redstone"
+      ]
+    },
+    "tabletop-rpg": {
+      "slugWords": [
+        "tabletop",
+        "rpg"
+      ],
+      "aliasWords": [
+        "dnd",
+        "dungeons",
+        "dragons",
+        "rpg",
+        "tabletop"
+      ]
+    },
+    "history-ancient-civilisations": {
+      "slugWords": [
+        "history",
+        "ancient",
+        "civilisations"
+      ],
+      "aliasWords": [
+        "ancient",
+        "history",
+        "archaeology"
+      ]
+    },
+    "history-general": {
+      "slugWords": [
+        "history",
+        "general"
+      ],
+      "aliasWords": [
+        "historical",
+        "ancient",
+        "medieval",
+        "war"
+      ]
+    },
+    "history-medieval-castles": {
+      "slugWords": [
+        "history",
+        "medieval",
+        "castles"
+      ],
+      "aliasWords": [
+        "medieval",
+        "castles",
+        "knights"
+      ]
+    },
+    "history-ww2-relic-hunting": {
+      "slugWords": [
+        "history",
+        "ww2",
+        "relic",
+        "hunting"
+      ],
+      "aliasWords": [
+        "world",
+        "war",
+        "2",
+        "metal",
+        "detecting",
+        "submarine",
+        "submarines",
+        "convoy",
+        "raider",
+        "raiders"
+      ]
+    },
+    "local-history-walks": {
+      "slugWords": [
+        "local",
+        "history",
+        "walks"
+      ],
+      "aliasWords": [
+        "walking",
+        "tours",
+        "history"
+      ]
+    },
+    "mythology-folklore": {
+      "slugWords": [
+        "mythology",
+        "folklore"
+      ],
+      "aliasWords": [
+        "myths",
+        "gods",
+        "legends",
+        "folklore"
+      ]
+    },
+    "metal-detecting": {
+      "slugWords": [
+        "metal",
+        "detecting"
+      ],
+      "aliasWords": []
+    },
+    "genealogy-family-history": {
+      "slugWords": [
+        "genealogy",
+        "family",
+        "history"
+      ],
+      "aliasWords": [
+        "genealogy",
+        "family",
+        "history",
+        "ancestry",
+        "dna"
+      ]
+    },
+    "maritime-history": {
+      "slugWords": [
+        "maritime",
+        "history"
+      ],
+      "aliasWords": [
+        "maritime",
+        "ships",
+        "naval",
+        "sailing",
+        "history"
+      ]
+    },
+    "archaeology-fieldwork": {
+      "slugWords": [
+        "archaeology",
+        "fieldwork"
+      ],
+      "aliasWords": [
+        "archaeology",
+        "dig",
+        "excavation",
+        "fieldwork",
+        "cave",
+        "caves"
+      ]
+    },
+    "storytelling-kids": {
+      "slugWords": [
+        "storytelling",
+        "kids"
+      ],
+      "aliasWords": [
+        "children",
+        "stories",
+        "bedtime"
+      ]
+    },
+    "kids-seasonal": {
+      "slugWords": [
+        "kids",
+        "seasonal"
+      ],
+      "aliasWords": [
+        "halloween",
+        "christmas",
+        "easter",
+        "holiday",
+        "seasonal"
+      ]
+    },
+    "kids-shows": {
+      "slugWords": [
+        "kids",
+        "shows"
+      ],
+      "aliasWords": [
+        "kids",
+        "show",
+        "cartoon",
+        "series"
+      ]
+    },
+    "kids-music": {
+      "slugWords": [
+        "kids",
+        "music"
+      ],
+      "aliasWords": [
+        "nursery",
+        "rhymes",
+        "sing-along",
+        "songs"
+      ]
+    },
+    "kids-science": {
+      "slugWords": [
+        "kids",
+        "science"
+      ],
+      "aliasWords": [
+        "science",
+        "experiments",
+        "kids"
+      ]
+    },
+    "kids-crafts": {
+      "slugWords": [
+        "kids",
+        "crafts"
+      ],
+      "aliasWords": [
+        "drawing",
+        "art",
+        "crafts",
+        "kids"
+      ]
+    },
+    "kids-animals": {
+      "slugWords": [
+        "kids",
+        "animals"
+      ],
+      "aliasWords": [
+        "animals",
+        "wildlife",
+        "pets",
+        "nature",
+        "ocean",
+        "bugs",
+        "donkey",
+        "cow",
+        "pig",
+        "sheep",
+        "goat",
+        "duck",
+        "chick",
+        "chicken"
+      ]
+    },
+    "kids-vehicles": {
+      "slugWords": [
+        "kids",
+        "vehicles"
+      ],
+      "aliasWords": [
+        "trains",
+        "trucks",
+        "vehicles",
+        "cars",
+        "planes",
+        "construction",
+        "tractor",
+        "tractors"
+      ]
+    },
+    "kids-movement": {
+      "slugWords": [
+        "kids",
+        "movement"
+      ],
+      "aliasWords": [
+        "dance",
+        "yoga",
+        "movement",
+        "sports",
+        "exercise"
+      ]
+    },
+    "kids-math": {
+      "slugWords": [
+        "kids",
+        "math"
+      ],
+      "aliasWords": [
+        "counting",
+        "numbers",
+        "maths",
+        "math"
+      ]
+    },
+    "kids-reading": {
+      "slugWords": [
+        "kids",
+        "reading"
+      ],
+      "aliasWords": [
+        "reading",
+        "phonics",
+        "letters",
+        "spelling"
+      ]
+    },
+    "kids-cooking": {
+      "slugWords": [
+        "kids",
+        "cooking"
+      ],
+      "aliasWords": [
+        "cooking",
+        "baking",
+        "recipes",
+        "kitchen"
+      ]
+    },
+    "kids-dinosaurs": {
+      "slugWords": [
+        "kids",
+        "dinosaurs"
+      ],
+      "aliasWords": [
+        "dinosaurs",
+        "dino",
+        "fossils"
+      ]
+    },
+    "kids-history": {
+      "slugWords": [
+        "kids",
+        "history"
+      ],
+      "aliasWords": [
+        "history",
+        "geography",
+        "cultures"
+      ]
+    },
+    "kids-building": {
+      "slugWords": [
+        "kids",
+        "building"
+      ],
+      "aliasWords": [
+        "building",
+        "lego",
+        "blocks",
+        "making",
+        "engineering"
+      ]
+    },
+    "kids-bedtime": {
+      "slugWords": [
+        "kids",
+        "bedtime"
+      ],
+      "aliasWords": [
+        "bedtime",
+        "lullabies",
+        "sleep",
+        "calm"
+      ]
+    },
+    "kids-space": {
+      "slugWords": [
+        "kids",
+        "space"
+      ],
+      "aliasWords": [
+        "space",
+        "planets",
+        "astronauts",
+        "astronomy",
+        "rockets"
+      ]
+    },
+    "kids-coding": {
+      "slugWords": [
+        "kids",
+        "coding"
+      ],
+      "aliasWords": [
+        "coding",
+        "programming",
+        "code",
+        "computer",
+        "scratch"
+      ]
+    },
+    "kids-emotions": {
+      "slugWords": [
+        "kids",
+        "emotions"
+      ],
+      "aliasWords": [
+        "feelings",
+        "emotions",
+        "social",
+        "emotional",
+        "kindness"
+      ]
+    },
+    "kids-health": {
+      "slugWords": [
+        "kids",
+        "health"
+      ],
+      "aliasWords": [
+        "health",
+        "bodies",
+        "doctors",
+        "hygiene",
+        "habits"
+      ]
+    },
+    "kids-superheroes": {
+      "slugWords": [
+        "kids",
+        "superheroes"
+      ],
+      "aliasWords": [
+        "superheroes",
+        "superhero",
+        "heroes"
+      ]
+    },
+    "kids-magic": {
+      "slugWords": [
+        "kids",
+        "magic"
+      ],
+      "aliasWords": [
+        "magic",
+        "tricks",
+        "magician"
+      ]
+    },
+    "kids-comedy": {
+      "slugWords": [
+        "kids",
+        "comedy"
+      ],
+      "aliasWords": [
+        "comedy",
+        "funny",
+        "jokes",
+        "laughing"
+      ]
+    },
+    "kids-colors-shapes": {
+      "slugWords": [
+        "kids",
+        "colors",
+        "shapes"
+      ],
+      "aliasWords": [
+        "colors",
+        "colours",
+        "shapes"
+      ]
+    },
+    "kids-action": {
+      "slugWords": [
+        "kids",
+        "action"
+      ],
+      "aliasWords": [
+        "action",
+        "adventure",
+        "heroes",
+        "cartoons"
+      ]
+    },
+    "kids-puzzles": {
+      "slugWords": [
+        "kids",
+        "puzzles"
+      ],
+      "aliasWords": [
+        "puzzles",
+        "riddles",
+        "brain",
+        "games",
+        "quiz"
+      ]
+    },
+    "kids-other": {
+      "slugWords": [
+        "kids",
+        "other"
+      ],
+      "aliasWords": [
+        "kids",
+        "other"
+      ]
+    },
+    "kids-gaming": {
+      "slugWords": [
+        "kids",
+        "gaming"
+      ],
+      "aliasWords": [
+        "gaming",
+        "minecraft",
+        "roblox",
+        "games"
+      ]
+    },
+    "storytelling": {
+      "slugWords": [
+        "storytelling"
+      ],
+      "aliasWords": [
+        "stories"
+      ]
+    },
+    "language-learning": {
+      "slugWords": [
+        "language",
+        "learning"
+      ],
+      "aliasWords": [
+        "spanish",
+        "french",
+        "languages",
+        "duolingo"
+      ]
+    },
+    "study-productivity": {
+      "slugWords": [
+        "study",
+        "productivity"
+      ],
+      "aliasWords": [
+        "study",
+        "productivity",
+        "focus",
+        "revision",
+        "studying"
+      ]
+    },
+    "music-celtic-relaxation": {
+      "slugWords": [
+        "music",
+        "celtic",
+        "relaxation"
+      ],
+      "aliasWords": [
+        "relaxing",
+        "celtic"
+      ]
+    },
+    "music-chill-curation": {
+      "slugWords": [
+        "music",
+        "chill",
+        "curation"
+      ],
+      "aliasWords": [
+        "lofi",
+        "chill",
+        "relaxing"
+      ]
+    },
+    "music-indie-artist": {
+      "slugWords": [
+        "music",
+        "indie",
+        "artist"
+      ],
+      "aliasWords": []
+    },
+    "music-production": {
+      "slugWords": [
+        "music",
+        "production"
+      ],
+      "aliasWords": [
+        "song",
+        "songs",
+        "audio",
+        "mixing",
+        "mastering",
+        "vocals",
+        "studio",
+        "recording",
+        "producer",
+        "beat",
+        "beats",
+        "plugin",
+        "plugins",
+        "daw",
+        "pop",
+        "bass",
+        "interface",
+        "hip",
+        "hop"
+      ]
+    },
+    "podcast-music-interview-collector": {
+      "slugWords": [
+        "podcast",
+        "music",
+        "interview",
+        "collector"
+      ],
+      "aliasWords": []
+    },
+    "djing-mixing": {
+      "slugWords": [
+        "djing",
+        "mixing"
+      ],
+      "aliasWords": [
+        "dj",
+        "disc",
+        "jockey",
+        "mixing",
+        "turntable",
+        "djing"
+      ]
+    },
+    "guitar": {
+      "slugWords": [
+        "guitar"
+      ],
+      "aliasWords": [
+        "guitar",
+        "lessons",
+        "gear"
+      ]
+    },
+    "podcast-interview": {
+      "slugWords": [
+        "podcast",
+        "interview"
+      ],
+      "aliasWords": []
+    },
+    "podcast-sports-nfl-team-fan": {
+      "slugWords": [
+        "podcast",
+        "sports",
+        "nfl",
+        "team",
+        "fan"
+      ],
+      "aliasWords": []
+    },
+    "podcast-history": {
+      "slugWords": [
+        "podcast",
+        "history"
+      ],
+      "aliasWords": [
+        "history",
+        "podcast"
+      ]
+    },
+    "podcast-science": {
+      "slugWords": [
+        "podcast",
+        "science"
+      ],
+      "aliasWords": [
+        "science",
+        "podcast"
+      ]
+    },
+    "podcast-books-literature": {
+      "slugWords": [
+        "podcast",
+        "books",
+        "literature"
+      ],
+      "aliasWords": [
+        "books",
+        "podcast",
+        "literature",
+        "reading"
+      ]
+    },
+    "magic-card-tricks": {
+      "slugWords": [
+        "magic",
+        "card",
+        "tricks"
+      ],
+      "aliasWords": [
+        "magic",
+        "magician",
+        "card",
+        "tricks"
+      ]
+    },
+    "dance": {
+      "slugWords": [
+        "dance"
+      ],
+      "aliasWords": [
+        "dancing",
+        "choreography",
+        "ballet",
+        "hip",
+        "hop"
+      ]
+    },
+    "cosplay": {
+      "slugWords": [
+        "cosplay"
+      ],
+      "aliasWords": [
+        "costume",
+        "anime",
+        "comic",
+        "con",
+        "dress",
+        "up"
+      ]
+    },
+    "asmr": {
+      "slugWords": [
+        "asmr"
+      ],
+      "aliasWords": [
+        "whisper",
+        "relaxing",
+        "sleep",
+        "tingles"
+      ]
+    },
+    "theatre-stage": {
+      "slugWords": [
+        "theatre",
+        "stage"
+      ],
+      "aliasWords": [
+        "theatre",
+        "theater",
+        "stage",
+        "acting",
+        "musical",
+        "broadway"
+      ]
+    },
+    "prank-bushman": {
+      "slugWords": [
+        "prank",
+        "bushman"
+      ],
+      "aliasWords": []
+    },
+    "prank-challenge": {
+      "slugWords": [
+        "prank",
+        "challenge"
+      ],
+      "aliasWords": []
+    },
+    "prank-public": {
+      "slugWords": [
+        "prank",
+        "public"
+      ],
+      "aliasWords": []
+    },
+    "rc-drag-cars": {
+      "slugWords": [
+        "rc",
+        "drag",
+        "cars"
+      ],
+      "aliasWords": [
+        "racing",
+        "rc",
+        "racing"
+      ]
+    },
+    "rc-drift-cars": {
+      "slugWords": [
+        "rc",
+        "drift",
+        "cars"
+      ],
+      "aliasWords": [
+        "racing",
+        "rc",
+        "racing",
+        "drifting"
+      ]
+    },
+    "sports-track-field": {
+      "slugWords": [
+        "sports",
+        "track",
+        "field"
+      ],
+      "aliasWords": [
+        "racing",
+        "running",
+        "athletics",
+        "sprints"
+      ]
+    },
+    "rc-bashing": {
+      "slugWords": [
+        "rc",
+        "bashing"
+      ],
+      "aliasWords": []
+    },
+    "rc-crawling": {
+      "slugWords": [
+        "rc",
+        "crawling"
+      ],
+      "aliasWords": [
+        "rock",
+        "crawling",
+        "off",
+        "road"
+      ]
+    },
+    "rc-modifications": {
+      "slugWords": [
+        "rc",
+        "modifications"
+      ],
+      "aliasWords": [
+        "mods",
+        "upgrades"
+      ]
+    },
+    "rc-reviews": {
+      "slugWords": [
+        "rc",
+        "reviews"
+      ],
+      "aliasWords": []
+    },
+    "rc-unboxing": {
+      "slugWords": [
+        "rc",
+        "unboxing"
+      ],
+      "aliasWords": [
+        "unboxing"
+      ]
+    },
+    "drones-fpv": {
+      "slugWords": [
+        "drones",
+        "fpv"
+      ],
+      "aliasWords": [
+        "drone",
+        "quadcopter",
+        "fpv",
+        "uav"
+      ]
+    },
+    "rc-planes": {
+      "slugWords": [
+        "rc",
+        "planes"
+      ],
+      "aliasWords": [
+        "rc",
+        "planes",
+        "remote",
+        "control",
+        "aircraft"
+      ]
+    },
+    "science-marine-biology": {
+      "slugWords": [
+        "science",
+        "marine",
+        "biology"
+      ],
+      "aliasWords": [
+        "ocean",
+        "sea",
+        "marine",
+        "shark",
+        "whale",
+        "dolphin",
+        "coral",
+        "reef",
+        "turtle"
+      ]
+    },
+    "science-space-physics": {
+      "slugWords": [
+        "science",
+        "space",
+        "physics"
+      ],
+      "aliasWords": [
+        "space",
+        "astronomy",
+        "physics",
+        "universe",
+        "experiment",
+        "experiments",
+        "telescope",
+        "mirror",
+        "lens",
+        "optics",
+        "wave",
+        "waves",
+        "light",
+        "electron",
+        "photon",
+        "photonic",
+        "quantum",
+        "optical",
+        "simulation"
+      ]
+    },
+    "rockhounding-geology": {
+      "slugWords": [
+        "rockhounding",
+        "geology"
+      ],
+      "aliasWords": [
+        "rockhounding",
+        "rocks",
+        "crystals",
+        "gems",
+        "geology",
+        "minerals"
+      ]
+    },
+    "astrophotography": {
+      "slugWords": [
+        "astrophotography"
+      ],
+      "aliasWords": [
+        "astrophotography",
+        "astronomy",
+        "telescope",
+        "deep",
+        "sky",
+        "nebula",
+        "galaxy"
+      ]
+    },
+    "storm-chasing-weather": {
+      "slugWords": [
+        "storm",
+        "chasing",
+        "weather"
+      ],
+      "aliasWords": [
+        "storm",
+        "chasing",
+        "tornado",
+        "hurricane",
+        "weather",
+        "chaser",
+        "severe"
+      ]
+    },
+    "birdwatching": {
+      "slugWords": [
+        "birdwatching"
+      ],
+      "aliasWords": [
+        "birdwatching",
+        "birding",
+        "bird",
+        "watchers",
+        "field",
+        "birds",
+        "ornithology",
+        "bird",
+        "identification",
+        "bird",
+        "calls",
+        "warblers",
+        "raptors",
+        "shorebirds",
+        "listing",
+        "twitching"
+      ]
+    },
+    "engineering": {
+      "slugWords": [
+        "engineering"
+      ],
+      "aliasWords": []
+    },
+    "paleontology-dinosaurs": {
+      "slugWords": [
+        "paleontology",
+        "dinosaurs"
+      ],
+      "aliasWords": [
+        "dinosaurs",
+        "fossils",
+        "paleontology",
+        "prehistoric"
+      ]
+    },
+    "psychology-neuroscience": {
+      "slugWords": [
+        "psychology",
+        "neuroscience"
+      ],
+      "aliasWords": [
+        "psychology",
+        "neuroscience",
+        "brain",
+        "mental",
+        "health"
+      ]
+    },
+    "sports-basketball-1v1": {
+      "slugWords": [
+        "sports",
+        "basketball",
+        "1v1"
+      ],
+      "aliasWords": [
+        "basketball"
+      ]
+    },
+    "fishing": {
+      "slugWords": [
+        "fishing"
+      ],
+      "aliasWords": [
+        "fish",
+        "angling",
+        "fly",
+        "fishing",
+        "bass",
+        "saltwater",
+        "ice",
+        "fishing",
+        "sight",
+        "trout",
+        "salmon"
+      ]
+    },
+    "cycling": {
+      "slugWords": [
+        "cycling"
+      ],
+      "aliasWords": [
+        "bike",
+        "bicycle",
+        "bicycling"
+      ]
+    },
+    "skateboarding": {
+      "slugWords": [
+        "skateboarding"
+      ],
+      "aliasWords": [
+        "skateboard",
+        "skating"
+      ]
+    },
+    "climbing-bouldering": {
+      "slugWords": [
+        "climbing",
+        "bouldering"
+      ],
+      "aliasWords": [
+        "rock",
+        "climbing",
+        "bouldering"
+      ]
+    },
+    "martial-arts": {
+      "slugWords": [
+        "martial",
+        "arts"
+      ],
+      "aliasWords": [
+        "karate",
+        "judo",
+        "taekwondo",
+        "bjj",
+        "self",
+        "defence"
+      ]
+    },
+    "hunting": {
+      "slugWords": [
+        "hunting"
+      ],
+      "aliasWords": [
+        "deer",
+        "waterfowl",
+        "bow",
+        "rifle",
+        "big",
+        "game"
+      ]
+    },
+    "sports-general": {
+      "slugWords": [
+        "sports",
+        "general"
+      ],
+      "aliasWords": [
+        "surfing",
+        "soccer",
+        "football",
+        "golf",
+        "tennis",
+        "volleyball",
+        "baseball",
+        "snowboard",
+        "ski",
+        "parkour",
+        "sports",
+        "disc"
+      ]
+    },
+    "trail-running": {
+      "slugWords": [
+        "trail",
+        "running"
+      ],
+      "aliasWords": [
+        "trail",
+        "running",
+        "ultrarunning",
+        "ultra",
+        "running",
+        "mountain",
+        "running",
+        "skyrace",
+        "skyrunning",
+        "FKT",
+        "ultra-trail"
+      ]
+    },
+    "archery": {
+      "slugWords": [
+        "archery"
+      ],
+      "aliasWords": [
+        "bow",
+        "arrow",
+        "archery",
+        "target",
+        "traditional",
+        "recurve",
+        "compound"
+      ]
+    },
+    "surfing": {
+      "slugWords": [
+        "surfing"
+      ],
+      "aliasWords": [
+        "surf",
+        "surfboard",
+        "waves",
+        "surfer"
+      ]
+    },
+    "golf": {
+      "slugWords": [
+        "golf"
+      ],
+      "aliasWords": [
+        "golf",
+        "golfer",
+        "pga"
+      ]
+    },
+    "skiing-snowboarding": {
+      "slugWords": [
+        "skiing",
+        "snowboarding"
+      ],
+      "aliasWords": [
+        "ski",
+        "snowboard",
+        "winter",
+        "skiing",
+        "snowboarding"
+      ]
+    },
+    "horse-riding-equestrian": {
+      "slugWords": [
+        "horse",
+        "riding",
+        "equestrian"
+      ],
+      "aliasWords": [
+        "horse",
+        "riding",
+        "equestrian",
+        "horses",
+        "show",
+        "jumping",
+        "dressage",
+        "eventing",
+        "hunter",
+        "jumper",
+        "trail",
+        "riding",
+        "horsemanship",
+        "horse",
+        "training",
+        "pony",
+        "riding"
+      ]
+    },
+    "kayaking-canoeing": {
+      "slugWords": [
+        "kayaking",
+        "canoeing"
+      ],
+      "aliasWords": []
+    },
+    "scuba-diving-freediving": {
+      "slugWords": [
+        "scuba",
+        "diving",
+        "freediving"
+      ],
+      "aliasWords": []
+    },
+    "soccer-football": {
+      "slugWords": [
+        "soccer",
+        "football"
+      ],
+      "aliasWords": [
+        "soccer",
+        "football",
+        "futbol",
+        "premier",
+        "league"
+      ]
+    },
+    "road-running-marathon": {
+      "slugWords": [
+        "road",
+        "running",
+        "marathon"
+      ],
+      "aliasWords": [
+        "running",
+        "marathon",
+        "road",
+        "running",
+        "jogging"
+      ]
+    },
+    "ice-hockey": {
+      "slugWords": [
+        "ice",
+        "hockey"
+      ],
+      "aliasWords": [
+        "hockey",
+        "ice",
+        "hockey",
+        "nhl"
+      ]
+    },
+    "baseball": {
+      "slugWords": [
+        "baseball"
+      ],
+      "aliasWords": [
+        "baseball",
+        "mlb"
+      ]
+    },
+    "parkour-freerunning": {
+      "slugWords": [
+        "parkour",
+        "freerunning"
+      ],
+      "aliasWords": [
+        "parkour",
+        "freerunning"
+      ]
+    },
+    "mountaineering": {
+      "slugWords": [
+        "mountaineering"
+      ],
+      "aliasWords": [
+        "mountaineering",
+        "mountain",
+        "climbing",
+        "alpinism"
+      ]
+    },
+    "tech-ai-education": {
+      "slugWords": [
+        "tech",
+        "ai",
+        "education"
+      ],
+      "aliasWords": [
+        "artificial",
+        "intelligence",
+        "ai"
+      ]
+    },
+    "tech-electronics-maker": {
+      "slugWords": [
+        "tech",
+        "electronics",
+        "maker"
+      ],
+      "aliasWords": [
+        "electronics",
+        "maker",
+        "diy",
+        "circuits"
+      ]
+    },
+    "tech-gadgets": {
+      "slugWords": [
+        "tech",
+        "gadgets"
+      ],
+      "aliasWords": [
+        "smart",
+        "assistant",
+        "automation",
+        "gadgets",
+        "device",
+        "devices"
+      ]
+    },
+    "unboxing-tech": {
+      "slugWords": [
+        "unboxing",
+        "tech"
+      ],
+      "aliasWords": [
+        "unboxing"
+      ]
+    },
+    "3d-printing": {
+      "slugWords": [
+        "3d",
+        "printing"
+      ],
+      "aliasWords": [
+        "3d",
+        "printer",
+        "filament",
+        "maker"
+      ]
+    },
+    "coding-programming": {
+      "slugWords": [
+        "coding",
+        "programming"
+      ],
+      "aliasWords": [
+        "programming",
+        "code",
+        "software",
+        "developer"
+      ]
+    },
+    "watches": {
+      "slugWords": [
+        "watches"
+      ],
+      "aliasWords": [
+        "watch",
+        "luxury",
+        "timepiece",
+        "horology"
+      ]
+    },
+    "tech-repair": {
+      "slugWords": [
+        "tech",
+        "repair"
+      ],
+      "aliasWords": [
+        "repair",
+        "fix",
+        "phone",
+        "laptop",
+        "appliance"
+      ]
+    },
+    "pc-repair": {
+      "slugWords": [
+        "pc",
+        "repair"
+      ],
+      "aliasWords": [
+        "pc",
+        "computer",
+        "repair",
+        "fix",
+        "hardware"
+      ]
+    },
+    "pc-reviews": {
+      "slugWords": [
+        "pc",
+        "reviews"
+      ],
+      "aliasWords": [
+        "pc",
+        "computer",
+        "reviews",
+        "hardware",
+        "gpu",
+        "cpu",
+        "benchmark"
+      ]
+    },
+    "3d-modelling-blender": {
+      "slugWords": [
+        "3d",
+        "modelling",
+        "blender"
+      ],
+      "aliasWords": [
+        "blender",
+        "3d",
+        "modelling"
+      ]
+    },
+    "linux-computing": {
+      "slugWords": [
+        "linux",
+        "computing"
+      ],
+      "aliasWords": [
+        "linux",
+        "ubuntu",
+        "debian"
+      ]
+    },
+    "pc-home-lab": {
+      "slugWords": [
+        "pc",
+        "home",
+        "lab"
+      ],
+      "aliasWords": [
+        "homelab",
+        "home",
+        "lab",
+        "server",
+        "nas",
+        "self",
+        "hosting"
+      ]
+    },
+    "travel-europe-city-guides": {
+      "slugWords": [
+        "travel",
+        "europe",
+        "city",
+        "guides"
+      ],
+      "aliasWords": [
+        "europe",
+        "cities"
+      ]
+    },
+    "travel-vlog": {
+      "slugWords": [
+        "travel",
+        "vlog"
+      ],
+      "aliasWords": [
+        "trip",
+        "journey",
+        "holiday",
+        "vacation",
+        "adventure",
+        "explore",
+        "flight",
+        "hotel"
+      ]
+    },
+    "travel-walking-tours": {
+      "slugWords": [
+        "travel",
+        "walking",
+        "tours"
+      ],
+      "aliasWords": [
+        "walking",
+        "tours"
+      ]
+    },
+    "solo-travel": {
+      "slugWords": [
+        "solo",
+        "travel"
+      ],
+      "aliasWords": [
+        "travelling",
+        "alone"
+      ]
+    },
+    "living-abroad": {
+      "slugWords": [
+        "living",
+        "abroad"
+      ],
+      "aliasWords": [
+        "slow",
+        "travelling",
+        "expat",
+        "living",
+        "abroad"
+      ]
+    },
+    "van-life": {
+      "slugWords": [
+        "van",
+        "life"
+      ],
+      "aliasWords": []
+    },
+    "overlanding": {
+      "slugWords": [
+        "overlanding"
+      ],
+      "aliasWords": []
+    },
+    "neurodivergent-travel": {
+      "slugWords": [
+        "neurodivergent",
+        "travel"
+      ],
+      "aliasWords": [
+        "accessible",
+        "travel"
+      ]
+    },
+    "urban-exploration": {
+      "slugWords": [
+        "urban",
+        "exploration"
+      ],
+      "aliasWords": [
+        "urbex",
+        "abandoned",
+        "places"
+      ]
+    },
+    "prepping": {
+      "slugWords": [
+        "prepping"
+      ],
+      "aliasWords": [
+        "prepping",
+        "preparedness",
+        "emergency",
+        "survivalist"
+      ]
+    },
+    "sailing": {
+      "slugWords": [
+        "sailing"
+      ],
+      "aliasWords": [
+        "sailboat",
+        "sailing",
+        "boats",
+        "yachts"
+      ]
+    },
+    "camping": {
+      "slugWords": [
+        "camping"
+      ],
+      "aliasWords": [
+        "tent",
+        "campground",
+        "car",
+        "camping"
+      ]
+    },
+    "rv-living": {
+      "slugWords": [
+        "rv",
+        "living"
+      ],
+      "aliasWords": [
+        "rv",
+        "living",
+        "motorhome",
+        "fifth",
+        "wheel",
+        "travel",
+        "trailer",
+        "full-time",
+        "rving",
+        "camper"
+      ]
+    },
+    "aquariums": {
+      "slugWords": [
+        "aquariums"
+      ],
+      "aliasWords": [
+        "aquarium",
+        "fish",
+        "tank",
+        "planted",
+        "tank",
+        "reef",
+        "aquascaping",
+        "fishkeeping"
+      ]
+    },
+    "pets-animals": {
+      "slugWords": [
+        "pets",
+        "animals"
+      ],
+      "aliasWords": [
+        "dogs",
+        "cats",
+        "animals",
+        "wildlife"
+      ]
+    },
+    "dog-training": {
+      "slugWords": [
+        "dog",
+        "training"
+      ],
+      "aliasWords": [
+        "dog",
+        "training",
+        "puppy",
+        "obedience"
+      ]
+    },
+    "cat-care": {
+      "slugWords": [
+        "cat",
+        "care"
+      ],
+      "aliasWords": [
+        "cat",
+        "cats",
+        "kitten",
+        "care"
+      ]
+    },
+    "bird-keeping": {
+      "slugWords": [
+        "bird",
+        "keeping"
+      ],
+      "aliasWords": [
+        "pet",
+        "birds",
+        "parrots",
+        "parakeet",
+        "budgie",
+        "cockatiel",
+        "conure"
+      ]
+    },
+    "reptile-keeping": {
+      "slugWords": [
+        "reptile",
+        "keeping"
+      ],
+      "aliasWords": [
+        "reptiles",
+        "snakes",
+        "lizards",
+        "geckos",
+        "terrarium"
+      ]
+    },
+    "veterinary-life": {
+      "slugWords": [
+        "veterinary",
+        "life"
+      ],
+      "aliasWords": [
+        "veterinary",
+        "vet",
+        "animals"
+      ]
+    },
+    "crypto-news": {
+      "slugWords": [
+        "crypto",
+        "news"
+      ],
+      "aliasWords": [
+        "cryptocurrency",
+        "bitcoin",
+        "ethereum",
+        "altcoin",
+        "market",
+        "news"
+      ]
+    },
+    "crypto-gaming": {
+      "slugWords": [
+        "crypto",
+        "gaming"
+      ],
+      "aliasWords": [
+        "web3",
+        "play",
+        "to",
+        "earn",
+        "p2e",
+        "nft",
+        "games",
+        "blockchain",
+        "games",
+        "gamefi"
+      ]
+    },
+    "finance-business": {
+      "slugWords": [
+        "finance",
+        "business"
+      ],
+      "aliasWords": [
+        "money",
+        "investing",
+        "business"
+      ]
+    },
+    "entrepreneurship-side-hustles": {
+      "slugWords": [
+        "entrepreneurship",
+        "side",
+        "hustles"
+      ],
+      "aliasWords": [
+        "entrepreneur",
+        "side",
+        "hustle",
+        "business",
+        "startup"
+      ]
+    },
+    "bullion": {
+      "slugWords": [
+        "bullion"
+      ],
+      "aliasWords": [
+        "silver",
+        "gold",
+        "precious",
+        "metals",
+        "stacking",
+        "investing"
+      ]
+    },
+    "true-crime-behavioural-analysis": {
+      "slugWords": [
+        "true",
+        "crime",
+        "behavioural",
+        "analysis"
+      ],
+      "aliasWords": [
+        "psychology",
+        "criminal"
+      ]
+    },
+    "true-crime-contemporary-reporting": {
+      "slugWords": [
+        "true",
+        "crime",
+        "contemporary",
+        "reporting"
+      ],
+      "aliasWords": []
+    },
+    "true-crime-documentary": {
+      "slugWords": [
+        "true",
+        "crime",
+        "documentary"
+      ],
+      "aliasWords": []
+    },
+    "true-crime-interrogation": {
+      "slugWords": [
+        "true",
+        "crime",
+        "interrogation"
+      ],
+      "aliasWords": []
+    },
+    "true-crime-long-form-investigation": {
+      "slugWords": [
+        "true",
+        "crime",
+        "long",
+        "form",
+        "investigation"
+      ],
+      "aliasWords": []
+    },
+    "true-crime-long-form-legal": {
+      "slugWords": [
+        "true",
+        "crime",
+        "long",
+        "form",
+        "legal"
+      ],
+      "aliasWords": []
+    },
+    "true-crime-missing-persons": {
+      "slugWords": [
+        "true",
+        "crime",
+        "missing",
+        "persons"
+      ],
+      "aliasWords": [
+        "missing"
+      ]
+    },
+    "police-bodycam": {
+      "slugWords": [
+        "police",
+        "bodycam"
+      ],
+      "aliasWords": [
+        "police",
+        "law",
+        "enforcement"
+      ]
+    },
+    "podcast-true-crime": {
+      "slugWords": [
+        "podcast",
+        "true",
+        "crime"
+      ],
+      "aliasWords": [
+        "true",
+        "crime"
+      ]
+    },
+    "cannabis": {
+      "slugWords": [
+        "cannabis"
+      ],
+      "aliasWords": []
+    },
+    "smoking-vaping": {
+      "slugWords": [
+        "smoking",
+        "vaping"
+      ],
+      "aliasWords": []
+    },
+    "gambling-casino": {
+      "slugWords": [
+        "gambling",
+        "casino"
+      ],
+      "aliasWords": []
+    },
+    "psychoactive-drugs": {
+      "slugWords": [
+        "psychoactive",
+        "drugs"
+      ],
+      "aliasWords": []
+    },
+    "other": {
+      "slugWords": [
+        "other"
+      ],
+      "aliasWords": []
+    },
+    "beauty-fashion": {
+      "slugWords": [
+        "beauty",
+        "fashion"
+      ],
+      "aliasWords": [
+        "makeup",
+        "skincare",
+        "style"
+      ]
+    },
+    "challenges-entertainment": {
+      "slugWords": [
+        "challenges",
+        "entertainment"
+      ],
+      "aliasWords": [
+        "challenge"
+      ]
+    },
+    "documentary": {
+      "slugWords": [
+        "documentary"
+      ],
+      "aliasWords": [
+        "documentaries"
+      ]
+    },
+    "drama": {
+      "slugWords": [
+        "drama"
+      ],
+      "aliasWords": [
+        "drama",
+        "series"
+      ]
+    },
+    "education": {
+      "slugWords": [
+        "education"
+      ],
+      "aliasWords": [
+        "learning",
+        "school"
+      ]
+    },
+    "film-tv-animation": {
+      "slugWords": [
+        "film",
+        "tv",
+        "animation"
+      ],
+      "aliasWords": [
+        "movies",
+        "tv",
+        "shows",
+        "television"
+      ]
+    },
+    "minimalist-living": {
+      "slugWords": [
+        "minimalist",
+        "living"
+      ],
+      "aliasWords": [
+        "minimalism",
+        "simple",
+        "living"
+      ]
+    },
+    "news": {
+      "slugWords": [
+        "news"
+      ],
+      "aliasWords": [
+        "current",
+        "affairs"
+      ]
+    },
+    "paranormal-ghost-hunting": {
+      "slugWords": [
+        "paranormal",
+        "ghost",
+        "hunting"
+      ],
+      "aliasWords": [
+        "ghosts",
+        "haunted",
+        "paranormal",
+        "spirits"
+      ]
+    },
+    "parenting-family-life": {
+      "slugWords": [
+        "parenting",
+        "family",
+        "life"
+      ],
+      "aliasWords": [
+        "parenting",
+        "family",
+        "mum",
+        "mom",
+        "dad",
+        "kids",
+        "babies"
+      ]
+    },
+    "video-essay": {
+      "slugWords": [
+        "video",
+        "essay"
+      ],
+      "aliasWords": [
+        "video",
+        "essay",
+        "essays"
+      ]
+    },
+    "vlog": {
+      "slugWords": [
+        "vlog"
+      ],
+      "aliasWords": [
+        "daily",
+        "life"
+      ]
+    }
+  }
+}

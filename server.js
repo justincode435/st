@@ -39,6 +39,8 @@ const path = require('path');
 const Parser = require('rss-parser');
 const store = require('./store'); // Postgres persistence (Update 26) + local-file fallback
 const { sleep, videoIdFromLink, thumbFor, descFor, parseISO8601Duration, rawDescFor, isShortVideo, detectVideoLanguage, isEnglishVideo } = require('./util');
+const { classifyVideo } = require('./video-classify'); // Video-level categories (Update 107)
+const VIDEO_VOCAB = require('./video-vocab.json'); // lane -> parent map, for parent-token expansion
 
 const app = express();
 app.set('trust proxy', true); // so req.ip is the real visitor IP behind Render's proxy
@@ -689,6 +691,12 @@ async function fetchChannel(ch, { attempt = 1 } = {}) {
         channelName: ch.name,
         channelHandle: ch.handle,
         genres: ch.genres || [],
+        // Video-level category (Update 107, Justin 2026-12-07):
+        // classify this video from its own title + raw RSS description
+        // — never the channel blurb, so a video is never stamped with
+        // its channel's own words. Recomputed at every poll and at
+        // Postgres restore; nothing is stored in the database.
+        videoGenres: classifyVideo({ title: item.title, description: rawDescFor(item), channel: ch }),
         subscribers: ch.subscribers,
         thumbnail: thumbFor(item, videoId),
         description: (() => { const c = descFor(item); return c || ch.blurb || ch.description || ''; })(),
@@ -1082,6 +1090,39 @@ const adultParentSelected = (set) => !!set && (set.has('parent:adult') || set.ha
 // unaffected, same as the Shorts rule.
 const ADULT_SUB_GENRES = new Set(['cannabis', 'smoking-vaping', 'gambling-casino', 'psychoactive-drugs']);
 const isAdultChannel = (c) => !!c && (c.adult === true || channelSubGenres(c).some((g) => ADULT_SUB_GENRES.has(g)));
+// Video-level categories (Update 107, Justin 2026-12-07): the main
+// feed, video search and Shorts filter on the VIDEO's classified lane
+// (v.videoGenres, set at ingest), not its channel's lane. Broad genres
+// still match (back-compat), and the Adult-parent special case still
+// admits adult-flagged channels. Channel search keeps the channel
+// matcher above — unchanged.
+// expandGenreSet: parent tokens become their lanes. The client expands
+// parents before calling /api/videos and /api/shorts, but /api/search
+// receives raw tokens — a parent token there previously matched
+// nothing, so channel-search parent selections were silently broken
+// too; expanding here fixes both. A bare token expands ONLY when it
+// is a parent id and NOT also a lane slug: 'cars' is both, and as a
+// bare token it means the lane, never the parent (same rule as the
+// client's parentIdOfToken).
+const VIDEO_VOCAB_PARENTS = VIDEO_VOCAB.parents || {};
+const VIDEO_VOCAB_LANES = VIDEO_VOCAB.lanes || {};
+function expandGenreSet(set) {
+  const out = new Set();
+  for (const t of set || []) {
+    const pid = t.startsWith('parent:') ? t.slice('parent:'.length) : (Object.prototype.hasOwnProperty.call(VIDEO_VOCAB_LANES, t) ? null : t);
+    const lanes = pid ? VIDEO_VOCAB_PARENTS[pid] : null;
+    if (lanes) lanes.forEach((g) => out.add(g));
+    else out.add(t);
+  }
+  return out;
+}
+const videoMatchesGenreSet = (v, set) => {
+  if (!set || !set.size) return true;
+  if ((v.videoGenres || []).some((g) => set.has(g))) return true;
+  if ((v.genres || []).some((g) => set.has(g))) return true;
+  return adultParentSelected(set) && isAdultChannel(byId.get(v.channelId) || {});
+};
+const videoMatchesGenre = (v, genre) => videoMatchesGenreSet(v, expandGenreSet(new Set([genre])));
 const wantsAdult = (req) => {
   if (String(req.query.adult) === '1') return true;
   const toks = [req.query.genre, ...String(req.query.genres || '').split(',')].map((t) => String(t || '').trim()).filter(Boolean);
@@ -1133,10 +1174,10 @@ app.get('/api/videos', (req, res) => {
   if (!channel && !q && !wantsShorts) {
     list = list.filter((v) => !(v.isShort || isShortVideo(v)));
   }
-  if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || channelSubGenres(byId.get(v.channelId) || {}).includes(genre) || ((genre === 'parent:adult' || genre === 'adult') && isAdultChannel(byId.get(v.channelId) || {})));
+  if (genre) list = list.filter((v) => videoMatchesGenre(v, genre));
   if (genres) {
-    const set = new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean));
-    if (set.size) list = list.filter((v) => { const c = byId.get(v.channelId) || {}; return channelMatchesGenreSet(c, set) || (v.genres || []).some((g) => set.has(g)); });
+    const set = expandGenreSet(new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean)));
+    if (set.size) list = list.filter((v) => videoMatchesGenreSet(v, set));
   }
   if (channel) list = list.filter((v) => v.channelId === channel);
   const caps = [];
@@ -1377,11 +1418,16 @@ app.get('/api/search', (req, res) => {
   let matchedChannels = channels.filter((c) => chanHay(c).includes(q));
   const allMatchedVideos = sortedVideos().filter((v) => (v.title + ' ' + (v.description || '') + ' ' + v.channelName).toLowerCase().includes(q));
   let videos = allMatchedVideos;
-  // Category filter (Update 78): same predicates as /api/videos.
+  // Category filter (Update 78; video-level since Update 107): videos
+  // match on their classified lane, channels keep the channel matcher.
+  // Parent tokens are expanded first (Update 107 fix — a parent token
+  // previously matched nothing here, so channel-search parent
+  // selections were silently broken too).
   const genreSet = new Set([...String(req.query.genre || '').split(','), ...String(req.query.genres || '').split(',')].map((s) => s.trim()).filter(Boolean));
   if (genreSet.size) {
-    matchedChannels = matchedChannels.filter((c) => channelMatchesGenreSet(c, genreSet));
-    videos = videos.filter((v) => { const c = byId.get(v.channelId) || {}; return [...genreSet].some((g) => (v.genres || []).includes(g)) || channelMatchesGenreSet(c, genreSet); });
+    const expanded = expandGenreSet(genreSet);
+    matchedChannels = matchedChannels.filter((c) => channelMatchesGenreSet(c, expanded));
+    videos = videos.filter((v) => videoMatchesGenreSet(v, expanded));
   }
   // Subscriber cap (Update 78): highest cap wins, same as /api/videos.
   const caps = [];
@@ -1474,10 +1520,10 @@ app.get('/api/shorts', async (req, res) => {
   // Non-English videos (Update 106, Justin 2026-12-07 — C1 Cyberchase):
   // never in the Shorts feed. Channel pages (?channel=) are unaffected.
   if (!channel) list = list.filter((v) => isEnglishVideo(v));
-  if (genre) list = list.filter((v) => (v.genres || []).includes(genre) || channelSubGenres(byId.get(v.channelId) || {}).includes(genre) || ((genre === 'parent:adult' || genre === 'adult') && isAdultChannel(byId.get(v.channelId) || {})));
+  if (genre) list = list.filter((v) => videoMatchesGenre(v, genre));
   if (genres) {
-    const set = new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean));
-    if (set.size) list = list.filter((v) => { const c = byId.get(v.channelId) || {}; return channelMatchesGenreSet(c, set) || (v.genres || []).some((g) => set.has(g)); });
+    const set = expandGenreSet(new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean)));
+    if (set.size) list = list.filter((v) => videoMatchesGenreSet(v, set));
   }
   if (channel) list = list.filter((v) => v.channelId === channel);
   if (maxSubs) list = list.filter((v) => typeof v.subscribers === 'number' && v.subscribers <= Number(maxSubs));
@@ -1890,7 +1936,14 @@ app.listen(PORT, async () => {
       dbOk = true;
       const [dbVideos, dbRatings, dbDurations] = await Promise.all([store.loadVideos(), store.loadRatings(), store.loadDurations()]);
       if (dbVideos.length) {
-        for (const v of dbVideos) videos.set(v.videoId, v);
+        for (const v of dbVideos) {
+          // Update 107: classify on restore (recomputed, never stored)
+          // — skip the description when it is the channel blurb, so a
+          // video is never stamped with its channel's own words. The
+          // next poll rebuilds the video from RSS anyway.
+          v.videoGenres = classifyVideo({ title: v.title, description: v.descriptionSource === 'channel_blurb' ? '' : (v.description || ''), channel: byId.get(v.channelId) });
+          videos.set(v.videoId, v);
+        }
         videosVersion++; // sortedVideos() cache: rebuild on next request
         console.log(`[db] loaded ${dbVideos.length} videos from Postgres`);
       }

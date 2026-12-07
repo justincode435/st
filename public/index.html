@@ -112,6 +112,19 @@
       <p><button id="dbBannerAboutDone" class="chip" type="button">✓ Reviewed — hide this reminder</button></p>
     </div>
   </details>
+  <details id="dbBannerGithub">
+    <summary>GitHub — make the repo private, then check Render still deploys from it. <span class="db-banner-hint">▸ details</span></summary>
+    <div class="db-banner-body">
+      <p>Your SmallTube code is in a public GitHub repo — and there are six repos for this project, because new ones got created instead of updating the link. Make the one Render deploys from private, so the code isn't public.</p>
+      <ol>
+        <li>In GitHub, open the repo your Render service deploys from → Settings → Danger Zone → Change visibility → Make private.</li>
+        <li>Then confirm Render still deploys from it — Render needs your GitHub account connected. Trigger a deploy (or wait for the next one) and check it goes through.</li>
+        <li>If a deploy breaks after going private, reconnect GitHub in Render (Dashboard → Account Settings → GitHub) and re-link the service.</li>
+      </ol>
+      <p>This reminder stays put until you clear it yourself — the server can't tell whether a repo is private, so only this button dismisses it.</p>
+      <p><button id="dbBannerGithubDone" class="chip" type="button">✓ Done — repo is private and Render deploys</button></p>
+    </div>
+  </details>
   <details id="dbBannerPromote">
     <summary>Promotion — share new categories where those communities already gather. <span class="db-banner-hint">▸ details</span></summary>
     <div class="db-banner-body">

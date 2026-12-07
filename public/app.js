@@ -535,10 +535,14 @@ async function applyTopSort() {
 // 4. YouTube API key. 5. AdSense. 6. About-page review — the ONE item
 // with a manual dismiss: it stays until Justin clicks "Reviewed" on it
 // (stored per browser in localStorage); visiting /about never clears it.
-// Reminder only, never a gate: everything works without any of them. No
+// 7. GitHub repo privacy (Update 107) — the SECOND manual-dismiss item:
+// the server cannot tell whether a GitHub repo is private (no GitHub
+// access), so it stays until Justin clicks "Done" on it (stored per
+// browser in localStorage as st_github_private_done). Reminder only,
+// never a gate: everything works without any of them. No
 // dismiss button on the server-tracked items on purpose — a casual
 // dismiss must not hide a reminder while setup is still missing.
-// 7. Promotion (dbBannerPromote) and 8. Reddit (dbBannerReddit) are
+// 8. Promotion (dbBannerPromote) and 9. Reddit (dbBannerReddit) are
 // standing reminders, not setup tasks: they are not counted, they never
 // auto-hide from the dropdown, and they live inside it. When zero setup
 // items remain, the whole bar hides (taking the two standing reminders
@@ -558,23 +562,29 @@ function showDbBanner(h) {
   // it, because he goes back and forth. The dismissal is stored per
   // browser (localStorage), like a "done" tick on his own machine.
   const aboutDone = (() => { try { return localStorage.getItem('st_about_reviewed') === '1'; } catch (e) { return false; } })();
+  // GitHub repo privacy (Update 107): manual dismiss ONLY, same pattern
+  // as About — the server has no GitHub access and cannot detect a
+  // private repo, so this stays until Justin clicks "Done" on it.
+  const githubDone = (() => { try { return localStorage.getItem('st_github_private_done') === '1'; } catch (e) { return false; } })();
   $('dbBannerDb').classList.toggle('hidden', dbDone);
   $('dbBannerNotify').classList.toggle('hidden', notifyDone);
   $('dbBannerSecrets').classList.toggle('hidden', secretsDone);
   $('dbBannerApiKey').classList.toggle('hidden', apiKeyDone);
   $('dbBannerAdsense').classList.toggle('hidden', adsenseDone);
   $('dbBannerAbout').classList.toggle('hidden', aboutDone);
+  $('dbBannerGithub').classList.toggle('hidden', githubDone);
   $('dbBannerPromote').classList.remove('hidden'); // Promotion reminder: never auto-hides — Justin's standing reminder, on his own terms
   $('dbBannerReddit').classList.remove('hidden'); // Reddit reminder: never auto-hides either
-  // Consolidated bar (Update 78, count fixed Update 106): the count
-  // is the number of items actually listed in the dropdown — the
-  // remaining setup items (database, notifications, secrets, API key,
-  // AdSense, About review) PLUS the two standing reminders
-  // (Promotion, Reddit), which are always listed. The live test caught
-  // the bar saying "6 things left" while the dropdown listed 8. When
-  // zero setup items remain the whole bar hides — the Promotion/Reddit
-  // reminders live inside the dropdown, so they go with it.
-  const remaining = [!dbDone, !notifyDone, !secretsDone, !apiKeyDone, !adsenseDone, !aboutDone].filter(Boolean).length;
+  // Consolidated bar (Update 78, count fixed Update 106, GitHub added
+  // Update 107): the count is the number of items actually listed in
+  // the dropdown — the remaining setup items (database, notifications,
+  // secrets, API key, AdSense, About review, GitHub repo privacy) PLUS
+  // the two standing reminders (Promotion, Reddit), which are always
+  // listed. The live test caught the bar saying "6 things left" while
+  // the dropdown listed 8. When zero setup items remain the whole bar
+  // hides — the Promotion/Reddit reminders live inside the dropdown,
+  // so they go with it.
+  const remaining = [!dbDone, !notifyDone, !secretsDone, !apiKeyDone, !adsenseDone, !aboutDone, !githubDone].filter(Boolean).length;
   if (remaining === 0) { banner.classList.add('hidden'); return; }
   banner.classList.remove('hidden');
   const listed = remaining + 2; // + Promotion + Reddit, both always shown in the dropdown
@@ -708,6 +718,15 @@ async function load() {
     try { localStorage.setItem('st_about_reviewed', '1'); } catch (e) { /* private mode — hide for this visit only */ }
     if (lastHealth) showDbBanner(lastHealth);
     else $('dbBannerAbout').classList.add('hidden');
+  };
+  // GitHub repo privacy dismiss (Update 107): manual only, same pattern
+  // as About — the server cannot detect a private repo, only this
+  // button clears it.
+  const githubDoneBtn = $('dbBannerGithubDone');
+  if (githubDoneBtn) githubDoneBtn.onclick = () => {
+    try { localStorage.setItem('st_github_private_done', '1'); } catch (e) { /* private mode — hide for this visit only */ }
+    if (lastHealth) showDbBanner(lastHealth);
+    else $('dbBannerGithub').classList.add('hidden');
   };
   // Categories from the URL (Update 76): ?genre= / ?genres= on the
   // homepage, so a shared / refreshed filtered view restores its
@@ -1019,10 +1038,21 @@ const CATEGORIES_TREE = [
   // feed by default and only appear when the visitor selects Adult.
   // Lanes start empty; vetting fills them as passing channels are found.
   { id: 'adult', label: 'Adult', subs: ['cannabis', 'smoking-vaping', 'gambling-casino', 'psychoactive-drugs'] },
+  // Other parent (Update 107, 2026-12-07 — video-level categories):
+  // the catch-all lane for videos that match NO category. It has no
+  // keywords of its own (video-classify.js never scores it); a video
+  // lands here only when nothing matches, so Justin can review the
+  // bucket later and see what new categories are needed. No channel
+  // sits in this lane — it is a video bucket, not a channel lane.
+  { id: 'other', label: 'Other', subs: ['other'] },
 ];
-// Search-only synonyms (Update 76): extra words a visitor might type
-// that do not appear in the label or slug. Never shown as labels, never
-// changes what a lane is — they only make the panel search find it.
+// Search synonyms AND classifier vocabulary (Update 107): extra words
+// a visitor might type that do not appear in the label or slug — they
+// make the panel search find the lane — AND the words video-classify.js
+// matches a video's title + description against to place the video in
+// its proper category (see src/video-vocab.json, generated from this
+// map by generate-video-vocab.js). Adding an alias therefore changes
+// BOTH panel search and video classification: keep entries topical.
 // The big one is "racing": every racing lane carries it as an alias, so
 // searching "racing" surfaces Racing itself plus car racing, drag
 // racing, RC drag/drift racing, rally, stock-car, drifting and track.
@@ -1039,15 +1069,24 @@ const CATEGORY_ALIASES = {
   'true-crime-missing-persons': 'missing', 'police-bodycam': 'police law enforcement',
   'retro-gaming-repair': 'repair fix', 'vintage-tech-restoration': 'repair restoration retro',
   'unboxing-tech': 'unboxing', 'model-railroad': 'trains model trains',
-  'traditional-boat-building': 'boats wooden boat', 'film-tv-animation': 'movies tv shows',
+  'traditional-boat-building': 'boats wooden boat', 'film-tv-animation': 'movies tv shows television',
   'documentary': 'documentaries', 'storytelling-kids': 'children stories bedtime',
   'kids-seasonal': 'halloween christmas easter holiday seasonal',
   'kids-shows': 'kids show cartoon series', 'kids-music': 'nursery rhymes sing-along songs',
   'kids-science': 'science experiments kids', 'kids-crafts': 'drawing art crafts kids',
   // Update 106 kids lanes (2026-12-07): search keywords for the 22 new lanes.
-  'kids-animals': 'animals wildlife pets nature ocean bugs', 'kids-vehicles': 'trains trucks vehicles cars planes construction',
+  'kids-animals': 'animals wildlife pets nature ocean bugs donkey cow pig sheep goat duck chick chicken', 'kids-vehicles': 'trains trucks vehicles cars planes construction tractor tractors',
   'kids-movement': 'dance yoga movement sports exercise', 'kids-math': 'counting numbers maths math',
   'kids-reading': 'reading phonics letters spelling', 'kids-cooking': 'cooking baking recipes kitchen',
+  // Update 107 (2026-12-07): aliases added where the classifier's first
+  // live test showed a lane scoring 0 for its own channels' videos —
+  // music-production and tech-gadgets had no alias words at all, so
+  // their videos fell through to unrelated lanes on one stray word.
+  'music-production': 'song songs audio mixing mastering vocals studio recording producer beat beats plugin plugins daw pop bass interface hip hop',
+  'travel-vlog': 'trip journey holiday vacation adventure explore flight hotel',
+  'tech-gadgets': 'smart assistant automation gadgets device devices',
+  'history-general': 'historical ancient medieval war',
+  'cooking-home-recipes': 'chicken rice curry noodles fish beef pork bread cake pie pasta soup salad egg eggs breakfast',
   'kids-dinosaurs': 'dinosaurs dino fossils', 'kids-history': 'history geography cultures',
   'kids-building': 'building lego blocks making engineering', 'kids-bedtime': 'bedtime lullabies sleep calm',
   'kids-space': 'space planets astronauts astronomy rockets', 'kids-coding': 'coding programming code computer scratch',
@@ -1059,12 +1098,12 @@ const CATEGORY_ALIASES = {
   'storytelling': 'stories', 'minimalist-living': 'minimalism simple living',
   'tiny-house-living': 'tiny home small house', 'container-homes': 'shipping container home sea can', 'off-grid-living': 'homestead self sufficient',
   // Update 79 new lanes (search-only synonyms):
-  'knitting-crochet': 'knit knitting yarn crochet', 'woodworking': 'wood carpentry furniture making',
+  'knitting-crochet': 'knit knitting yarn crochet', 'woodworking': 'wood carpentry furniture making build workshop drawer drawers cabinet pallet pallets scrap',
   'blacksmithing-metalwork': 'forge forging smithing metalwork', 'pottery-ceramics': 'clay ceramics wheel throwing',
   'sewing-quilting': 'sew sewing quilt fabric', 'lego-brick-building': 'lego bricks afol building blocks',
-  'fishing': 'fish angling fly fishing bass saltwater ice fishing', 'bushcraft': 'wilderness shelter firecraft campcraft',
+  'fishing': 'fish angling fly fishing bass saltwater ice fishing sight trout salmon', 'bushcraft': 'wilderness shelter firecraft campcraft',
   'prepping': 'prepping preparedness emergency survivalist', 'sailing': 'sailboat sailing boats yachts',
-  'aviation-planes': 'airplane aircraft flying pilot aviation', 'cycling': 'bike bicycle bicycling',
+  'aviation-planes': 'airplane aircraft flying pilot aviation airline airlines airport airports', 'cycling': 'bike bicycle bicycling',
   'skateboarding': 'skateboard skating', 'climbing-bouldering': 'rock climbing bouldering',
   'martial-arts': 'karate judo taekwondo bjj self defence', 'hunting': 'deer waterfowl bow rifle big game',
   'camping': 'tent campground car camping', 'cocktails-bartending': 'drinks mixology bartender cocktail',
@@ -1089,17 +1128,17 @@ const CATEGORY_ALIASES = {
   'beauty-fashion': 'makeup skincare style', 'pets-animals': 'dogs cats animals wildlife',
   'education': 'learning school', 'vlog': 'daily life', 'challenges-entertainment': 'challenge',
   'board-game-deep-dives': 'board games tabletop', 'art-design': 'art illustration painting',
-  'independent-comics': 'comics graphic novels', 'history-ww2-relic-hunting': 'world war 2 metal detecting',
+  'independent-comics': 'comics graphic novels', 'history-ww2-relic-hunting': 'world war 2 metal detecting submarine submarines convoy raider raiders',
   'history-medieval-castles': 'medieval castles knights', 'history-ancient-civilisations': 'ancient history archaeology',
-  'science-space-physics': 'space astronomy physics universe', 'science-marine-biology': 'ocean sea marine',
+  'science-space-physics': 'space astronomy physics universe experiment experiments telescope mirror lens optics wave waves light electron photon photonic quantum optical simulation', 'science-marine-biology': 'ocean sea marine shark whale dolphin coral reef turtle',
   'vintage-camera-collecting': 'cameras photography film cameras', 'cooking-bbq-griddle': 'barbecue grilling',
   // Update 81 new lanes (search-only synonyms):
   'interior-design': 'interior decorating home decor room makeover styling',
   'aquariums': 'aquarium fish tank planted tank reef aquascaping fishkeeping',
   'glassblowing': 'glass blowing lampworking flameworking glass art',
   'leatherworking': 'leather craft leathercraft wallets bags tooling',
-  'baking': 'bake bread sourdough cakes pastries desserts',
-  'sports-general': 'surfing soccer football golf tennis volleyball baseball snowboard ski parkour sports',
+  'baking': 'bake bread sourdough cakes pastries desserts cookie cookies brownie brownies shortbread',
+  'sports-general': 'surfing soccer football golf tennis volleyball baseball snowboard ski parkour sports disc',
   'pokemon-collecting': 'pokemon cards tcg pack openings grading',
   'coin-collecting': 'coins numismatics coin roll hunting rare coins',
   'bullion': 'silver gold precious metals stacking investing',
@@ -1165,7 +1204,7 @@ const CATEGORY_ALIASES = {
   'road-running-marathon': 'running marathon road running jogging',
   'genealogy-family-history': 'genealogy family history ancestry dna',
   'maritime-history': 'maritime ships naval sailing history',
-  'archaeology-fieldwork': 'archaeology dig excavation fieldwork',
+  'archaeology-fieldwork': 'archaeology dig excavation fieldwork cave caves',
   'ev-conversions': 'electric vehicle conversion ev swap',
   'podcast-history': 'history podcast',
   'podcast-science': 'science podcast',
@@ -1321,6 +1360,27 @@ function channelMatchesGenres(ch, genresSet) {
     if (genresSet.has(s)) return true;
     for (const pid of subGenreParents(s)) if (genresSet.has(parentToken(pid))) return true;
   }
+  return false;
+}
+// A VIDEO matches a selected token set via its classified lane
+// (Update 107, Justin 2026-12-07): the video's own videoGenres, either
+// directly or through a selected parent of that lane. Broad genres
+// still match (back-compat with the server), and the Adult-parent
+// special case still admits adult-flagged channels. Channel search and
+// the channel filter list keep channelMatchesGenres above — unchanged.
+// NOTE: the video's lane is exactly one (its best-scoring lane, or
+// 'other'); a video shows under its classified lane and that lane's
+// parent(s), never under its channel's lane unless that is also the
+// classified lane.
+function videoMatchesGenres(v, genresSet) {
+  if (!genresSet || !genresSet.size) return true;
+  const vg = v.videoGenres || [];
+  for (const g of vg) {
+    if (genresSet.has(g)) return true;
+    for (const pid of subGenreParents(g)) if (genresSet.has(parentToken(pid))) return true;
+  }
+  for (const g of (v.genres || [])) if (genresSet.has(g)) return true;
+  if (setHasAdult(genresSet)) { const c = channelById(v.channelId); if (c && isAdultChannel(c)) return true; }
   return false;
 }
 // TEST-MARKER2-END
@@ -2580,7 +2640,7 @@ function shortItemHtml(v) {
     <div class="short-info">
       <h3>${escapeHtml(v.title)}</h3>
       <p class="meta"><a href="/channel/${v.channelId}" class="channel-link" data-channel="${v.channelId}">${escapeHtml(v.channelName)}</a> · ${fmtSubs(v.subscribers)} subs</p>
-      <p class="meta">${dateLine(v.publishedAt)}${v.durationSeconds ? ' · ' + fmtDuration(v.durationSeconds) : ''} · ${escapeHtml(subLabel(ch.sub_genre || ''))}${alsoLanesHtml(ch)}</p>
+      <p class="meta">${dateLine(v.publishedAt)}${v.durationSeconds ? ' · ' + fmtDuration(v.durationSeconds) : ''} · ${escapeHtml(subLabel((v.videoGenres && v.videoGenres[0]) || ch.sub_genre || ''))}</p>
       <div id="short-rate-${v.videoId}" class="rating short-rating"></div>
       <p><a href="/watch/${v.videoId}" class="short-watch-link" data-id="${v.videoId}">Open watch page →</a></p>
     </div>
@@ -2718,7 +2778,8 @@ async function fetchShortsPage() {
   const q = new URLSearchParams();
   // Update 76: expand parent tokens to subcategory slugs for the
   // server (which only understands slugs); the client-side re-filter
-  // below still uses the raw token set via channelMatchesGenres.
+  // below still uses the raw token set via videoMatchesGenres
+  // (Update 107 — was channelMatchesGenres; Shorts is a video feed).
   const expandedShorts = expandGenreTokens(shortsGenres);
   if (expandedShorts.length === 1) q.set('genre', expandedShorts[0]);
   if (expandedShorts.length > 1) q.set('genres', expandedShorts.join(','));
@@ -2731,7 +2792,7 @@ async function fetchShortsPage() {
     const r = await fetch('/api/shorts?' + q.toString());
     const d = await r.json();
     let videos = d.videos || [];
-    if (shortsGenres.size > 1) videos = videos.filter((v) => channelMatchesGenres(channelById(v.channelId) || {}, shortsGenres));
+    if (shortsGenres.size > 1) videos = videos.filter((v) => videoMatchesGenres(v, shortsGenres));
     if (!shortsReplay) {
       // Update 79: bridge for the parallel seen-sync (showShorts no
       // longer awaits it before fetching the list). The server filters
