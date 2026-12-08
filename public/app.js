@@ -40,6 +40,7 @@ const KIDS_LANES = ['storytelling-kids', 'kids-seasonal', 'kids-shows', 'kids-mu
 const shortsGenres = new Set();
 const shortsSubs = new Set();
 let shortsIncludeGraduated = false; // Shorts Filters: "Include graduated Shorts" — off by default (2026-12-04, Justin)
+let shortsMaxLength = null; // Shorts Filters: max-length cap in seconds (Update 112 follow-up, Justin 2026-12-08) — null = Any length, else 60 / 120 / 180. Single-select: a cap, not ranges.
 const SUBS_OPTIONS = [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000]; // Update 77: under-1K tier first — order is under 1K, 5K, 10K, 25K, 50K, 100K, 250K, 500K; both Filters panels and /shorts URL parsing read this one list (5K added 2026-12-04, Justin)
 let sortMode = 'newest'; // homepage default is ALWAYS newest first (Update 10)
 let topVideoOrder = [], topChannelOrder = [];
@@ -1826,6 +1827,17 @@ function buildFilterPanels() {
     sgrad.checked = shortsIncludeGraduated;
     sgrad.onchange = () => { shortsIncludeGraduated = sgrad.checked; syncToolbarLabels(); shortsFiltersChanged(); };
   }
+  // Shorts max-length filter (Update 112 follow-up, Justin 2026-12-08):
+  // single-select chips — Any / up to 1 min / up to 2 min / up to 3 min.
+  // A cap counts toward the Filters button total, like the other
+  // Shorts filters. Wired here (not via buildSubsPanel) because it is
+  // one cap, not a multi-select set.
+  document.querySelectorAll('.shorts-maxlength-chip').forEach((b) => {
+    b.addEventListener('click', () => {
+      shortsMaxLength = b.dataset.maxlength === '' ? null : Number(b.dataset.maxlength);
+      syncPanelChecks(); syncToolbarLabels(); shortsFiltersChanged();
+    });
+  });
   // Search results toolbar (Update 78): same Categories tree and the
   // same subscriber tiers (incl. under-1K), but the search page keeps
   // its own selections — changing them re-fetches the results in place.
@@ -1850,6 +1862,8 @@ function syncPanelChecks() {
   const sh = $('showShortsChk'); if (sh) sh.checked = feedShowShorts;
   document.querySelectorAll('#shortsSubsList input[type=checkbox]').forEach((cb) => { cb.checked = shortsSubs.has(Number(cb.dataset.subs)); });
   const sgrad = $('shortsGraduatedChk'); if (sgrad) sgrad.checked = shortsIncludeGraduated;
+  // Update 112 follow-up: max-length chips — single-select, '' is Any.
+  document.querySelectorAll('.shorts-maxlength-chip').forEach((b) => { b.classList.toggle('active', shortsMaxLength === (b.dataset.maxlength === '' ? null : Number(b.dataset.maxlength))); });
   document.querySelectorAll('#searchGenresList .panel-row input[type=checkbox]').forEach((cb) => { cb.checked = searchGenres.has(cb.dataset.sub); });
   document.querySelectorAll('#searchSubsList input[type=checkbox]').forEach((cb) => { cb.checked = searchSubs.has(Number(cb.dataset.subs)); });
   const searchGrad = $('searchGraduatedChk'); if (searchGrad) searchGrad.checked = searchIncludeGraduated;
@@ -1862,7 +1876,7 @@ function syncToolbarLabels() {
   const fCount = feedSubs.size + selectedLengths.length + (feedGraduatedOnly ? 1 : 0) + (feedShowShorts ? 1 : 0);
   $('filtersBtn').textContent = fCount ? `Filters (${fCount})` : 'Filters';
   $('shortsGenresBtn').textContent = shortsGenres.size ? `Categories (${shortsGenres.size})` : 'Categories'; // Update 74: user-facing "Genres" is now "Categories" on /shorts
-  const sCount = shortsSubs.size + (shortsIncludeGraduated ? 1 : 0);
+  const sCount = shortsSubs.size + (shortsIncludeGraduated ? 1 : 0) + (shortsMaxLength ? 1 : 0); // Update 112 follow-up: an active max-length cap counts too
   $('shortsFiltersBtn').textContent = sCount ? `Filters (${sCount})` : 'Filters';
   // Update 108 (2026-12-07, Justin): the feed-level "Clear all ✕" button
   // beside the status line is gone — it duplicated the Clear button
@@ -1939,7 +1953,10 @@ function featuredPool() {
   // exactly as before.
   const withVideo = allChannels.filter((c) => featuredChannelIds.has(c.channel_id));
   if (kidsFilterOn()) return withVideo.filter((c) => KIDS_LANES.includes(c.sub_genre));
-  return withVideo.filter((c) => !isAdultChannel(c));
+  // Update 112: kids channels are out of the main feed entirely, so
+  // the main-feed Featured pick never features one either (same
+  // primary-lane check as the Kids branch above, mirrored).
+  return withVideo.filter((c) => !isAdultChannel(c) && !KIDS_LANES.includes(c.sub_genre));
 }
 let featuredPick = null; // { day: 'YYYY-M-D', channelId }
 // Once-a-year featured history (next update, Justin 2026-12-08):
@@ -2023,7 +2040,7 @@ function buildFeatured() {
 }
 // --- length-range matcher (Update 51, pure functions) ---
 // TEST-MARKER-START
-const LENGTH_RANGES = ['0-120', '120-300', '300-600', '600-1200', '1200-', '1800-'];
+const LENGTH_RANGES = ['0-180', '180-300', '300-600', '600-1200', '1200-', '1800-']; // Update 112: first bucket is the Shorts range (0–180s)
 function lengthRangeBounds(range) {
   if (!String(range || '').trim()) return null;
   const [minStr, maxStr] = String(range || '').split('-');
@@ -2033,8 +2050,8 @@ function lengthRangeBounds(range) {
   return [min, max];
 }
 // OR within length: a video matches if its KNOWN duration falls in ANY
-// selected range. Ranges are [min, max) — e.g. exactly 120s is "2 to 5",
-// not "Under 2 min". Unknown duration never matches when any range is
+// selected range. Ranges are [min, max) — e.g. exactly 180s is "3 to 5",
+// not "Under 3 min". Unknown duration never matches when any range is
 // selected (never guessed). No ranges selected = no length filtering.
 function lengthMatches(seconds, selected) {
   if (!selected || !selected.length) return true;
@@ -2056,7 +2073,7 @@ function parseLengthParam(param) {
   return [...new Set(String(param).split(',').map((s) => s.trim()))].filter((r) => LENGTH_RANGES.includes(r));
 }
 // TEST-MARKER-END
-let selectedLengths = []; // e.g. ['120-300', '1200-']; empty = Any length
+let selectedLengths = []; // e.g. ['180-300', '1200-']; empty = Any length
 // NOTE (Update 64): the old client-side filteredVideos() is gone —
 // filtering, sorting (newest / Top Rated, graduated last) and paging
 // now happen server-side in /api/videos; the client accumulates the
@@ -2094,7 +2111,7 @@ function insertInFeedAds(cards, startIndex) {
 
 // ---------- Length filter — multi-select chips (Update 51) ----------
 // Pick one or more ranges (OR within length, AND with genre / sub-count /
-// search). The selection lives in the URL (?length=120-300,1200-) via
+// search). The selection lives in the URL (?length=180-300,1200-) via
 // replaceState — no reload — so a filtered view is shareable and
 // refresh-safe. "Any length" is the default (none selected).
 function syncLengthChips() {
@@ -2147,9 +2164,9 @@ function feedQueryParams() {
   // adult videos from the main feed always, and Adult tokens in
   // feedGenres simply match nothing.
   // Update 69b (clarified): either opt-in includes Shorts — the toggle,
-  // or picking the Under-2-min length range (which means short videos).
+  // or picking the Under-3-min length range (which means short videos).
   // The server applies the same rule, so this param is belt-and-braces.
-  if (feedShowShorts || selectedLengths.includes('0-120')) q.set('shorts', '1');
+  if (feedShowShorts || selectedLengths.includes('0-180')) q.set('shorts', '1');
   if (sortMode === 'top') q.set('sort', 'top');
   return q;
 }
@@ -2347,16 +2364,16 @@ function renderFeed(opts) {
     feedEmptyRetryTimer = setTimeout(() => { feedEmptyRetryTimer = null; if (!feedVideos.length && feedHasMore && !feedLoading) fetchFeedPage(); }, 3000);
   }
 }
-// server's isShort flag (duration ≤120s at fetch time, #shorts tag, or
+// server's isShort flag (duration ≤180s at fetch time, #shorts tag, or
 // /shorts/ link, computed from the RAW description before cleaning) OR
-// a duration that became known later (live duration updates) of ≤120s,
+// a duration that became known later (live duration updates) of ≤180s,
 // or a /shorts/ link, or #shorts in the title. It is a HINT, not a
 // guarantee — some true Shorts lack the badge when their duration is
 // unknown and untagged. Shown on feed / channel / search / related
 // cards (all use videoCard); NEVER on the /shorts page itself, where it
 // would be redundant. Clicking the card still goes to the normal watch
 // page, not to /shorts.
-const SHORTS_MAX_SECONDS = 120;
+const SHORTS_MAX_SECONDS = 180; // mirrors util.js (Update 112: 3 min, was 2)
 function looksLikeShort(v) {
   if (!v) return false;
   if (v.isShort) return true;
@@ -2607,7 +2624,7 @@ async function showChannel(channelId) {
 // Separate vertical Shorts player at /shorts. The main feed stays mixed
 // (Shorts + long-form together, newest first) — this page is an extra
 // view, not a split of the main feed.
-// Detection is best-effort (duration <= 120s, #shorts, or /shorts/ link);
+// Detection is best-effort (duration <= 180s, #shorts, or /shorts/ link);
 // RSS has no isShort field. Navigation: touch swipe (native scroll +
 // snap), mouse wheel (exactly one Short per wheel step, debounced),
 // arrow keys, and on-screen up/down buttons.
@@ -2954,7 +2971,7 @@ let shortsCacheKey = '';
 let shortsCacheAt = 0;
 const SHORTS_CACHE_TTL_MS = 10 * 60 * 1000;
 function shortsCacheKeyFor() {
-  return [...shortsGenres].sort().join(',') + '|' + [...shortsSubs].sort((a, b) => a - b).join(',') + '|' + (shortsReplay ? 'replay' : 'unseen') + '|' + (shortsIncludeGraduated ? 'grad' : 'nograd');
+  return [...shortsGenres].sort().join(',') + '|' + [...shortsSubs].sort((a, b) => a - b).join(',') + '|' + (shortsReplay ? 'replay' : 'unseen') + '|' + (shortsIncludeGraduated ? 'grad' : 'nograd') + '|' + (shortsMaxLength || 'any');
 }
 function pruneSeenFromShortsCache() {
   // Drop Shorts marked seen since the list was loaded, using the LOCAL
@@ -3007,6 +3024,10 @@ async function showShorts() {
   const legacyMax = Number(params.get('maxSubs') || '');
   if (SUBS_OPTIONS.includes(legacyMax)) urlCaps.push(legacyMax);
   if (urlCaps.length) shortsSubs.add(Math.max(...urlCaps));
+  // Update 112 follow-up: ?maxLength=60|120|180 from the URL (shared /
+  // linked Shorts views). Any other value means Any (no cap).
+  const urlMaxLength = Number(params.get('maxLength') || '');
+  shortsMaxLength = [60, 120, 180].includes(urlMaxLength) ? urlMaxLength : null;
   syncPanelChecks(); syncToolbarLabels();
   const key = shortsCacheKeyFor();
   const cacheUsable = shortsList.length > 0
@@ -3077,6 +3098,7 @@ async function fetchShortsPage() {
   if (expandedShorts.length > 1) q.set('genres', expandedShorts.join(','));
   if (shortsSubs.size) q.set('maxSubs', String(Math.max(...shortsSubs)));
   if (shortsIncludeGraduated) q.set('graduated', '1');
+  if (shortsMaxLength) q.set('maxLength', String(shortsMaxLength)); // Update 112 follow-up: max-length cap
   if (shortsReplay) q.set('includeSeen', '1');
   q.set('limit', '50');
   q.set('offset', String(shortsOffset));
@@ -3146,7 +3168,7 @@ function updateShortsEndState() {
     $('shortsEndText').textContent = genreLabel
       ? `You've seen all the ${genreLabel} Shorts for now. New ones will show up as creators upload.`
       : `You've seen all the Shorts for now. New ones will show up as creators upload.`;
-    $('shortsEndAllBtn').classList.toggle('hidden', !(shortsGenres.size || shortsSubs.size || shortsIncludeGraduated));
+    $('shortsEndAllBtn').classList.toggle('hidden', !(shortsGenres.size || shortsSubs.size || shortsIncludeGraduated || shortsMaxLength));
   }
   $('shortsEmpty').classList.toggle('hidden', shortsList.length > 0 || allSeen);
   $('shortsEmpty').textContent = shortsTotalAll === 0
@@ -3168,6 +3190,7 @@ function shortsFiltersChanged() {
   if (shortsGenres.size) q.set('genre', [...shortsGenres].join(','));
   if (shortsSubs.size) q.set('subs', [...shortsSubs].sort((a, b) => a - b).join(','));
   if (shortsIncludeGraduated) q.set('graduated', '1');
+  if (shortsMaxLength) q.set('maxLength', String(shortsMaxLength)); // Update 112 follow-up: max-length cap, shareable in the URL like genre/subs
   shortsReplay = false; // changing genre leaves replay mode
   navigate('/shorts' + (q.toString() ? '?' + q.toString() : ''));
 }
@@ -3321,7 +3344,7 @@ async function refreshDurations() {
         b.className = 'duration-badge'; b.textContent = fmtDuration(info.seconds);
         wrap.appendChild(b);
       }
-      // A newly-known duration ≤120s can also newly qualify a video as a
+      // A newly-known duration ≤180s can also newly qualify a video as a
       // Short — add the badge in place too (Update 52).
       if (wrap && looksLikeShort(v) && !wrap.querySelector('.short-badge')) {
         const s = document.createElement('span');
@@ -3470,7 +3493,7 @@ document.querySelectorAll('.panel-done').forEach((b) => b.onclick = closePanels)
 $('genresClearBtn').onclick = () => { feedGenres.clear(); syncPanelChecks(); collapseUnselectedGroups($('genresPanel')); syncToolbarLabels(); syncFeedGenresUrl(); resetFeed(); };
 $('shortsGenresClearBtn').onclick = () => { shortsGenres.clear(); syncPanelChecks(); collapseUnselectedGroups($('shortsGenresPanel')); shortsFiltersChanged(); };
 $('filtersClearBtn').onclick = () => { feedSubs.clear(); feedGraduatedOnly = false; feedShowShorts = false; syncPanelChecks(); setLengths([], { renderNow: false }); syncToolbarLabels(); resetFeed(); };
-$('shortsFiltersClearBtn').onclick = () => { shortsSubs.clear(); shortsIncludeGraduated = false; syncPanelChecks(); shortsFiltersChanged(); };
+$('shortsFiltersClearBtn').onclick = () => { shortsSubs.clear(); shortsIncludeGraduated = false; shortsMaxLength = null; syncPanelChecks(); shortsFiltersChanged(); };
 // Panels close on outside click / Esc (Done buttons close their own).
 document.addEventListener('click', (e) => { if (openPanelId && !e.target.closest('.toolbar-wrap')) closePanels(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openPanelId) closePanels(); });
@@ -3870,7 +3893,7 @@ if (shortsRateBtnEl) shortsRateBtnEl.onclick = () => toggleShortsInfoPanel();
 $('shortsReplayBtn').onclick = () => { shortsReplay = true; showShorts(); };
 $('shortsResetBtn').onclick = () => resetSeenList();
 $('shortsResetSeenBtn').onclick = () => resetSeenList();
-$('shortsEndAllBtn').onclick = () => { shortsReplay = false; shortsGenres.clear(); shortsSubs.clear(); shortsIncludeGraduated = false; syncPanelChecks(); collapseUnselectedGroups($('shortsGenresPanel')); navigate('/shorts'); };
+$('shortsEndAllBtn').onclick = () => { shortsReplay = false; shortsGenres.clear(); shortsSubs.clear(); shortsIncludeGraduated = false; shortsMaxLength = null; syncPanelChecks(); collapseUnselectedGroups($('shortsGenresPanel')); navigate('/shorts'); };
 $('shortsBackBtn').onclick = () => { shortsReplay = false; showShorts(); };
 $('aboutBtn2').onclick = () => { navigate('/about'); };
 // Suggest modal (Update 47) — header button, modal preferred over a

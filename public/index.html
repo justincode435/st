@@ -434,8 +434,8 @@
           <h3>Length</h3>
           <span class="length-wrap" title="Video length: pick one or more ranges. Videos with unknown duration are hidden when a length is selected. Picking all ranges shows everything.">
             <span id="searchLengthChips" class="length-chips" role="group" aria-label="Video length: pick one or more ranges">
-              <button type="button" class="chip search-length-chip" data-range="0-120">Under 2 min</button>
-              <button type="button" class="chip search-length-chip" data-range="120-300">2 to 5 min</button>
+              <button type="button" class="chip search-length-chip" data-range="0-180">Under 3 min</button>
+              <button type="button" class="chip search-length-chip" data-range="180-300">3 to 5 min</button>
               <button type="button" class="chip search-length-chip" data-range="300-600">5 to 10 min</button>
               <button type="button" class="chip search-length-chip" data-range="600-1200">10 to 20 min</button>
               <button type="button" class="chip search-length-chip" data-range="1200-">20 min or more</button>
@@ -471,13 +471,17 @@
   <section id="shortsView" class="hidden">
     <div class="shorts-head">
       <h1>Shorts</h1>
-      <p class="meta">Shorts detection is best effort: videos 2 minutes or under, or tagged #shorts, or linked as /shorts/. RSS has no isShort field, so some real Shorts will be missed and some short horizontal clips may show up. Shorts you have already watched are hidden here, but not on the main feed or channel pages.</p>
+      <p class="meta">Shorts detection is best effort: videos 3 minutes or under, or tagged #shorts, or linked as /shorts/. RSS has no isShort field, so some real Shorts will be missed and some short horizontal clips may show up. Shorts you have already watched are hidden here, but not on the main feed or channel pages.</p>
       <!-- Same clean pattern as the main feed (Update 53): Categories + Filters
            buttons with dropdown panels, counts on the buttons only. Category
            filter state lives in the URL (?genre=a,b&subs=...) so a filtered
-           /shorts view can be shared/linked (Update 40). No length filter
-           on /shorts — if one is ever added it must use the same
-           multi-select chips + URL state as the main feed (Update 51).
+           /shorts view can be shared/linked (Update 40). Max-length filter
+           (Update 112 follow-up, Justin 2026-12-08): single-select chips —
+           Any / up to 1 min / up to 2 min / up to 3 min — backed by
+           ?maxLength=60|120|180 on /api/shorts and persisted in the URL
+           the same way. It is a cap, not multi-select ranges like the
+           main feed's length filter: a capped view shows only Shorts
+           whose duration is known and at or under the cap.
            The Categories panel is multi-select (Update 74): pick several
            categories at once, with search + Clear. -->
       <div class="toolbar-wrap">
@@ -499,6 +503,16 @@
           <div class="panel-section">
             <h3>Subscribers</h3>
             <div id="shortsSubsList" class="panel-list panel-checks"></div>
+          </div>
+          <div class="panel-section">
+            <h3>Max length</h3>
+            <span class="length-chips" role="group" aria-label="Shorts max length: pick one">
+              <button type="button" class="chip shorts-maxlength-chip active" data-maxlength="">Any length</button>
+              <button type="button" class="chip shorts-maxlength-chip" data-maxlength="60">Up to 1 min</button>
+              <button type="button" class="chip shorts-maxlength-chip" data-maxlength="120">Up to 2 min</button>
+              <button type="button" class="chip shorts-maxlength-chip" data-maxlength="180">Up to 3 min</button>
+            </span>
+            <p class="meta">Only Shorts with a known duration at or under the cap are shown. Shorts whose duration is still unknown appear under Any length only.</p>
           </div>
           <div class="panel-section">
             <h3>Graduated</h3>
@@ -606,8 +620,8 @@
           <h3>Length</h3>
           <span class="length-wrap" title="Video length: pick one or more ranges. Videos with unknown duration are hidden when a length is selected. Picking all ranges shows everything.">
             <span id="lengthChips" class="length-chips" role="group" aria-label="Video length: pick one or more ranges">
-              <button type="button" class="chip length-chip" data-range="0-120">Under 2 min</button>
-              <button type="button" class="chip length-chip" data-range="120-300">2 to 5 min</button>
+              <button type="button" class="chip length-chip" data-range="0-180">Under 3 min</button>
+              <button type="button" class="chip length-chip" data-range="180-300">3 to 5 min</button>
               <button type="button" class="chip length-chip" data-range="300-600">5 to 10 min</button>
               <button type="button" class="chip length-chip" data-range="600-1200">10 to 20 min</button>
               <button type="button" class="chip length-chip" data-range="1200-">20 min or more</button>
@@ -620,7 +634,7 @@
         <div class="panel-section">
           <h3>Shorts</h3>
           <label class="panel-row"><input type="checkbox" id="showShortsChk"> <span>Show Shorts</span> <span class="meta">⚡</span></label>
-          <p class="meta">Off by default: the main feed shows long form videos only (over 2 minutes). Tick this to include Shorts here too, or use the separate <a href="/shorts">Shorts</a> page, which always shows them. Picking the "Under 2 min" length range also brings Shorts back automatically, since that range means short videos.</p>
+          <p class="meta">Off by default: the main feed shows long form videos only (over 3 minutes). Tick this to include Shorts here too, or use the separate <a href="/shorts">Shorts</a> page, which always shows them. Picking the "Under 3 min" length range also brings Shorts back automatically, since that range means short videos.</p>
         </div>
         <div class="panel-section">
           <h3>Graduated</h3>

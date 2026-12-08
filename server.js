@@ -38,7 +38,7 @@ const fs = require('fs');
 const path = require('path');
 const Parser = require('rss-parser');
 const store = require('./store'); // Postgres persistence (Update 26) + local-file fallback
-const { sleep, videoIdFromLink, thumbFor, cleanDescription, parseISO8601Duration, rawDescFor, isShortVideo, detectVideoLanguage, isEnglishVideo } = require('./util');
+const { sleep, videoIdFromLink, thumbFor, cleanDescription, parseISO8601Duration, rawDescFor, isShortVideo, detectVideoLanguage, isEnglishVideo, SHORTS_MAX_SECONDS } = require('./util');
 const { classifyVideo } = require('./video-classify'); // Video-level categories (Update 107)
 const VIDEO_VOCAB = require('./video-vocab.json'); // lane -> parent map, for parent-token expansion
 
@@ -161,6 +161,10 @@ const AVATARS_FILE = process.env.AVATARS_FILE || path.join(__dirname, 'avatars.j
 let channelAvatars = new Map(); // channel_id -> avatar URL (yt3.ggpht.com)
 const FALLBACK_MAX_PER_POLL = parseInt(process.env.DURATION_FALLBACK_MAX_PER_POLL || '30', 10);
 const FALLBACK_STAGGER_MS = 2000;
+// Update 112 (Shorts-leak fix): how often the startup/manual full poll
+// kicks the duration sweeper mid-poll (every N channels). Overridable
+// for tests (MID_POLL_SWEEP_EVERY=2 fires it after every 2 channels).
+const MID_POLL_SWEEP_EVERY = Math.max(1, parseInt(process.env.MID_POLL_SWEEP_EVERY || '500', 10) || 500);
 const VIEW_REFRESH_MS = 24 * 60 * 60 * 1000; // re-fetch cached view counts daily via the API (Update 71)
 const DURATION_FALLBACK_ENABLED = process.env.DURATION_FALLBACK_ENABLED !== '0';
 
@@ -520,7 +524,9 @@ function storeDuration(videoId, seconds, source) {
     // only fall back to isShortVideo() when isShort is undefined).
     // Bumping videosVersion on the flip keeps the version-keyed Shorts
     // / feed caches honest; it fires at most once per video.
-    if (seconds <= 120 && !v.isShort) { v.isShort = true; videosVersion++; }
+    // Update 112: the cutoff is SHORTS_MAX_SECONDS (180s), not a
+    // hardcoded 120 — a 2–3 min Short learned late must flip too.
+    if (seconds <= SHORTS_MAX_SECONDS && !v.isShort) { v.isShort = true; videosVersion++; }
   }
   return true;
 }
@@ -655,9 +661,10 @@ function attachCachedDurations() {
     if (!v || !d) continue;
     if (d.seconds && d.seconds > 0) {
       v.durationSeconds = d.seconds; v.durationSource = d.source;
-      // Update 111: a cached duration <= 120s qualifies the video as a
-      // Short — keep the stamped flag current (see storeDuration).
-      if (d.seconds <= 120 && !v.isShort) { v.isShort = true; videosVersion++; }
+      // Update 111: a cached duration <= SHORTS_MAX_SECONDS qualifies
+      // the video as a Short — keep the stamped flag current (see
+      // storeDuration). Update 112: 180s, not a hardcoded 120.
+      if (d.seconds <= SHORTS_MAX_SECONDS && !v.isShort) { v.isShort = true; videosVersion++; }
     }
     if (d.views != null && d.views >= 0) { v.viewCount = d.views; v.viewCountSource = d.viewsSource; }
     if (d.language === 'en' || d.language === 'non-en') { v.language = d.language; v.languageSource = d.languageSource || 'api'; }
@@ -945,6 +952,7 @@ async function pollAll(reason) {
   console.log(`[poll] starting full poll (${reason}), ${channels.length} channels, staggered ${STAGGER_MS}ms`);
   let ok = 0;
   let skipped = 0;
+  let fetchedCount = 0; // Update 112: mid-poll duration sweeps (below)
   try {
     for (const ch of channels) {
       // 6-hour cooldown: a channel that just had a new video found skips
@@ -953,6 +961,22 @@ async function pollAll(reason) {
       if (Date.now() < until) { skipped++; continue; }
       const r = await fetchChannel(ch);
       if (r.ok) ok++;
+      // Update 112 (Shorts-leak fix): durations used to be learned
+      // ONLY after the whole poll finished (~57 min), so a Short whose
+      // duration was still unknown looked like an ordinary video and
+      // slipped into the main feed for the first hour after a deploy.
+      // Kick the sweeper mid-poll, every 500 channels — fire-and-
+      // forget, never awaited, so the poll's 1/sec stagger is untouched
+      // and the durationsRunning guard serialises overlapping runs.
+      // Each run fetches ONLY videos still missing durations (newest
+      // first, so feed-served videos are covered early), so the total
+      // YouTube API quota is the same as one end-of-poll sweep spread
+      // out (~720 videos.list units for the full live set, 1 unit per
+      // 50-video call, against the 10,000/day free quota). The
+      // end-of-poll fetchDurations('startup') still runs afterwards
+      // and picks up whatever is left.
+      fetchedCount++;
+      if (fetchedCount % MID_POLL_SWEEP_EVERY === 0) fetchDurations('mid-poll').catch((e) => console.warn('[duration]', e.message));
       await sleep(STAGGER_MS);
     }
     lastPollAt = new Date().toISOString();
@@ -1253,11 +1277,13 @@ function sortedVideos() {
 // text search, no genre/subs/length/graduated/newAfter/sort filter,
 // and Shorts not opted in. Every filtered view keeps its own
 // per-request filtering below, unchanged, so no filter semantics move.
+// Update 112: kids videos are out of the plain main feed too (same
+// four-filter shape) — kids content lives behind the Kids button.
 let defaultFeedCache = null;
 let defaultFeedCacheVersion = -1;
 function defaultFeedList() {
   if (defaultFeedCache && defaultFeedCacheVersion === videosVersion) return defaultFeedCache;
-  const list = sortedVideos().filter((v) => !isVideoAdult(v) && isVideoEnglish(v) && !isVideoShort(v));
+  const list = sortedVideos().filter((v) => !isVideoAdult(v) && isVideoEnglish(v) && !isVideoShort(v) && !isVideoKids(v));
   defaultFeedCache = list;
   defaultFeedCacheVersion = videosVersion;
   return list;
@@ -1320,7 +1346,7 @@ function feedIsWarm() {
 // Length-range matcher (Update 51, server side — same [min, max)
 // semantics as the client: OR within length, unknown duration never
 // matches when any range is selected, no ranges = no filtering).
-const LENGTH_RANGES_SERVER = ['0-120', '120-300', '300-600', '600-1200', '1200-', '1800-'];
+const LENGTH_RANGES_SERVER = ['0-180', '180-300', '300-600', '600-1200', '1200-', '1800-']; // Update 112: first bucket is the Shorts range (0–180s), so "Under 3 min" and the Shorts opt-in stay the same bucket
 function lengthMatchesServer(seconds, selected) {
   if (!selected || !selected.length) return true;
   // Update 82: selecting ALL ranges is "Any length" — see the client
@@ -1379,11 +1405,25 @@ const isAdultChannel = (c) => !!c && (c.adult === true || channelSubGenres(c).so
 // (12/12 true positives, 26/26 near-misses, 0 false positives) before
 // this ships.
 const isAdultVideo = (v) => !!v && (isAdultChannel(byId.get(v.channelId) || {}) || (v.videoGenres || []).some((g) => ADULT_SUB_GENRES.has(g)));
+// Kids (Update 112, Justin 2026-12-08 — kids out of the main feed):
+// a video is kids when its classified lane is a kids lane OR its
+// channel is a kids-lane channel — the channel half is load-bearing:
+// MrsMorrisReads (storytelling-kids) had only 9 of 16 live videos in
+// kids lanes; the other 7 classify into travel-vlog, stand-up-comedy,
+// sports-general and the like, so a lane-only rule would have left
+// them in the main feed. Same shape as the adult rule above (channel
+// OR video lane). The canonical lane list is VIDEO_VOCAB.kidsLanes —
+// the same source video-classify.js uses for its KIDS set, so the two
+// can never drift apart.
+const KIDS_LANES_SET = new Set(VIDEO_VOCAB.kidsLanes || []);
+const isKidsChannel = (c) => !!c && channelSubGenres(c).some((g) => KIDS_LANES_SET.has(g));
+const isKidsVideo = (v, ch) => !!v && ((v.videoGenres || []).some((g) => KIDS_LANES_SET.has(g)) || isKidsChannel(ch || byId.get(v.channelId) || {}));
 // ---------- Update 111 stamped per-video flags (audit items 6 + 9 + 11 + 23) ----------
 // stampVideoDerived runs ONCE per video at ingest (fetchChannel) and at
 // Postgres restore. Request paths then read cheap booleans/numbers
 // instead of re-deriving them per video per request:
 //   isAdult (boolean) — adult-channel or adult-lane video
+//   isKids (boolean) — kids-channel or kids-lane video (Update 112)
 //   graduatedFlag (0/1) — numeric, so sortedVideos() sorts on numbers
 //   _haystack — lowercased title + description + channel, for /api/search
 //   _qHaystack — lowercased title + channel, for /api/videos ?q=
@@ -1394,6 +1434,7 @@ function stampVideoDerived(v, ch) {
   if (!v) return v;
   const channel = ch || byId.get(v.channelId) || {};
   v.isAdult = isAdultVideo(v);
+  v.isKids = isKidsVideo(v, channel);
   v.graduatedFlag = isGraduated(channel) ? 1 : 0;
   v._haystack = `${v.title || ''} ${(v.description || '')} ${v.channelName || ''}`.toLowerCase();
   v._qHaystack = `${v.title || ''} ${v.channelName || ''}`.toLowerCase();
@@ -1408,6 +1449,7 @@ function stampVideoDerived(v, ch) {
 function isVideoAdult(v) { return v && v.isAdult === undefined ? isAdultVideo(v) : !!(v && v.isAdult); }
 function isVideoEnglish(v) { return isEnglishVideo(v); } // util memoises onto v.language on first use
 function isVideoShort(v) { return !v ? false : v.isShort === true || (v.isShort === undefined && isShortVideo(v)); }
+function isVideoKids(v) { return v && v.isKids === undefined ? isKidsVideo(v) : !!(v && v.isKids); }
 // Channel haystacks (audit item 11): lowercased channel search text,
 // precomputed ONCE per channels.json load — /api/search used to
 // re-join + re-lowercase every channel on every search.
@@ -1443,6 +1485,17 @@ function expandGenreSet(set) {
   }
   return out;
 }
+// Update 112: does this request explicitly select kids lanes? The
+// expanded genre set is checked (parents expanded to their lanes),
+// so Kids mode (all 28 lanes), a single kids lane, or a kids parent
+// token all count as an explicit kids selection — and a kids video
+// stays in the feed for those requests.
+function requestSelectsKids(genre, genres) {
+  const sets = [];
+  if (genre) sets.push(expandGenreSet(new Set([genre])));
+  if (genres) sets.push(expandGenreSet(new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean))));
+  return sets.some((s) => [...s].some((g) => KIDS_LANES_SET.has(g)));
+}
 const videoMatchesGenreSet = (v, set) => {
   if (!set || !set.size) return true;
   if ((v.videoGenres || []).some((g) => set.has(g))) return true;
@@ -1476,6 +1529,7 @@ const videoMatchesGenre = (v, genre) => videoMatchesGenreSet(v, expandGenreSet(n
 let filteredFeedCache = { key: '', version: -1, list: null }; // last filtered list, keyed by filter set + videosVersion
 function filterVideosOnce(opts) {
   const { genre, genres, q, maxSubs, subs, lengthRanges, graduated, channel, wantsShorts, newAfter } = opts;
+  const kidsSelected = opts.kidsSelected !== undefined ? opts.kidsSelected : requestSelectsKids(genre, genres);
   const singleGenreSet = genre ? expandGenreSet(new Set([genre])) : null;
   const genreSet = genres ? expandGenreSet(new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean))) : null;
   const caps = [];
@@ -1495,8 +1549,13 @@ function filterVideosOnce(opts) {
     // text searches.
     if (!channel && !q && !isVideoEnglish(v)) continue;
     // Shorts: excluded from the plain main feed unless opted in
-    // (?shorts=1 or the 0-120 length range).
+    // (?shorts=1 or the 0-180 length range).
     if (!channel && !q && !wantsShorts && isVideoShort(v)) continue;
+    // Kids (Update 112): excluded from the plain main feed unless the
+    // visitor explicitly selected kids lanes (Kids mode / ?genres=...).
+    // Same carve-outs as Shorts: channel pages and text searches keep
+    // kids videos, and a kids-lane genre selection keeps them too.
+    if (!channel && !q && !kidsSelected && isVideoKids(v)) continue;
     if (singleGenreSet && !videoMatchesGenreSet(v, singleGenreSet)) continue;
     if (genreSet && genreSet.size && !videoMatchesGenreSet(v, genreSet)) continue;
     if (channel && v.channelId !== channel) continue;
@@ -1518,30 +1577,43 @@ app.get('/api/videos', limitVideos, (req, res) => {
   //  ?genre= single sub-genre or broad genre (matches sub_genre too)
   //  ?genres=a,b multi sub-genres (OR)
   //  ?maxSubs= single cap | ?subs=a,b multi caps (highest cap wins)
-  //  ?length=0-120,120-300,... multi ranges (OR within length)
+  //  ?length=0-180,180-300,... multi ranges (OR within length)
   //  ?graduated=1 graduated videos only (default: all, graduated last)
   //  ?channel= one channel's videos | ?q= title/channel text search
   //  ?sort=top Top Rated (Wilson-smoothed, >= MIN_VOTES_TO_SHOW votes)
   //  ?shorts=1 include Shorts (main feed only — see below)
   //  Shorts on the MAIN feed (Update 69b, clarified): EXCLUDED by
-  //  default — the homepage shows ONLY videos longer than 2 minutes
+  //  default — the homepage shows ONLY videos longer than 3 minutes
   //  unless the visitor opts in, in either of two ways: ?shorts=1
   //  (the "Show Shorts" toggle in the Filters panel) OR selecting the
-  //  "Under 2 min" length range (?length= includes 0-120 — picking
+  //  "Under 3 min" length range (?length= includes 0-180 — picking
   //  that range obviously means the visitor wants short videos, so
   //  it opts Shorts back in too). The
   //  exclusion applies ONLY to the plain main-feed listing — NOT to a
   //  channel page (?channel=, which must still show that channel's
   //  Shorts) and NOT to a text search (?q=). Detection is the existing
-  //  best-effort rule: the stored isShort flag (duration <=120s at
+  //  best-effort rule: the stored isShort flag (duration <=180s at
   //  ingest, #shorts, or /shorts/ link) OR isShortVideo() re-checked
   //  against the video as it stands now (so a duration learned later
   //  can newly qualify a video as a Short). /shorts and /api/shorts
   //  are untouched — they still list Shorts.
+  //  Kids on the MAIN feed (Update 112, Justin 2026-12-08): EXCLUDED
+  //  by default, same shape as Shorts above — the homepage shows NO
+  //  kids videos unless the visitor explicitly selects kids lanes
+  //  (Kids mode sends all 28 kids lanes as ?genres=, or a single kids
+  //  lane / kids parent token). The exclusion applies ONLY to the
+  //  plain main-feed listing — NOT to a channel page (?channel=) and
+  //  NOT to a text search (?q=). A video counts as kids when its
+  //  classified lane is a kids lane OR its channel is a kids-lane
+  //  channel (see isKidsVideo). /api/shorts is untouched.
   apiCacheHeaders(res); // Update 111 (audit item 15): private, max-age=30
   const { genre, genres, q, maxSubs, subs, length, graduated, channel, sort } = req.query;
   const lengthRanges = String(req.query.length || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const wantsShorts = String(req.query.shorts) === '1' || lengthRanges.includes('0-120');
+  const wantsShorts = String(req.query.shorts) === '1' || lengthRanges.includes('0-180');
+  // Update 112: explicit kids selection (Kids mode / kids lane / kids
+  // parent token). Computed once here so the filtered-feed cache key
+  // below can distinguish kids-in from kids-out states.
+  const kidsSelected = requestSelectsKids(genre, genres);
   // Update 110: the plain homepage load (no channel/search/genre/
   // subs/length/graduated/newAfter/sort, Shorts not opted in) takes the
   // cached default feed list instead of re-running the adult +
@@ -1556,15 +1628,18 @@ app.get('/api/videos', limitVideos, (req, res) => {
   if (plainMainFeed && !wantsShorts) {
     list = defaultFeedList();
   } else if (!req.query.newAfter) {
-    const cacheKey = JSON.stringify({ genre: genre || null, genres: genres || null, q: q || null, maxSubs: maxSubs || null, subs: subs || null, length: length || null, graduated: graduated || null, channel: channel || null, sort: sort || null, shorts: req.query.shorts || null });
+    // Update 112: the cache key carries kidsSelected explicitly, so a
+    // kids-in request (Kids mode) and a kids-out request (plain feed)
+    // can never share a cached list even if their other params match.
+    const cacheKey = JSON.stringify({ genre: genre || null, genres: genres || null, q: q || null, maxSubs: maxSubs || null, subs: subs || null, length: length || null, graduated: graduated || null, channel: channel || null, sort: sort || null, shorts: req.query.shorts || null, kids: kidsSelected });
     if (filteredFeedCache.key === cacheKey && filteredFeedCache.version === videosVersion && filteredFeedCache.list) {
       list = filteredFeedCache.list;
     } else {
-      list = filterVideosOnce({ genre, genres, q, maxSubs, subs, lengthRanges, graduated, channel, wantsShorts });
+      list = filterVideosOnce({ genre, genres, q, maxSubs, subs, lengthRanges, graduated, channel, wantsShorts, kidsSelected });
       filteredFeedCache = { key: cacheKey, version: videosVersion, list };
     }
   } else {
-    list = filterVideosOnce({ genre, genres, q, maxSubs, subs, lengthRanges, graduated, channel, wantsShorts, newAfter: String(req.query.newAfter) });
+    list = filterVideosOnce({ genre, genres, q, maxSubs, subs, lengthRanges, graduated, channel, wantsShorts, kidsSelected, newAfter: String(req.query.newAfter) });
   }
   if (sort === 'top') {
     const order = new Map(
@@ -1801,7 +1876,7 @@ app.post('/api/ratings/vote', async (req, res) => {
 //    their subcategories client-side; here a channel matches when the
 //    token is any of its lanes (channelSubGenres) or one of its genres)
 //  ?subs=a,b / ?maxSubs= — subscriber cap (highest wins)
-//  ?length=0-120,120-300,... — video length ranges (videos with unknown
+//  ?length=0-180,180-300,... — video length ranges (videos with unknown
 //    duration are hidden when a length is selected; channels have no
 //    length, so this filters videos only)
 //  ?type=both|channels|videos — which sections to return (default both)
@@ -1907,7 +1982,7 @@ app.get('/api/durations', (req, res) => {
 });
 
 // GET /api/shorts — newest Shorts first (Update 36 + 38 + 39 + 40).
-// Detection is best-effort: duration <= 120s, #shorts tag, or /shorts/
+// Detection is best-effort: duration <= 180s, #shorts tag, or /shorts/
 // link (util.isShortVideo). RSS has no isShort field — some true Shorts
 // are missed, some short horizontal clips appear.
 // Seen Shorts are EXCLUDED by default — ONLY here, never from /api/videos,
@@ -1918,6 +1993,10 @@ app.get('/api/durations', (req, res) => {
 // ?genres=a,b matches MULTIPLE sub-genres at once (OR, same as
 // /api/videos) — the client sends this when more than one genre is
 // picked, so pagination counts only matching Shorts.
+// ?maxLength=60|120|180 (Update 112 follow-up, Justin 2026-12-08):
+// cap the Shorts by known duration — a Short counts only when its
+// durationSeconds is known AND <= the cap. Unknown-duration Shorts
+// are shown only with no cap (Any). Any other value is ignored (Any).
 // ---------- Update 111: Shorts base list + seen cache (audit item 14) ----------
 // shortsBaseList: the isShort-qualified list, built ONCE per
 // videosVersion (was re-scanned from sortedVideos() on every request).
@@ -1958,6 +2037,13 @@ app.get('/api/shorts', limitShorts, async (req, res) => {
   const genreSet = genres ? expandGenreSet(new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean))) : null;
   const cap = maxSubs ? Number(maxSubs) : null;
   const graduatedOnly = String(graduated) === '1';
+  // Update 112 follow-up (Justin 2026-12-08): max-length cap. Only
+  // 60/120/180 are valid; anything else (including a missing value)
+  // means Any — no cap. A cap admits only Shorts whose duration is
+  // KNOWN and <= the cap; unknown-duration Shorts are excluded under
+  // a cap (they show under Any) so a cap never silently mixes in
+  // videos of unknown length.
+  const maxLengthCap = [60, 120, 180].includes(Number(req.query.maxLength)) ? Number(req.query.maxLength) : null;
   const filtered = [];
   for (const v of shortsBaseList()) {
     // Graduated Shorts (2026-12-04, Justin): EXCLUDED by default — only
@@ -1976,6 +2062,7 @@ app.get('/api/shorts', limitShorts, async (req, res) => {
     if (genreSet && genreSet.size && !videoMatchesGenreSet(v, genreSet)) continue;
     if (channel && v.channelId !== channel) continue;
     if (cap !== null && !(typeof v.subscribers === 'number' && v.subscribers <= cap)) continue;
+    if (maxLengthCap !== null && !(typeof v.durationSeconds === 'number' && v.durationSeconds > 0 && v.durationSeconds <= maxLengthCap)) continue;
     filtered.push(v);
   }
   const totalAll = filtered.length;
@@ -1994,7 +2081,7 @@ app.get('/api/shorts', limitShorts, async (req, res) => {
   const limit = Math.min(Math.max(parseInt(req.query.limit || '50', 10) || 50, 1), 100);
   const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
   const page = visible.slice(offset, offset + limit);
-  res.json({ videos: page.map(stripInternal), total: visible.length, totalAll, seenCount, offset, limit, hasMore: offset + page.length < visible.length, lastPollAt, channels: channels.length, detection: 'best-effort: duration <= 120s, #shorts tag, or /shorts/ link' });
+  res.json({ videos: page.map(stripInternal), total: visible.length, totalAll, seenCount, offset, limit, hasMore: offset + page.length < visible.length, lastPollAt, channels: channels.length, detection: 'best-effort: duration <= 180s, #shorts tag, or /shorts/ link' });
 });
 
 // ---------- Seen Shorts (Update 38) ----------

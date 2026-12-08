@@ -87,11 +87,11 @@ function formatDuration(sec) {
 }
 
 // Shorts detection (Update 36) — BEST-EFFORT. RSS has no isShort field, so
-// this is a heuristic: duration <= 120s, or #shorts in title/description,
+// this is a heuristic: duration <= 180s, or #shorts in title/description,
 // or a /shorts/ link. Some true Shorts will be missed (duration unknown
-// and untagged) and some short horizontal clips <= 2 min may appear.
+// and untagged) and some short horizontal clips <= 3 min may appear.
 // SHORTS_MAX_SECONDS is the single tuning knob for the duration cutoff.
-const SHORTS_MAX_SECONDS = 120; // 2 minutes
+const SHORTS_MAX_SECONDS = 180; // 3 minutes — YouTube has allowed Shorts up to 3 minutes since Oct 2024 (Update 112, Justin 2026-12-08; was 120s)
 function rawDescFor(item) {
   const g = item.mediaGroup || {};
   const d = g['media:description'];

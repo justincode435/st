@@ -281,9 +281,17 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 .btn-primary:hover{background:#c00f0a}
 .btn-secondary{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px 18px;font:inherit;font-weight:700;cursor:pointer}
 .honeypot{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
-/* In-feed ad card (Updates 33-35) — exact same size as a video card, labelled "Ad". */
-.ad-card{cursor:default}
-.ad-card .ad-thumb{aspect-ratio:16/9;background:var(--chip);border-bottom:1px dashed var(--muted);display:flex;align-items:center;justify-content:center;color:var(--muted)}
+/* In-feed ad card (Updates 33-35) — labelled "Ad". Update 112: it used
+   to be a regular grid card, the exact same size as a video card, so it
+   consumed a card cell and shifted every card after it by one — with
+   30 cards that left the last row 3 instead of 4 (Justin's report,
+   live site 2026-12-08). It now spans the full row instead, so video
+   rows pack cleanly and the ad sits on its own full-width row (same in
+   search / channel grids, which share the .ad-card class). The thumb
+   drops its 16/9 ratio here — at full width that would be a ~675px
+   tall block — and becomes a short banner strip instead. */
+.ad-card{grid-column:1 / -1;cursor:default}
+.ad-card .ad-thumb{aspect-ratio:auto;min-height:90px;background:var(--chip);border-bottom:1px dashed var(--muted);display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .ad-label{display:inline-block;border:1px solid var(--muted);border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
 /* /shorts vertical player (Updates 36-37, enlarged Update 69) —
    near-full-viewport 9:16, scroll-snap. The feed is now almost as tall
