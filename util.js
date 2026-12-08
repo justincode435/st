@@ -149,11 +149,24 @@ function detectVideoLanguage(title, description) {
 // Feed predicate: true when the video may appear in the feed. A video
 // with no language recorded yet (ingested before Update 106, or loaded
 // from Postgres before its next poll) is treated as English.
+// Update 110 (2026-12-08, feed-speed fix): MEMOISE the heuristic.
+// detectVideoLanguage scans the full description against ~40 markers,
+// and isEnglishVideo used to run it on every video on EVERY /api/videos
+// request — ~1.4s per request over 36k videos. Now the result is
+// stamped onto the video object the first time it is computed, so
+// later requests short-circuit on v.language === 'en' / 'non-en'
+// exactly like videos stamped at ingest. The stamp is in-memory only
+// (Postgres has no language column — see store.js persistVideos /
+// loadVideos), so the boot restore loop in server.js stamps it too;
+// this memoise covers any video that reaches the cache unstamped.
 function isEnglishVideo(v) {
   if (!v) return true;
   if (v.language === 'non-en') return false;
   if (v.language === 'en') return true;
-  return detectVideoLanguage(v.title, v.description) === 'en';
+  const lang = detectVideoLanguage(v.title, v.description);
+  v.language = lang;
+  v.languageSource = v.languageSource || 'heuristic';
+  return lang === 'en';
 }
 
 module.exports = { sleep, videoIdFromLink, thumbFor, cleanDescription, descFor, parseISO8601Duration, formatDuration, SHORTS_MAX_SECONDS, rawDescFor, isShortVideo, detectVideoLanguage, isEnglishVideo };

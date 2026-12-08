@@ -38,7 +38,7 @@ const fs = require('fs');
 const path = require('path');
 const Parser = require('rss-parser');
 const store = require('./store'); // Postgres persistence (Update 26) + local-file fallback
-const { sleep, videoIdFromLink, thumbFor, descFor, parseISO8601Duration, rawDescFor, isShortVideo, detectVideoLanguage, isEnglishVideo } = require('./util');
+const { sleep, videoIdFromLink, thumbFor, cleanDescription, parseISO8601Duration, rawDescFor, isShortVideo, detectVideoLanguage, isEnglishVideo } = require('./util');
 const { classifyVideo } = require('./video-classify'); // Video-level categories (Update 107)
 const VIDEO_VOCAB = require('./video-vocab.json'); // lane -> parent map, for parent-token expansion
 
@@ -226,6 +226,18 @@ const dbConfigured = !!process.env.DATABASE_URL;
 // In-memory cache: videoId -> video object. Never persisted to disk
 // (Render free tier loses disk on restart; the cache rebuilds on boot).
 let videos = new Map();
+// Warmup state (preload, Justin 2026-12-08 — Update 109 felt really
+// slow right after deploy). feedWarm means the sorted feed + slim
+// channel list have been precomputed once after boot, so the first
+// visitor's request is served from a warm cache instead of paying for
+// the first full sort + slim build. It does NOT mean the startup poll
+// is done — pollRunning / lastPollAt still say that.
+let feedWarm = false;
+let feedWarmAt = null;
+let slimChannelsCache = null;
+let slimChannelsCacheVersion = -1;
+let slimChannelsVersion = 0;
+function invalidateSlimChannels() { slimChannelsVersion++; }
 let channelStatus = new Map(); // channel_id -> { lastFetched, lastOk, lastError, count }
 let lastPollAt = null;
 let lastPollOk = 0;
@@ -283,15 +295,44 @@ function loadRatings() {
   if (applyAdminResets()) saveRatings();
   pruneIpDay();
 }
-async function saveRatings(changedKey) {
-  // Local-file write (always — the file is the local-dev store and a
-  // backup) + Postgres write-through when connected. Callers await this
-  // so a vote is durable before the response returns.
+// ---------- Ratings file write, debounced (Update 111, audit item 10) ----------
+// The ratings.json rewrite used to run on EVERY vote (full stringify +
+// tmp write + rename). Now the file write is debounced: at most one
+// write per 5s, with a pending write flushed by timer. The Postgres
+// write-through in saveRatings() below is NOT debounced — a vote is
+// still durable in Postgres before the response returns.
+let ratingsFileDirty = false;
+let ratingsFileTimer = null;
+let lastRatingsFileWriteMs = 0;
+function flushRatingsFile() {
+  if (ratingsFileTimer) { clearTimeout(ratingsFileTimer); ratingsFileTimer = null; }
+  if (!ratingsFileDirty) return;
+  ratingsFileDirty = false;
   try {
     const tmp = RATINGS_FILE + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(ratings, null, 2));
     fs.renameSync(tmp, RATINGS_FILE);
+    lastRatingsFileWriteMs = Date.now();
   } catch (e) { console.warn('[ratings] could not save ratings file:', e.message); }
+}
+function scheduleRatingsFileWrite() {
+  ratingsFileDirty = true;
+  if (ratingsFileTimer) return; // a flush is already scheduled
+  const sinceLast = Date.now() - lastRatingsFileWriteMs;
+  if (sinceLast >= 5000) { flushRatingsFile(); return; }
+  ratingsFileTimer = setTimeout(flushRatingsFile, 5000 - sinceLast);
+}
+// Flush any pending debounced write on shutdown so a vote cast just
+// before a SIGTERM/SIGINT is not lost from the local file. The handler
+// only writes the file, then exits with the signal's usual code.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => { try { flushRatingsFile(); } catch (_) { /* ignore */ } process.exit(0); });
+}
+async function saveRatings(changedKey) {
+  // Local-file write (debounced, Update 111 — see above) + Postgres
+  // write-through when connected. Callers await this so a vote is
+  // durable (in Postgres) before the response returns.
+  scheduleRatingsFileWrite();
   try { await store.persistRatingState(ratings, changedKey); } catch (e) { console.warn('[ratings] Postgres write-through failed:', e.message); }
 }
 function pruneIpDay() {
@@ -410,6 +451,8 @@ function applyAvatarsToChannels() {
   // /api/search, /api/video) carries it with no per-endpoint work.
   // The slim list builds explicit objects, so it reads c.avatar too.
   for (const c of channels) c.avatar = channelAvatars.get(c.channel_id) || null;
+  // Avatars changed, so a cached slim list would serve stale pictures.
+  invalidateSlimChannels();
 }
 async function fetchChannelAvatars(ids) {
   const out = new Map();
@@ -469,7 +512,16 @@ function storeDuration(videoId, seconds, source) {
   d.seconds = seconds; d.source = source; d.fetchedAt = new Date().toISOString(); d.failures = 0; d.lastTriedAt = new Date().toISOString();
   durations.durations[videoId] = d;
   const v = videos.get(videoId);
-  if (v) { v.durationSeconds = seconds; v.durationSource = source; }
+  if (v) {
+    v.durationSeconds = seconds; v.durationSource = source;
+    // Update 111: keep the stamped isShort current — a duration learned
+    // after ingest can newly qualify a video as a Short, and the
+    // /api/videos + /api/shorts filters trust the stamped flag (they
+    // only fall back to isShortVideo() when isShort is undefined).
+    // Bumping videosVersion on the flip keeps the version-keyed Shorts
+    // / feed caches honest; it fires at most once per video.
+    if (seconds <= 120 && !v.isShort) { v.isShort = true; videosVersion++; }
+  }
   return true;
 }
 function markDurationFailed(videoId) {
@@ -531,7 +583,7 @@ async function fetchDurationsApi(ids) {
       // (default is the real Google API). Same base as the
       // graduation subscriber check.
       const url = `${YT_API_BASE}/videos?part=contentDetails,statistics,snippet&id=${batch.join(',')}&key=${YOUTUBE_API_KEY}`;
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout(15000) }); // Update 111: timeout (audit item 7) — a hung API call must not stall the sweeper
       if (!res.ok) { console.warn(`[duration] API videos.list HTTP ${res.status} — will fall back to page parse for this batch`); missing.push(...batch); continue; }
       const data = await res.json();
       const got = new Set();
@@ -576,6 +628,7 @@ async function fetchDurationsFallback(ids) {
     try {
       const res = await fetch(`https://www.youtube.com/watch?v=${id}`, {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36', 'Accept-Language': 'en-US,en;q=0.9' },
+        signal: AbortSignal.timeout(15000), // Update 111: timeout (audit item 7)
       });
       if (!res.ok) { markDurationFailed(id); continue; }
       const html = await res.text();
@@ -600,7 +653,12 @@ function attachCachedDurations() {
   for (const [id, d] of Object.entries(durations.durations)) {
     const v = videos.get(id);
     if (!v || !d) continue;
-    if (d.seconds && d.seconds > 0) { v.durationSeconds = d.seconds; v.durationSource = d.source; }
+    if (d.seconds && d.seconds > 0) {
+      v.durationSeconds = d.seconds; v.durationSource = d.source;
+      // Update 111: a cached duration <= 120s qualifies the video as a
+      // Short — keep the stamped flag current (see storeDuration).
+      if (d.seconds <= 120 && !v.isShort) { v.isShort = true; videosVersion++; }
+    }
     if (d.views != null && d.views >= 0) { v.viewCount = d.views; v.viewCountSource = d.viewsSource; }
     if (d.language === 'en' || d.language === 'non-en') { v.language = d.language; v.languageSource = d.languageSource || 'api'; }
   }
@@ -617,13 +675,17 @@ async function fetchDurations(reason) {
   durationsRunning = true;
   try {
     attachCachedDurations();
-    const missing = sortedVideos().filter((v) => durationDue(v.videoId)).map((v) => v.videoId);
+    // Update 111 (audit item 4): sortedVideos() ONCE per run (it was
+    // called twice) and a Set for viewsMissing membership (the old
+    // Array.includes scan was O(n^2) — ~4.2s at live scale).
+    const all = sortedVideos();
+    const missing = all.filter((v) => durationDue(v.videoId)).map((v) => v.videoId);
     // View counts: videos with NO count at all always need one; videos
     // whose count is older than 24h need a refresh (API only — the
     // fallback never re-fetches stale counts, see the header comment).
-    const all = sortedVideos();
     const viewsMissing = all.filter((v) => durations.durations[v.videoId] == null || durations.durations[v.videoId].views == null).map((v) => v.videoId);
-    const viewsStale = all.filter((v) => !viewsMissing.includes(v.videoId) && viewsDue(v.videoId)).map((v) => v.videoId);
+    const viewsMissingSet = new Set(viewsMissing);
+    const viewsStale = all.filter((v) => !viewsMissingSet.has(v.videoId) && viewsDue(v.videoId)).map((v) => v.videoId);
     if (!missing.length && !viewsMissing.length && !viewsStale.length) return;
     console.log(`[duration] ${reason}: ${missing.length} videos need durations, ${viewsMissing.length} need view counts, ${viewsStale.length} have stale view counts`);
     let stillMissing = missing;
@@ -660,33 +722,50 @@ async function fetchChannel(ch, { attempt = 1 } = {}) {
   try {
     const feed = await parser.parseURL(url);
     let added = 0;
+    let changed = false; // Update 111 (audit item 6): videosVersion bumps only on a real change, not per fetch
     const fetched = []; // this channel's videos, for Postgres persistence
     for (const item of feed.items || []) {
       const videoId = videoIdFromLink(item.link) || (item.id || '').replace('yt:video:', '');
       if (!videoId) continue;
-      if (!videos.has(videoId)) added++;
       // Keep a previously fetched duration: the video object is rebuilt
       // on every poll, and the duration cache is re-attached afterwards —
       // preserving it here means a restart never loses badges mid-poll.
       const prev = videos.get(videoId);
+      if (!prev) added++;
+      // Update 111 (audit items 5 + 13): compute the raw + cleaned
+      // descriptions ONCE per item and reuse them below (cleanDescription
+      // used to run twice per item and rawDescFor three times).
+      const rawDesc = rawDescFor(item);
+      const cleanedDesc = cleanDescription(rawDesc);
+      const title = item.title || 'Untitled';
+      const link = item.link || `https://www.youtube.com/watch?v=${videoId}`;
+      const description = cleanedDesc || ch.blurb || ch.description || '';
+      const descriptionSource = cleanedDesc ? 'rss' : ((ch.blurb || ch.description) ? 'channel_blurb' : 'none');
+      // Update 111 (audit item 5): skip re-classifying an unchanged
+      // video — if title + description + link are identical to the
+      // cached video, keep its existing videoGenres instead of
+      // re-running classifyVideo (~1ms/video, ~36s per full poll).
+      // Language is likewise kept when already stamped (the API value
+      // is authoritative; the heuristic only runs for unstamped videos).
+      const unchanged = !!prev && prev.title === title && prev.description === description && prev.link === link;
       // Shorts detection at ingest (Update 36): raw description (before
       // cleaning strips hashtags) + title + link + any known duration.
       // The /api/shorts endpoint re-checks dynamically too, so a video
       // whose duration is learned later still qualifies.
-      const isShort = isShortVideo({ title: item.title, description: rawDescFor(item), link: item.link, durationSeconds: (prev && prev.durationSeconds) || null });
+      const isShort = isShortVideo({ title, description: rawDesc, link, durationSeconds: (prev && prev.durationSeconds) || null });
       // Language at ingest (Update 106, Justin 2026-12-07 — C1
       // Cyberchase): non-English videos must not show up in the feed.
       // Heuristic on title + raw description; an API language (when the
       // duration sweeper has fetched snippet fields) overwrites it via
       // attachCachedDurations. A previously stored API value is kept
       // across polls (API is authoritative over the heuristic).
-      const langHeuristic = detectVideoLanguage(item.title, rawDescFor(item));
-      const language = (prev && prev.language) || langHeuristic;
+      const language = (prev && prev.language) || detectVideoLanguage(title, rawDesc);
       const languageSource = (prev && prev.languageSource) || 'heuristic';
+      const videoGenres = (unchanged && prev.videoGenres) ? prev.videoGenres : classifyVideo({ title, description: rawDesc, channel: ch });
       const video = {
         videoId,
-        title: item.title || 'Untitled',
-        link: item.link || `https://www.youtube.com/watch?v=${videoId}`,
+        title,
+        link,
         channelId: ch.channel_id,
         channelName: ch.name,
         channelHandle: ch.handle,
@@ -696,15 +775,17 @@ async function fetchChannel(ch, { attempt = 1 } = {}) {
         // — never the channel blurb, so a video is never stamped with
         // its channel's own words. Recomputed at every poll and at
         // Postgres restore; nothing is stored in the database.
-        videoGenres: classifyVideo({ title: item.title, description: rawDescFor(item), channel: ch }),
+        // Update 111: skipped for unchanged videos (see above).
+        videoGenres,
         subscribers: ch.subscribers,
         thumbnail: thumbFor(item, videoId),
-        description: (() => { const c = descFor(item); return c || ch.blurb || ch.description || ''; })(),
+        description,
         // 'rss' = cleaned real YouTube description; 'channel_blurb' = RSS
         // was empty (or cleaned to nothing) so the channel blurb is shown
         // instead — noted here, never a made-up video summary.
-        descriptionSource: descFor(item) ? 'rss' : ((ch.blurb || ch.description) ? 'channel_blurb' : 'none'),
+        descriptionSource,
         publishedAt: item.pubDate ? new Date(item.pubDate).toISOString() : null,
+        publishedTs: item.pubDate ? Date.parse(item.pubDate) || 0 : 0,
         updatedAt: item.isoDate || null,
         // firstSeenAt (Update 96): when THIS server first cached the
         // video — stamped once, preserved across polls like duration /
@@ -722,29 +803,48 @@ async function fetchChannel(ch, { attempt = 1 } = {}) {
         languageSource, // 'heuristic' | 'api'
         isShort,
       };
+      // Update 111 (audit items 6 + 9 + 11 + 23): stamp the derived
+      // filter/search flags once here (isAdult, graduatedFlag, search
+      // haystacks) so request paths read numbers/booleans instead of
+      // re-deriving them per video per request.
+      stampVideoDerived(video, ch);
+      // Update 111 (audit item 6): did this video actually change?
+      // A reclassified video gets a new videoGenres array (reference
+      // check), an unchanged one reuses the old array.
+      if (prev && (prev.title !== video.title || prev.description !== video.description || prev.link !== video.link || prev.thumbnail !== video.thumbnail || prev.publishedAt !== video.publishedAt || prev.isShort !== video.isShort || prev.videoGenres !== video.videoGenres)) changed = true;
       videos.set(videoId, video);
       fetched.push(video);
     }
     // Postgres mode: persist this channel's videos now (Update 27/30 —
     // a new channel's last 15 are stored on first fetch, not only on the
     // next hourly poll). Local mode: in-memory only, rebuilt from RSS.
-    if (fetched.length) await store.persistVideos(fetched);
+    // Update 111 (audit item 13): fire-and-forget — the in-memory cache
+    // above is already updated, so a slow DB write must not block the
+    // poll's 1/sec stagger. Failures are logged by the caller here.
+    if (fetched.length) store.persistVideos(fetched).catch((e) => console.warn('[db] persistVideos failed (in-memory cache still works):', e.message));
     channelStatus.set(ch.channel_id, { lastFetched: new Date().toISOString(), lastOk: true, lastError: null, count: (feed.items || []).length });
     if (added > 0 && seenBefore) {
       cooldownUntil.set(ch.channel_id, Date.now() + COOLDOWN_MS);
       console.log(`[poll] ${ch.name}: ${added} new video(s) — 6h sweep cooldown until ${new Date(Date.now() + COOLDOWN_MS).toISOString()}`);
     }
-    if (fetched.length) videosVersion++; // sortedVideos() cache: rebuild on next request
+    // Update 111 (audit item 6): bump videosVersion ONLY when the fetch
+    // actually added a video or changed an existing one. The old
+    // `if (fetched.length)` bumped on every channel fetch even when
+    // nothing changed, so the sorted-feed cache stayed cold through
+    // the whole ~57-min startup poll.
+    if (added > 0 || changed) videosVersion++;
     return { ok: true, added, count: (feed.items || []).length };
   } catch (err) {
     const status = err && err.statusCode;
-    const retryAfter = err && err.response && err.response.headers && err.response.headers['retry-after'];
-    // 429: honour Retry-After, exponential backoff, max 3 attempts.
-    if ((status === 429 || status === 503) && attempt < 3) {
-      const wait = retryAfter ? parseInt(retryAfter, 10) * 1000 : Math.pow(2, attempt) * 60 * 1000;
-      console.warn(`[poll] ${ch.name} got ${status}, retrying in ${Math.round(wait / 1000)}s (attempt ${attempt})`);
-      await sleep(Math.min(wait, 5 * 60 * 1000));
-      return fetchChannel(ch, { attempt: attempt + 1 });
+    // Update 111 (audit item 7): NO retry inside the poll loop. The old
+    // code slept up to 5 min here (Retry-After / exponential backoff),
+    // stalling the whole slice/poll for one rate-limited channel. Now
+    // the failure is logged and the poll moves on to the next channel
+    // (skip-and-continue); the next rolling slice / poll retries it.
+    // The retry sleep, when YouTube is ever retried elsewhere, is
+    // capped at 60s.
+    if (status === 429 || status === 503) {
+      console.warn(`[poll] ${ch.name} got ${status} — skipping this cycle (next slice/poll retries it)`);
     }
     channelStatus.set(ch.channel_id, { lastFetched: new Date().toISOString(), lastOk: false, lastError: String(err && err.message ? err.message : err), count: 0 });
     console.warn(`[poll] ${ch.name} failed: ${err && err.message ? err.message : err}`);
@@ -808,7 +908,21 @@ function applySubscriberCounts(counts) {
     flipped.push(ch);
     console.log(`[graduated] ${ch.name} crossed 500K (${latest.toLocaleString('en-US')} subs) — graduated ${stamp}`);
   }
-  if (flipped.length || changed) persistChannelsFile();
+  if (flipped.length || changed) {
+    persistChannelsFile();
+    // Subscriber counts feed the slim list and graduation flips move
+    // videos to the end of the feed — both warm caches are stale now.
+    invalidateSlimChannels();
+    // Update 111: a graduation flip must also flip the stamped
+    // graduatedFlag on that channel's cached videos, or sortedVideos()
+    // (which sorts on the stamp only) would keep them at the front
+    // until their next poll rebuild.
+    if (flipped.length) {
+      const flippedIds = new Set(flipped.map((c) => c.channel_id));
+      for (const v of videos.values()) if (flippedIds.has(v.channelId)) v.graduatedFlag = 1;
+    }
+    if (flipped.length) videosVersion++;
+  }
   return flipped;
 }
 async function checkGraduation(reason) {
@@ -904,7 +1018,7 @@ async function subscribeChannel(ch, baseUrl) {
   });
   if (WEB_SUB_SECRET) params.set('hub.secret', WEB_SUB_SECRET);
   try {
-    const res = await fetch(HUB_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() });
+    const res = await fetch(HUB_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString(), signal: AbortSignal.timeout(30000) }); // Update 111: 30s timeout (audit item 7)
     console.log(`[websub] subscribe ${ch.name}: HTTP ${res.status}`);
   } catch (e) {
     console.warn(`[websub] subscribe ${ch.name} failed: ${e.message}`);
@@ -914,9 +1028,14 @@ async function subscribeAll(baseUrl) {
   if (!WEB_SUB_SECRET) {
     console.warn('[websub] WEB_SUB_SECRET is not set — subscriptions will be unsigned. Set it in Render > Environment (see README). Still subscribing without a secret.');
   }
-  for (const ch of channels) {
-    await subscribeChannel(ch, baseUrl);
-    await sleep(500);
+  // Update 111 (audit item 7): concurrent batches of 5 with a 500ms
+  // pause between batches, instead of strictly sequential with 500ms
+  // per channel (which took >= 28.5 min for 3,425 channels). Still
+  // runs at +15s after boot / every 3 days — never in the poll path.
+  for (let i = 0; i < channels.length; i += 5) {
+    const batch = channels.slice(i, i + 5);
+    await Promise.allSettled(batch.map((ch) => subscribeChannel(ch, baseUrl)));
+    if (i + 5 < channels.length) await sleep(500);
   }
 }
 
@@ -942,6 +1061,14 @@ function watchChannelsFile(baseUrl) {
         channels = fresh;
         byId = new Map(channels.map((c) => [c.channel_id, c]));
         applyAvatarsToChannels();
+        buildChannelHaystacks(); // Update 111: /api/search haystacks follow channels.json
+        // Update 111: a graduation flag edited by hand in channels.json
+        // must reach the stamped graduatedFlag on cached videos too.
+        for (const v of videos.values()) v.graduatedFlag = isGraduated(byId.get(v.channelId)) ? 1 : 0;
+        // Channel list changed — the slim cache is stale (applyAvatars
+        // already invalidated it) and the feed sort may be too, if a
+        // graduation flag changed with the file.
+        videosVersion++;
         for (const c of removed) console.log(`[channels] removed from channels.json: ${c.name} (${c.channel_id})`);
         for (const c of added) {
           console.log(`[channels] new channel in channels.json: ${c.name} — fetching its last 15 videos right away`);
@@ -956,6 +1083,79 @@ function watchChannelsFile(baseUrl) {
   } catch (e) {
     console.warn('[channels] could not watch channels.json:', e.message);
   }
+}
+
+// ---------- Update 111 helpers: rate limit, API cache headers, stamps ----------
+// Heavy-read rate limit (audit item 1): cheap in-memory per-IP limiter
+// for the expensive read endpoints only. 60 requests / minute / IP /
+// endpoint is generous — a normal burst (feed + prefetch + Shorts +
+// search) never trips it — but it stops one client retrying a ~7s
+// request in a tight loop from starving the single Node thread for
+// everyone else. /api/health and /api/channels?slim=1 are NOT limited
+// (health must stay answerable; slim is a cached small body).
+const RATE_LIMIT_MAX = 60;
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const rateLimitBuckets = new Map(); // key "ip:endpoint" -> [epochMs]
+function heavyReadLimiter(endpoint) {
+  return (req, res, next) => {
+    const now = Date.now();
+    const key = `${req.ip || 'unknown'}:${endpoint}`;
+    let arr = rateLimitBuckets.get(key) || [];
+    arr = arr.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+    if (arr.length >= RATE_LIMIT_MAX) {
+      const retryAfter = Math.max(1, Math.ceil((arr[0] + RATE_LIMIT_WINDOW_MS - now) / 1000));
+      res.set('Retry-After', String(retryAfter));
+      return res.status(429).json({ error: 'too many requests — slow down and try again shortly' });
+    }
+    arr.push(now);
+    rateLimitBuckets.set(key, arr);
+    // Bound the map: a burst of distinct IPs could grow it without
+    // limit. Pruning is lazy (only when it gets big) so the hot path
+    // stays a filter over one small array.
+    if (rateLimitBuckets.size > 10000) {
+      for (const [k, v] of rateLimitBuckets) {
+        if (!v.some((t) => now - t < RATE_LIMIT_WINDOW_MS)) rateLimitBuckets.delete(k);
+      }
+    }
+    next();
+  };
+}
+const limitVideos = heavyReadLimiter('videos');
+const limitSearch = heavyReadLimiter('search');
+const limitShorts = heavyReadLimiter('shorts');
+const limitChannelsFull = heavyReadLimiter('channels');
+// Short Cache-Control for API reads (audit item 15): 30s private —
+// the browser may reuse a feed/search/Shorts payload within a visit,
+// but nothing is shared or stale for long.
+function apiCacheHeaders(res) { res.set('Cache-Control', 'private, max-age=30'); }
+// Strip per-video internal fields before serialising (audit item 11):
+// _haystack / _qHaystack are ingest-time search indexes and must never
+// leave the server. JSON.stringify would drop `undefined` values, but
+// an explicit strip is cheaper to reason about than relying on that.
+function stripInternal(v) {
+  if (!v || v._haystack === undefined && v._qHaystack === undefined) return v;
+  const { _haystack, _qHaystack, ...rest } = v;
+  return rest;
+}
+// Length ranges parsed ONCE per request (audit item 23): the old
+// lengthMatchesServer re-split + re-parsed every range string for
+// every video. Callers parse once, then match with the parsed list.
+function parseLengthRanges(selected) {
+  const out = [];
+  for (const range of selected || []) {
+    const [minStr, maxStr] = String(range).split('-');
+    const min = parseInt(minStr || '0', 10);
+    const max = maxStr ? parseInt(maxStr, 10) : null;
+    if (Number.isFinite(min)) out.push({ min, max });
+  }
+  return out;
+}
+function lengthMatchesParsed(seconds, parsed) {
+  if (!parsed || !parsed.length) return true;
+  // Update 82: selecting ALL ranges is "Any length".
+  if (parsed.length >= LENGTH_RANGES_SERVER.length) return true;
+  if (!seconds || seconds <= 0) return false;
+  return parsed.some(({ min, max }) => seconds >= min && (max === null || seconds < max));
 }
 
 // ---------- API ----------
@@ -1005,7 +1205,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.raw({ type: '*/*', limit: '1mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' })); // Update 111 (audit item 15): 1-day browser cache for static assets. NO `immutable` — app.js / style.css / index.html are NOT fingerprinted, so a deploy must be able to replace them; ETag revalidation still applies.
 
 // Mobile-load fix (2026-12-04): /api/videos, /api/search, /api/shorts and
 // the duration sweeper ALL called sortedVideos(), which copied and
@@ -1023,14 +1223,98 @@ function sortedVideos() {
   // very end (Update 63 final): all non-graduated videos newest-first,
   // then graduated videos newest-first, with their Graduated badge.
   if (sortedVideosCache && sortedVideosCacheVersion === videosVersion) return sortedVideosCache;
+  // Warmup optimisation: the old comparator called new Date() on every
+  // comparison, so one rebuild parsed the same timestamps O(n log n)
+  // times. Memoise a numeric timestamp per video once per rebuild
+  // (publishedTs is stamped at ingest / Postgres restore too, so the
+  // loop below is normally a no-op) and sort on numbers instead.
+  for (const v of videos.values()) {
+    if (v.publishedTs == null) v.publishedTs = v.publishedAt ? Date.parse(v.publishedAt) || 0 : 0;
+  }
   const sorted = [...videos.values()].sort((a, b) => {
-    const ga = isGraduated(byId.get(a.channelId)) ? 1 : 0;
-    const gb = isGraduated(byId.get(b.channelId)) ? 1 : 0;
-    return (ga - gb) || (new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0));
+    // Update 111 (audit items 6 + 23): sort on the stamped numeric
+    // graduatedFlag only — no byId.get() / isGraduated() calls in the
+    // comparator. Stamped at ingest/restore by stampVideoDerived().
+    const ga = a.graduatedFlag || 0;
+    const gb = b.graduatedFlag || 0;
+    return (ga - gb) || ((b.publishedTs || 0) - (a.publishedTs || 0));
   });
   sortedVideosCache = sorted;
   sortedVideosCacheVersion = videosVersion;
   return sorted;
+}
+
+// Default main-feed list, cached (Update 110, 2026-12-08, feed-speed
+// fix): the plain homepage load runs the SAME three filters on every
+// request — adult out, non-English out, Shorts out — each a full pass
+// over ~36k videos. Cache that filtered list and rebuild it only when
+// videosVersion changes (same invalidation as sortedVideos, which it
+// is built from). Only the plain main feed uses it: no channel, no
+// text search, no genre/subs/length/graduated/newAfter/sort filter,
+// and Shorts not opted in. Every filtered view keeps its own
+// per-request filtering below, unchanged, so no filter semantics move.
+let defaultFeedCache = null;
+let defaultFeedCacheVersion = -1;
+function defaultFeedList() {
+  if (defaultFeedCache && defaultFeedCacheVersion === videosVersion) return defaultFeedCache;
+  const list = sortedVideos().filter((v) => !isVideoAdult(v) && isVideoEnglish(v) && !isVideoShort(v));
+  defaultFeedCache = list;
+  defaultFeedCacheVersion = videosVersion;
+  return list;
+}
+
+// Slim channel list, cached (preload, 2026-12-08): the client's first
+// paint fetches ?slim=1, and rebuilding that 3,425-channel list from
+// scratch on every first-paint request is pure repeat work. Cache it
+// and rebuild only when the channel list changes (invalidateSlimChannels
+// is called from applyAvatarsToChannels, the channels.json watcher and
+// the graduation re-check). Same fields as before — no shape change.
+function buildSlimChannels() {
+  if (slimChannelsCache && slimChannelsCacheVersion === slimChannelsVersion) return slimChannelsCache;
+  slimChannelsCache = channels.map((c) => ({
+    channel_id: c.channel_id, name: c.name, handle: c.handle,
+    avatar: c.avatar || null,
+    subscribers: c.subscribers, sub_genre: c.sub_genre,
+    secondary_sub_genre: c.secondary_sub_genre || null,
+    additional_sub_genres: c.additional_sub_genres || [],
+    genres: c.genres || [], graduated: !!c.graduated,
+    adult: !!c.adult,
+  }));
+  slimChannelsCacheVersion = slimChannelsVersion;
+  return slimChannelsCache;
+}
+
+// Warmup (preload, 2026-12-08): precompute the sorted feed and the slim
+// channel list once, right after the Postgres restore, so the first
+// visitor after a deploy/restart does not pay for the first full sort.
+// Synchronous on purpose — it is one sort of the already-loaded cache,
+// far cheaper than the classify-on-restore loop that just ran — and it
+// runs BEFORE the startup poll starts, so the poll's per-channel
+// videosVersion bumps do not steal the warm cache before anyone uses it.
+// Never throws: a warmup failure must never block boot.
+function warmFeedCache(reason) {
+  const started = Date.now();
+  try {
+    const list = sortedVideos();
+    const slim = buildSlimChannels();
+    // Update 110: pre-warm the default filtered feed too, so the first
+    // homepage request after boot is a cache hit, not a fresh
+    // 36k-video filter pass.
+    const feed = defaultFeedList();
+    feedWarm = true;
+    feedWarmAt = new Date().toISOString();
+    console.log(`[warmup] ${reason}: feed warm in ${Date.now() - started}ms — ${list.length} videos sorted, ${feed.length} in default feed, ${slim.length} slim channels`);
+  } catch (e) {
+    console.warn('[warmup] failed (first request will build the cache lazily, as before):', e.message);
+  }
+}
+// Update 111 (audit item 6): feedWarm is only a boot flag — it stays
+// true forever after warmup even as videosVersion moves on. "Ready"
+// means the CURRENT caches match the CURRENT videosVersion, so a poll
+// that added videos makes the feed not-ready again until the caches
+// rebuild (lazily, on the next request that needs them).
+function feedIsWarm() {
+  return feedWarm && sortedVideosCacheVersion === videosVersion && defaultFeedCacheVersion === videosVersion;
 }
 
 // Length-range matcher (Update 51, server side — same [min, max)
@@ -1095,6 +1379,43 @@ const isAdultChannel = (c) => !!c && (c.adult === true || channelSubGenres(c).so
 // (12/12 true positives, 26/26 near-misses, 0 false positives) before
 // this ships.
 const isAdultVideo = (v) => !!v && (isAdultChannel(byId.get(v.channelId) || {}) || (v.videoGenres || []).some((g) => ADULT_SUB_GENRES.has(g)));
+// ---------- Update 111 stamped per-video flags (audit items 6 + 9 + 11 + 23) ----------
+// stampVideoDerived runs ONCE per video at ingest (fetchChannel) and at
+// Postgres restore. Request paths then read cheap booleans/numbers
+// instead of re-deriving them per video per request:
+//   isAdult (boolean) — adult-channel or adult-lane video
+//   graduatedFlag (0/1) — numeric, so sortedVideos() sorts on numbers
+//   _haystack — lowercased title + description + channel, for /api/search
+//   _qHaystack — lowercased title + channel, for /api/videos ?q=
+// _haystack / _qHaystack are stripped by stripInternal() before any
+// API response is serialised, and persistVideos() only sends named
+// fields, so they never reach the client or the database.
+function stampVideoDerived(v, ch) {
+  if (!v) return v;
+  const channel = ch || byId.get(v.channelId) || {};
+  v.isAdult = isAdultVideo(v);
+  v.graduatedFlag = isGraduated(channel) ? 1 : 0;
+  v._haystack = `${v.title || ''} ${(v.description || '')} ${v.channelName || ''}`.toLowerCase();
+  v._qHaystack = `${v.title || ''} ${v.channelName || ''}`.toLowerCase();
+  return v;
+}
+// Stamped-first predicates: trust the ingest stamp; fall back to the
+// live check only when the stamp is missing (e.g. a video restored by
+// an older build, or one whose stamp predates a flag change).
+// isVideoShort falls back only when isShort is undefined — a stamped
+// false stays false (a duration learned later flips the stamp via
+// storeDuration / attachCachedDurations instead).
+function isVideoAdult(v) { return v && v.isAdult === undefined ? isAdultVideo(v) : !!(v && v.isAdult); }
+function isVideoEnglish(v) { return isEnglishVideo(v); } // util memoises onto v.language on first use
+function isVideoShort(v) { return !v ? false : v.isShort === true || (v.isShort === undefined && isShortVideo(v)); }
+// Channel haystacks (audit item 11): lowercased channel search text,
+// precomputed ONCE per channels.json load — /api/search used to
+// re-join + re-lowercase every channel on every search.
+let channelHaystacks = new Map(); // channel_id -> lowercased haystack
+function buildChannelHaystacks() {
+  channelHaystacks = new Map(channels.map((c) => [c.channel_id, [c.name, c.handle, ...channelSubGenres(c), ...(c.genres || []), ...(c.similar_to || []), c.blurb, c.why_similar].filter(Boolean).join(' ').toLowerCase()]));
+}
+buildChannelHaystacks();
 // Video-level categories (Update 107, Justin 2026-12-07): the main
 // feed, video search and Shorts filter on the VIDEO's classified lane
 // (v.videoGenres, set at ingest), not its channel's lane. Update 108:
@@ -1142,7 +1463,54 @@ const videoMatchesGenreSet = (v, set) => {
 };
 const videoMatchesGenre = (v, genre) => videoMatchesGenreSet(v, expandGenreSet(new Set([genre])));
 
-app.get('/api/videos', (req, res) => {
+// ---------- Update 111: single-pass feed filter (audit items 9 + 23) ----------
+// The old /api/videos ran up to ~8 chained .filter() passes over ~36k
+// videos per request (adult, English, Shorts, genre, channel, subs,
+// length, graduated, newAfter, q), each allocating a new 36k array.
+// filterVideosOnce applies every predicate in ONE pass. Per-request
+// setup (genre-set expansion, subscriber cap, length-range parsing)
+// happens once, before the loop. Semantics are unchanged — see the
+// per-predicate notes, which mirror the old chained filters exactly,
+// including the carve-outs (text search keeps adult + non-English
+// videos; channel pages keep non-English videos).
+let filteredFeedCache = { key: '', version: -1, list: null }; // last filtered list, keyed by filter set + videosVersion
+function filterVideosOnce(opts) {
+  const { genre, genres, q, maxSubs, subs, lengthRanges, graduated, channel, wantsShorts, newAfter } = opts;
+  const singleGenreSet = genre ? expandGenreSet(new Set([genre])) : null;
+  const genreSet = genres ? expandGenreSet(new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean))) : null;
+  const caps = [];
+  if (maxSubs) caps.push(Number(maxSubs));
+  if (subs) String(subs).split(',').map(Number).filter((n) => Number.isFinite(n) && n > 0).forEach((n) => caps.push(n));
+  const cap = caps.length ? Math.max(...caps) : null;
+  const parsedLength = lengthRanges ? parseLengthRanges(lengthRanges.filter((r) => LENGTH_RANGES_SERVER.includes(r))) : [];
+  const needle = q ? String(q).toLowerCase() : null;
+  const graduatedOnly = String(graduated) === '1';
+  const out = [];
+  for (const v of sortedVideos()) {
+    // Adult (Update 108): hidden everywhere EXCEPT a text search
+    // (?q= without ?channel=) — the old code filtered adult when
+    // (!channel && !q) and when (channel), but not for q alone.
+    if (!(q && !channel) && isVideoAdult(v)) continue;
+    // Non-English (Update 106): hidden except on channel pages and
+    // text searches.
+    if (!channel && !q && !isVideoEnglish(v)) continue;
+    // Shorts: excluded from the plain main feed unless opted in
+    // (?shorts=1 or the 0-120 length range).
+    if (!channel && !q && !wantsShorts && isVideoShort(v)) continue;
+    if (singleGenreSet && !videoMatchesGenreSet(v, singleGenreSet)) continue;
+    if (genreSet && genreSet.size && !videoMatchesGenreSet(v, genreSet)) continue;
+    if (channel && v.channelId !== channel) continue;
+    if (cap !== null && !(typeof v.subscribers === 'number' && v.subscribers <= cap)) continue;
+    if (parsedLength.length && !lengthMatchesParsed(v.durationSeconds, parsedLength)) continue;
+    if (graduatedOnly && (v.graduatedFlag !== undefined ? v.graduatedFlag : (isGraduated(byId.get(v.channelId)) ? 1 : 0)) !== 1) continue;
+    if (newAfter && !(v.firstSeenAt && v.firstSeenAt > newAfter)) continue;
+    if (needle && !((v._qHaystack || `${v.title || ''} ${v.channelName || ''}`.toLowerCase()).includes(needle))) continue;
+    out.push(v);
+  }
+  return out;
+}
+
+app.get('/api/videos', limitVideos, (req, res) => {
   // Paginated feed (Update 64): ?limit= (default 30, max 100) &
   // ?offset= (default 0). The full video list is NEVER sent in one
   // response — the client loads 30 cards at a time as the user scrolls.
@@ -1170,63 +1538,33 @@ app.get('/api/videos', (req, res) => {
   //  against the video as it stands now (so a duration learned later
   //  can newly qualify a video as a Short). /shorts and /api/shorts
   //  are untouched — they still list Shorts.
-  let list = sortedVideos();
+  apiCacheHeaders(res); // Update 111 (audit item 15): private, max-age=30
   const { genre, genres, q, maxSubs, subs, length, graduated, channel, sort } = req.query;
-  // Adult (Update 108, Justin 2026-12-07 — Adult section CUT): adult
-  // videos are hidden from the main feed ALWAYS — there is no Adult
-  // view, no ?adult=1 admission, no opt-in. Same shape as the Shorts
-  // rule. Channel pages and text searches are unaffected. Update 108,
-  // item 11: the exclusion is video-level (isAdultVideo) — an
-  // adult-lane video from a non-adult channel is off the main feed
-  // too, not just videos from adult-flagged channels.
-  if (!channel && !q) list = list.filter((v) => !isAdultVideo(v));
-  // Video-level adult on channel pages (Update 108, item 11): an
-  // adult-lane video from a NON-adult channel is hidden from that
-  // channel's own listing too — it lives nowhere on the site. (There
-  // are no adult-flagged channels left to carve out: Girls Gotta Eat
-  // and Revere Glass were removed from channels.json entirely.)
-  if (channel) list = list.filter((v) => !isAdultVideo(v));
-  // Non-English videos (Update 106, Justin 2026-12-07 — C1 Cyberchase):
-  // never in the feed. Same carve-out shape as the Adult rule — channel
-  // pages (?channel=) and text searches (?q=) are unaffected, so a
-  // visitor who opens a channel or searches for it still sees its
-  // non-English videos there.
-  if (!channel && !q) list = list.filter((v) => isEnglishVideo(v));
-  const lengthRanges = String(req.query.length || '').split(',').map((s) => s.trim());
+  const lengthRanges = String(req.query.length || '').split(',').map((s) => s.trim()).filter(Boolean);
   const wantsShorts = String(req.query.shorts) === '1' || lengthRanges.includes('0-120');
-  if (!channel && !q && !wantsShorts) {
-    list = list.filter((v) => !(v.isShort || isShortVideo(v)));
-  }
-  if (genre) list = list.filter((v) => videoMatchesGenre(v, genre));
-  if (genres) {
-    const set = expandGenreSet(new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean)));
-    if (set.size) list = list.filter((v) => videoMatchesGenreSet(v, set));
-  }
-  if (channel) list = list.filter((v) => v.channelId === channel);
-  const caps = [];
-  if (maxSubs) caps.push(Number(maxSubs));
-  if (subs) String(subs).split(',').map(Number).filter((n) => Number.isFinite(n) && n > 0).forEach((n) => caps.push(n));
-  if (caps.length) { const cap = Math.max(...caps); list = list.filter((v) => typeof v.subscribers === 'number' && v.subscribers <= cap); }
-  if (length) {
-    const ranges = String(length).split(',').map((s) => s.trim()).filter((r) => LENGTH_RANGES_SERVER.includes(r));
-    list = list.filter((v) => lengthMatchesServer(v.durationSeconds, ranges));
-  }
-  if (String(graduated) === '1') list = list.filter((v) => isGraduated(byId.get(v.channelId)));
-  // Update 99: ?newAfter=<ISO timestamp> — session-NEW batch for
-  // Refresh Feed. Returns only videos the server first cached after
-  // the given instant (firstSeenAt > newAfter), in the usual
-  // newest-first order. The client passes its in-memory baseline, so
-  // Refresh can pin videos the poller just found even when they were
-  // published days ago and sit far beyond page 1 (limit 30). Test
-  // 2026-12-04 proved the hole: 370 session-new videos beyond page 1
-  // after a 45s wait on a scratch server, only 19 pinnable.
-  if (req.query.newAfter) {
-    const na = String(req.query.newAfter);
-    list = list.filter((v) => v.firstSeenAt && v.firstSeenAt > na);
-  }
-  if (q) {
-    const needle = String(q).toLowerCase();
-    list = list.filter((v) => (v.title + ' ' + v.channelName).toLowerCase().includes(needle));
+  // Update 110: the plain homepage load (no channel/search/genre/
+  // subs/length/graduated/newAfter/sort, Shorts not opted in) takes the
+  // cached default feed list instead of re-running the adult +
+  // English + Shorts filters over ~36k videos per request. Any filter
+  // present falls through to the single-pass filter below (Update 111,
+  // audit item 9: one pass, not ~8 chained .filter() calls), whose
+  // result is cached per filter set + videosVersion so page 1 +
+  // prefetch page 2 share one filtered list. ?newAfter= bypasses that
+  // cache — its cutoff moves every request.
+  const plainMainFeed = !channel && !q && !genre && !genres && !maxSubs && !subs && !length && !graduated && !req.query.newAfter && sort !== 'top';
+  let list;
+  if (plainMainFeed && !wantsShorts) {
+    list = defaultFeedList();
+  } else if (!req.query.newAfter) {
+    const cacheKey = JSON.stringify({ genre: genre || null, genres: genres || null, q: q || null, maxSubs: maxSubs || null, subs: subs || null, length: length || null, graduated: graduated || null, channel: channel || null, sort: sort || null, shorts: req.query.shorts || null });
+    if (filteredFeedCache.key === cacheKey && filteredFeedCache.version === videosVersion && filteredFeedCache.list) {
+      list = filteredFeedCache.list;
+    } else {
+      list = filterVideosOnce({ genre, genres, q, maxSubs, subs, lengthRanges, graduated, channel, wantsShorts });
+      filteredFeedCache = { key: cacheKey, version: videosVersion, list };
+    }
+  } else {
+    list = filterVideosOnce({ genre, genres, q, maxSubs, subs, lengthRanges, graduated, channel, wantsShorts, newAfter: String(req.query.newAfter) });
   }
   if (sort === 'top') {
     const order = new Map(
@@ -1247,7 +1585,7 @@ app.get('/api/videos', (req, res) => {
   // the feed). Order preserved; hasMore still reflects the full list.
   const seenPage = new Set();
   const dedupedPage = page.filter((v) => { if (seenPage.has(v.videoId)) return false; seenPage.add(v.videoId); return true; });
-  res.json({ videos: dedupedPage, total: list.length, offset, limit, hasMore: offset + page.length < list.length, lastPollAt, channels: channels.length });
+  res.json({ videos: dedupedPage.map(stripInternal), total: list.length, offset, limit, hasMore: offset + page.length < list.length, lastPollAt, channels: channels.length });
 });
 
 // GET /api/video/:id — one video (watch page when the video is not in
@@ -1259,56 +1597,90 @@ app.get('/api/video/:videoId', (req, res) => {
   const v = videos.get(req.params.videoId);
   if (!v) return res.status(404).json({ error: 'video not found (it may not be cached yet — try again after the next poll)' });
   if (isAdultVideo(v)) return res.status(404).json({ error: 'video not found' });
-  res.json({ video: v, channel: byId.get(v.channelId) || null, graduated: isGraduated(byId.get(v.channelId)) });
+  res.json({ video: stripInternal(v), channel: byId.get(v.channelId) || null, graduated: isGraduated(byId.get(v.channelId)) });
 });
 
-app.get('/api/channels', (req, res) => {
+// Serialised channel bodies, cached (Update 111, audit item 3): the
+// full list is ~9.56 MB raw / ~1.93 MB gzipped at 3,425 channels and
+// the slim list ~919 KB raw / ~164 KB gzipped — re-stringifying (and
+// re-gzipping, ~310 ms for full) on every request was pure repeat CPU.
+// Cache the JSON string per version and let compression gzip it;
+// honour If-None-Match with a version ETag BEFORE serialising so a
+// revalidation costs nothing. Full is keyed by slimChannelsVersion +
+// videosVersion (videoCounts change as videos arrive); slim by
+// slimChannelsVersion only. Note: the cached full body carries each
+// channel's status as of the last video change, not as of the last
+// fetch — status timestamps lag until the next video change.
+let channelsFullCache = { key: '', body: null, etag: '' };
+let channelsSlimCache = { key: '', body: null, etag: '' };
+app.get('/api/channels', (req, res, next) => (req.query.slim === '1' ? next() : limitChannelsFull(req, res, next)), (req, res) => {
   // Mobile-load fix (2026-12-04): videoCount used to be computed PER
   // CHANNEL as [...videos.values()].filter(...) — O(channels × videos),
   // ~43M iterations at live scale (~21k videos × 2,061 channels) on
   // EVERY page load, single-threaded, blocking all other requests while
   // it ran. One pass over the videos now.
-  const counts = new Map();
-  for (const v of videos.values()) counts.set(v.channelId, (counts.get(v.channelId) || 0) + 1);
   // ?slim=1 — first-paint list only: id, name, handle, subs, lanes, the
   // graduated flag and the adult flag. That is all the feed, the filter
   // panels and the featured pick need (Update 106: the featured pick
   // must see `adult` at first paint, or an adult channel could be
   // picked before the full records backfill). It drops the long text fields (description,
   // blurb, why_similar, watch_first, vetting) plus status/videoCount:
-  // 3.5MB raw / 802KB gzipped full → 0.5MB raw / 96KB gzipped slim.
-  // Full records still load in the background after first paint (the
-  // client merges them in place for the Channels tab and watch/channel
-  // pages), and ?slim is never used for those.
+  // ~9.56 MB raw / ~1.93 MB gzipped full → ~919 KB raw / ~164 KB gzipped
+  // slim (measured 2026-12-08 at 3,425 channels; the old comment's
+  // 3.5 MB / 802 KB full and 0.5 MB / 96 KB slim were from ~2,061
+  // channels). Full records still load in the background after first
+  // paint (the client merges them in place for the Channels tab and
+  // watch/channel pages), and ?slim is never used for those.
   res.set('Cache-Control', 'private, max-age=60');
   if (req.query.slim === '1') {
-    return res.json(channels.map((c) => ({
-      channel_id: c.channel_id, name: c.name, handle: c.handle,
-      avatar: c.avatar || null,
-      subscribers: c.subscribers, sub_genre: c.sub_genre,
-      secondary_sub_genre: c.secondary_sub_genre || null,
-      additional_sub_genres: c.additional_sub_genres || [],
-      genres: c.genres || [], graduated: !!c.graduated,
-      adult: !!c.adult,
-    })));
+    const key = `slim-${slimChannelsVersion}`;
+    if (channelsSlimCache.key === key && channelsSlimCache.body !== null) {
+      if (req.headers['if-none-match'] === channelsSlimCache.etag) return res.status(304).end();
+      res.set('ETag', channelsSlimCache.etag);
+      return res.type('application/json').send(channelsSlimCache.body);
+    }
+    const body = JSON.stringify(buildSlimChannels());
+    channelsSlimCache = { key, body, etag: `"${key}"` };
+    res.set('ETag', channelsSlimCache.etag);
+    return res.type('application/json').send(body);
   }
-  res.json(channels.map((c) => ({
+  const key = `full-${slimChannelsVersion}-${videosVersion}`;
+  if (channelsFullCache.key === key && channelsFullCache.body !== null) {
+    if (req.headers['if-none-match'] === channelsFullCache.etag) return res.status(304).end();
+    res.set('ETag', channelsFullCache.etag);
+    return res.type('application/json').send(channelsFullCache.body);
+  }
+  const counts = new Map();
+  for (const v of videos.values()) counts.set(v.channelId, (counts.get(v.channelId) || 0) + 1);
+  const body = JSON.stringify(channels.map((c) => ({
     ...c,
     status: channelStatus.get(c.channel_id) || null,
     videoCount: counts.get(c.channel_id) || 0,
   })));
+  channelsFullCache = { key, body, etag: `"${key}"` };
+  res.set('ETag', channelsFullCache.etag);
+  return res.type('application/json').send(body);
 });
 
 app.get('/api/health', (req, res) => {
+  apiCacheHeaders(res); // Update 111 (audit item 15): private, max-age=30
   // db drives the in-site setup banner: 'postgres' hides it, anything
   // else shows it. dbError is set only when DATABASE_URL was configured
   // but the connection failed, so the banner can say so.
-  res.json({ ok: true, site: 'SmallTube', channels: channels.length, graduated: channels.filter(isGraduated).length, videosCached: videos.size, lastPollAt, lastPollOk, pollRunning, pollMode: 'rolling', pollSliceSize: ROLLING_SLICE_SIZE, pollSliceIntervalMs: ROLLING_SLICE_INTERVAL_MS, lastSliceAt, lastSliceChannels, lastSliceOk, rollingCursor, rollingCycles, websubEvents, ratingsItems: Object.keys(ratings.items).length, minVotesToShow: MIN_VOTES_TO_SHOW, db: dbMode, dbOk, dbConfigured, dbError: dbMode === 'postgres' ? null : dbError, notificationsConfigured: NOTIFY_RESEND || NOTIFY_DISCORD, notifications: { resend: NOTIFY_RESEND, discord: NOTIFY_DISCORD }, adminEnabled: !!ADMIN_PASSWORD, websubSecretConfigured: !!WEB_SUB_SECRET, apiKeyConfigured: !!YOUTUBE_API_KEY, adsenseConfigured: !!ADSENSE_CLIENT_ID, uptimeSec: Math.round(process.uptime()) });
+  // Update 111 (counter, audit §C): videosLive is the filtered-feed
+  // total estimate — the cached default-feed list length when it is
+  // current, else null — so the client can render a placeholder
+  // counter immediately from health instead of waiting for the first
+  // /api/videos page. Cheap: no filtering happens here. ready now
+  // reflects the current cache version (feedIsWarm), not just a boot flag.
+  const videosLive = (defaultFeedCache && defaultFeedCacheVersion === videosVersion) ? defaultFeedCache.length : null;
+  res.json({ ok: true, site: 'SmallTube', channels: channels.length, graduated: channels.filter(isGraduated).length, videosCached: videos.size, videosLive, ready: feedIsWarm(), feedWarmAt, lastPollAt, lastPollOk, pollRunning, pollMode: 'rolling', pollSliceSize: ROLLING_SLICE_SIZE, pollSliceIntervalMs: ROLLING_SLICE_INTERVAL_MS, lastSliceAt, lastSliceChannels, lastSliceOk, rollingCursor, rollingCycles, websubEvents, ratingsItems: Object.keys(ratings.items).length, minVotesToShow: MIN_VOTES_TO_SHOW, db: dbMode, dbOk, dbConfigured, dbError: dbMode === 'postgres' ? null : dbError, notificationsConfigured: NOTIFY_RESEND || NOTIFY_DISCORD, notifications: { resend: NOTIFY_RESEND, discord: NOTIFY_DISCORD }, adminEnabled: !!ADMIN_PASSWORD, websubSecretConfigured: !!WEB_SUB_SECRET, apiKeyConfigured: !!YOUTUBE_API_KEY, adsenseConfigured: !!ADSENSE_CLIENT_ID, uptimeSec: Math.round(process.uptime()) });
 });
 
 // ---------- Ratings API ----------
 // GET /api/ratings?keys=video:ID1,channel:ID2 — batch summaries.
 app.get('/api/ratings', (req, res) => {
+  apiCacheHeaders(res); // Update 111 (audit item 15): private, max-age=30
   const keys = String(req.query.keys || '').split(',').map((k) => k.trim()).filter(Boolean).slice(0, 100);
   const out = {};
   const ident = voterIdentity(req);
@@ -1325,6 +1697,7 @@ app.get('/api/ratings', (req, res) => {
 // score (smoothed), then by total votes. Rating is an optional view —
 // it never changes the homepage default, which is newest first.
 app.get('/api/ratings/top', (req, res) => {
+  apiCacheHeaders(res); // Update 111 (audit item 15): private, max-age=30
   const kind = req.query.kind === 'channel' ? 'channel' : 'video';
   const limit = Math.min(parseInt(req.query.limit || '20', 10) || 20, 200);
   const list = Object.entries(ratings.items)
@@ -1434,16 +1807,21 @@ app.post('/api/ratings/vote', async (req, res) => {
 //  ?type=both|channels|videos — which sections to return (default both)
 //  ?sort=top — Top Rated (Wilson-smoothed, >= MIN_VOTES_TO_SHOW votes),
 //    same as /api/videos: only rated items, ranked best first
-app.get('/api/search', (req, res) => {
+app.get('/api/search', limitSearch, (req, res) => {
+  apiCacheHeaders(res); // Update 111 (audit item 15): private, max-age=30
   const q = String(req.query.q || '').trim().toLowerCase().slice(0, 200);
   if (!q) return res.json({ q: '', channels: [], videos: [] });
   const type = ['channels', 'videos'].includes(req.query.type) ? req.query.type : 'both';
   const sortTop = req.query.sort === 'top';
-  const chanHay = (c) => [c.name, c.handle, ...channelSubGenres(c), ...(c.genres || []), ...(c.similar_to || []), c.blurb, c.why_similar].filter(Boolean).join(' ').toLowerCase();
+  // Update 111 (audit item 11): channel haystacks are precomputed once
+  // per channels.json load (channelHaystacks) and video haystacks once
+  // at ingest/restore (v._haystack) — no more re-join + re-lowercase
+  // of every channel/video on every search.
+  const chanHay = (c) => channelHaystacks.get(c.channel_id) || [c.name, c.handle, ...channelSubGenres(c), ...(c.genres || []), ...(c.similar_to || []), c.blurb, c.why_similar].filter(Boolean).join(' ').toLowerCase();
   // Graduated channels stay searchable (Update 63 final) — they match
   // here like any other channel, and the client shows their badge.
   let matchedChannels = channels.filter((c) => chanHay(c).includes(q));
-  const allMatchedVideos = sortedVideos().filter((v) => (v.title + ' ' + (v.description || '') + ' ' + v.channelName).toLowerCase().includes(q));
+  const allMatchedVideos = sortedVideos().filter((v) => (v._haystack || `${v.title || ''} ${(v.description || '')} ${v.channelName || ''}`.toLowerCase()).includes(q));
   let videos = allMatchedVideos;
   // Category filter (Update 78; video-level since Update 107): videos
   // match on their classified lane, channels keep the channel matcher.
@@ -1466,9 +1844,10 @@ app.get('/api/search', (req, res) => {
     videos = videos.filter((v) => typeof v.subscribers === 'number' && v.subscribers <= cap);
   }
   // Length filter (Update 78): videos only — channels have no duration.
+  // Update 111 (audit item 23): parse the ranges once, not per video.
   if (req.query.length) {
-    const ranges = String(req.query.length).split(',').map((s) => s.trim()).filter((r) => LENGTH_RANGES_SERVER.includes(r));
-    if (ranges.length) videos = videos.filter((v) => lengthMatchesServer(v.durationSeconds, ranges));
+    const parsed = parseLengthRanges(String(req.query.length).split(',').map((s) => s.trim()).filter((r) => LENGTH_RANGES_SERVER.includes(r)));
+    if (parsed.length) videos = videos.filter((v) => lengthMatchesParsed(v.durationSeconds, parsed));
   }
   // Graduated videos (2026-12-04, Justin): EXCLUDED from search video
   // results by default — only included when ?graduated=1 is passed
@@ -1494,16 +1873,17 @@ app.get('/api/search', (req, res) => {
     // live test found "Cheesehead TV" listed LAST among 19 matches
     // because the list was purely smallest-first. Stable sort keeps
     // subscriber-ascending order within each group.
+    // Update 111 (audit item 11): ONE sort — exact-first, then
+    // subscriber-ascending — instead of sorting twice.
     const isExact = (c) => c.name.toLowerCase() === q || (c.handle || '').toLowerCase().replace(/^@/, '') === q;
-    matchedChannels.sort((a, b) => a.subscribers - b.subscribers);
-    matchedChannels.sort((a, b) => (isExact(b) ? 1 : 0) - (isExact(a) ? 1 : 0));
+    matchedChannels.sort((a, b) => ((isExact(b) ? 1 : 0) - (isExact(a) ? 1 : 0)) || (a.subscribers - b.subscribers));
   }
   matchedChannels = matchedChannels.slice(0, 20);
   // Paginated videos (Update 64): ?limit= (default 30, max 100) &
   // ?offset= — search results load in chunks, like the main feed.
   const limit = Math.min(Math.max(parseInt(req.query.limit || '30', 10) || 30, 1), 100);
   const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
-  const matchedVideos = type === 'channels' ? [] : videos.slice(offset, offset + limit);
+  const matchedVideos = type === 'channels' ? [] : videos.slice(offset, offset + limit).map(stripInternal); // Update 111: strip _haystack before sending
   const outChannels = type === 'videos' ? [] : matchedChannels;
   res.json({ q, type, channels: outChannels, videos: matchedVideos, totalChannels: outChannels.length, totalVideos: type === 'channels' ? 0 : videos.length, offset, limit, hasMore: type !== 'channels' && offset + matchedVideos.length < videos.length });
 });
@@ -1514,6 +1894,7 @@ app.get('/api/search', (req, res) => {
 // response — { views: { id: { views, source, fetchedAt } } } — so the
 // 60s refresh updates counts in place exactly like durations.
 app.get('/api/durations', (req, res) => {
+  apiCacheHeaders(res); // Update 111 (audit item 15): private, max-age=30
   const ids = String(req.query.ids || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 200);
   const out = {};
   const viewsOut = {};
@@ -1537,40 +1918,83 @@ app.get('/api/durations', (req, res) => {
 // ?genres=a,b matches MULTIPLE sub-genres at once (OR, same as
 // /api/videos) — the client sends this when more than one genre is
 // picked, so pagination counts only matching Shorts.
-app.get('/api/shorts', async (req, res) => {
-  let list = sortedVideos().filter((v) => v.isShort || isShortVideo(v));
-  const { genre, genres, maxSubs, channel, graduated } = req.query;
-  // Graduated Shorts (2026-12-04, Justin): EXCLUDED by default — only
-  // included when ?graduated=1 is passed. When included they sit at the
-  // very end (sortedVideos orders graduated last), same as the main feed.
-  if (String(graduated) !== '1') list = list.filter((v) => !isGraduated(byId.get(v.channelId)));
-  // Adult (Update 108, Justin 2026-12-07 — Adult section CUT): adult
-  // Shorts are excluded ALWAYS — there is no ?adult=1 admission any
-  // more. Update 108, item 11: video-level (isAdultVideo) — an
-  // adult-lane Short from a non-adult channel is excluded too.
-  list = list.filter((v) => !isAdultVideo(v));
-  // Non-English videos (Update 106, Justin 2026-12-07 — C1 Cyberchase):
-  // never in the Shorts feed. Channel pages (?channel=) are unaffected.
-  if (!channel) list = list.filter((v) => isEnglishVideo(v));
-  if (genre) list = list.filter((v) => videoMatchesGenre(v, genre));
-  if (genres) {
-    const set = expandGenreSet(new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean)));
-    if (set.size) list = list.filter((v) => videoMatchesGenreSet(v, set));
+// ---------- Update 111: Shorts base list + seen cache (audit item 14) ----------
+// shortsBaseList: the isShort-qualified list, built ONCE per
+// videosVersion (was re-scanned from sortedVideos() on every request).
+// Seen sets are cached briefly per viewer (60s) so a Shorts page does
+// not pay a Postgres round-trip on every swipe; marking seen / reset
+// invalidates the viewer's entry (see the POST handlers below).
+let shortsBaseCache = { version: -1, list: null };
+function shortsBaseList() {
+  if (shortsBaseCache.list && shortsBaseCache.version === videosVersion) return shortsBaseCache.list;
+  const list = sortedVideos().filter((v) => isVideoShort(v));
+  shortsBaseCache = { version: videosVersion, list };
+  return list;
+}
+const SEEN_CACHE_TTL_MS = 60 * 1000;
+const seenCache = new Map(); // cookieHash -> { set, at }
+async function getSeenCached(cookieHash) {
+  const e = seenCache.get(cookieHash);
+  if (e && Date.now() - e.at < SEEN_CACHE_TTL_MS) return e.set;
+  const set = await store.getSeen(cookieHash);
+  seenCache.set(cookieHash, { set, at: Date.now() });
+  if (seenCache.size > 1000) {
+    let oldest = null, oldestAt = Infinity;
+    for (const [k, v] of seenCache) if (v.at < oldestAt) { oldestAt = v.at; oldest = k; }
+    if (oldest) seenCache.delete(oldest);
   }
-  if (channel) list = list.filter((v) => v.channelId === channel);
-  if (maxSubs) list = list.filter((v) => typeof v.subscribers === 'number' && v.subscribers <= Number(maxSubs));
-  const totalAll = list.length;
+  return set;
+}
+app.get('/api/shorts', limitShorts, async (req, res) => {
+  apiCacheHeaders(res); // Update 111 (audit item 15): private, max-age=30
+  // Update 111 (audit item 14): ONE pass over the cached Shorts base
+  // list for all filters (graduated / adult / English / genre /
+  // channel / subs), then ONE pass for seenCount + exclusion. The old
+  // code ran ~6 chained filters plus two more full passes for seen.
+  // isShort is trusted from the ingest stamp (isVideoShort falls back
+  // to isShortVideo() only when isShort is undefined).
+  const { genre, genres, maxSubs, channel, graduated } = req.query;
+  const singleGenreSet = genre ? expandGenreSet(new Set([genre])) : null;
+  const genreSet = genres ? expandGenreSet(new Set(String(genres).split(',').map((s) => s.trim()).filter(Boolean))) : null;
+  const cap = maxSubs ? Number(maxSubs) : null;
+  const graduatedOnly = String(graduated) === '1';
+  const filtered = [];
+  for (const v of shortsBaseList()) {
+    // Graduated Shorts (2026-12-04, Justin): EXCLUDED by default — only
+    // included when ?graduated=1 is passed. When included they sit at the
+    // very end (sortedVideos orders graduated last), same as the main feed.
+    if (!graduatedOnly && (v.graduatedFlag !== undefined ? v.graduatedFlag : (isGraduated(byId.get(v.channelId)) ? 1 : 0)) !== 0) continue;
+    // Adult (Update 108, Justin 2026-12-07 — Adult section CUT): adult
+    // Shorts are excluded ALWAYS — there is no ?adult=1 admission any
+    // more. Update 108, item 11: video-level — an adult-lane Short
+    // from a non-adult channel is excluded too.
+    if (isVideoAdult(v)) continue;
+    // Non-English videos (Update 106, Justin 2026-12-07 — C1 Cyberchase):
+    // never in the Shorts feed. Channel pages (?channel=) are unaffected.
+    if (!channel && !isVideoEnglish(v)) continue;
+    if (singleGenreSet && !videoMatchesGenreSet(v, singleGenreSet)) continue;
+    if (genreSet && genreSet.size && !videoMatchesGenreSet(v, genreSet)) continue;
+    if (channel && v.channelId !== channel) continue;
+    if (cap !== null && !(typeof v.subscribers === 'number' && v.subscribers <= cap)) continue;
+    filtered.push(v);
+  }
+  const totalAll = filtered.length;
   const ident = voterIdentity(req);
-  const seen = await store.getSeen(ident.cookieHash);
-  const seenCount = list.filter((v) => seen.has(v.videoId)).length;
+  const seen = await getSeenCached(ident.cookieHash);
   const includeSeen = req.query.includeSeen === '1';
-  if (!includeSeen) list = list.filter((v) => !seen.has(v.videoId));
+  let seenCount = 0;
+  const visible = [];
+  for (const v of filtered) {
+    const isSeen = seen.has(v.videoId);
+    if (isSeen) seenCount++;
+    if (includeSeen || !isSeen) visible.push(v);
+  }
   // Paginated (Update 64): ?limit= (default 50, max 100) & ?offset=.
   // The client loads the next chunk as the viewer swipes near the end.
   const limit = Math.min(Math.max(parseInt(req.query.limit || '50', 10) || 50, 1), 100);
   const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
-  const page = list.slice(offset, offset + limit);
-  res.json({ videos: page, total: list.length, totalAll, seenCount, offset, limit, hasMore: offset + page.length < list.length, lastPollAt, channels: channels.length, detection: 'best-effort: duration <= 120s, #shorts tag, or /shorts/ link' });
+  const page = visible.slice(offset, offset + limit);
+  res.json({ videos: page.map(stripInternal), total: visible.length, totalAll, seenCount, offset, limit, hasMore: offset + page.length < visible.length, lastPollAt, channels: channels.length, detection: 'best-effort: duration <= 120s, #shorts tag, or /shorts/ link' });
 });
 
 // ---------- Seen Shorts (Update 38) ----------
@@ -1597,6 +2021,7 @@ app.post('/api/shorts/seen', async (req, res) => {
   if (!ids.length) return res.status(400).json({ error: 'need { videoIds: [...] }' });
   const ident = voterIdentity(req);
   const n = await store.addSeen(ident.cookieHash, ident.ipHash, ids);
+  seenCache.delete(ident.cookieHash); // Update 111: drop the briefly-cached seen set for this viewer
   res.json({ ok: true, recorded: n });
 });
 
@@ -1604,6 +2029,7 @@ app.post('/api/shorts/seen', async (req, res) => {
 app.post('/api/shorts/seen/reset', async (req, res) => {
   const ident = voterIdentity(req);
   await store.resetSeen(ident.cookieHash);
+  seenCache.delete(ident.cookieHash); // Update 111: drop the briefly-cached seen set for this viewer
   res.json({ ok: true });
 });
 
@@ -1966,16 +2392,61 @@ app.listen(PORT, async () => {
     if (ok) {
       dbMode = 'postgres';
       dbOk = true;
+      // Update 111 (store contract): ensure the videos table has the
+      // language + video_genres columns (ADD COLUMN IF NOT EXISTS).
+      // Defensive typeof check — if the parallel store worker has not
+      // landed ensureVideoColumns yet, boot continues and the columns
+      // simply are not persisted this run (flagged in the Update 111
+      // report, not fatal).
+      if (typeof store.ensureVideoColumns === 'function') {
+        try { await store.ensureVideoColumns(); } catch (e) { console.warn('[db] ensureVideoColumns failed (language/genre persistence unavailable):', e.message); }
+      }
       const [dbVideos, dbRatings, dbDurations] = await Promise.all([store.loadVideos(), store.loadRatings(), store.loadDurations()]);
       if (dbVideos.length) {
-        for (const v of dbVideos) {
-          // Update 107: classify on restore (recomputed, never stored)
-          // — skip the description when it is the channel blurb, so a
-          // video is never stamped with its channel's own words. The
-          // next poll rebuilds the video from RSS anyway.
-          v.videoGenres = classifyVideo({ title: v.title, description: v.descriptionSource === 'channel_blurb' ? '' : (v.description || ''), channel: byId.get(v.channelId) });
-          videos.set(v.videoId, v);
+        // Update 110 (2026-12-08, feed-speed fix): CHUNKED restore.
+        // This loop used to classify all ~36k restored videos in one
+        // synchronous pass (~30s locally, likely 60-120s on Render
+        // free), during which NO HTTP request could be answered — not
+        // even /api/health. Now it works in batches of 500 and yields
+        // to the event loop between batches (setImmediate), so the
+        // server answers requests while the restore finishes. Same
+        // work, same order, same results — just breathing room.
+        // Also stamps each video's language here, once: Postgres has
+        // no language column (store.js persistVideos/loadVideos), so
+        // restored videos used to arrive with language undefined and
+        // re-run the full-description language detection on EVERY
+        // /api/videos request. The stamp uses the same inputs as the
+        // classify call (channel blurb excluded), and the API language
+        // from attachCachedDurations below still overwrites it.
+        const RESTORE_BATCH = 500;
+        for (let i = 0; i < dbVideos.length; i += RESTORE_BATCH) {
+          const batch = dbVideos.slice(i, i + RESTORE_BATCH);
+          for (const v of batch) {
+            // Update 107: classify on restore (recomputed, never stored)
+            // — skip the description when it is the channel blurb, so a
+            // video is never stamped with its channel's own words. The
+            // next poll rebuilds the video from RSS anyway.
+            v.videoGenres = classifyVideo({ title: v.title, description: v.descriptionSource === 'channel_blurb' ? '' : (v.description || ''), channel: byId.get(v.channelId) });
+            if (v.language == null) {
+              v.language = detectVideoLanguage(v.title, v.descriptionSource === 'channel_blurb' ? '' : (v.description || ''));
+              v.languageSource = 'heuristic';
+            }
+            // Warmup: numeric publish time, so sortedVideos() never
+            // re-parses the same ISO strings on every rebuild.
+            v.publishedTs = v.publishedAt ? Date.parse(v.publishedAt) || 0 : 0;
+            // Update 111: stamp the derived flags once at restore
+            // (isAdult, graduatedFlag, search haystacks). Per the store
+            // contract, loadVideos() returns v.language, v.videoGenres,
+            // v.publishedTs, v.durationSeconds and v.isShort; anything
+            // missing is recomputed/stamped here so restored videos
+            // behave exactly like freshly ingested ones.
+            if (!v.videoGenres) v.videoGenres = classifyVideo({ title: v.title, description: v.descriptionSource === 'channel_blurb' ? '' : (v.description || ''), channel: byId.get(v.channelId) });
+            stampVideoDerived(v);
+            videos.set(v.videoId, v);
+          }
+          if (i + RESTORE_BATCH < dbVideos.length) await new Promise((r) => setImmediate(r));
         }
+        console.log(`[db] classified ${dbVideos.length} restored videos (chunked)`);
         videosVersion++; // sortedVideos() cache: rebuild on next request
         console.log(`[db] loaded ${dbVideos.length} videos from Postgres`);
       }
@@ -2002,6 +2473,13 @@ app.listen(PORT, async () => {
   // Postgres / local files, so cards and watch pages show them from the
   // first request instead of waiting for the next fetch cycle (Update 71).
   attachCachedDurations();
+  // Warmup (preload, 2026-12-08): precompute the sorted feed + slim
+  // channel list from the just-restored cache, BEFORE the startup poll
+  // starts — so the first visitor after a deploy gets a warm feed
+  // instead of paying for the first full sort. In local-file mode the
+  // cache is empty at this point, so this is a trivial no-op that still
+  // sets ready=true.
+  warmFeedCache('boot');
   watchChannelsFile(base);
   // Update 69 — ROOT CAUSE FIX: the timers used to be created only AFTER
   // `await pollAll('startup')` finished. That startup sweep takes ~9 min
@@ -2035,12 +2513,18 @@ app.listen(PORT, async () => {
   setInterval(() => refreshAvatars('daily').catch((e) => console.warn('[avatar]', e.message)), 24 * 60 * 60 * 1000);
   setInterval(() => subscribeAll(base).catch((e) => console.warn(e)), RENEW_INTERVAL_MS);
   // Startup sweep in the background — does NOT block the timers above.
+  // Durations already wait for it (fetchDurations runs only after the
+  // sweep finishes) — unchanged.
   pollAll('startup').then(() => {
     fetchDurations('startup').catch((e) => console.warn('[duration]', e.message));
   }).catch((e) => console.warn('[poll]', e.message));
   // Channel avatars (Update 96): fill gaps at boot — only channels
   // missing an avatar hit the API, so a restart with a warm
-  // avatars.json costs no quota at all. Runs in the background, never
-  // blocks the startup poll or the server start.
-  refreshAvatars('startup', true).catch((e) => console.warn('[avatar]', e.message));
+  // avatars.json costs no quota at all. DEFERRED (preload, 2026-12-08):
+  // it used to fire at the same instant as the startup poll, competing
+  // with the first feed load for the YouTube API and the event loop.
+  // Now it waits until the feed is warm (it is — warmFeedCache ran
+  // above) plus 60s, so the first paint wins the pipe; avatars are
+  // cosmetic and channels without one show the initial fallback meanwhile.
+  setTimeout(() => refreshAvatars('startup', true).catch((e) => console.warn('[avatar]', e.message)), 60000);
 });

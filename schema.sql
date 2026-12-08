@@ -1,4 +1,4 @@
--- SmallTube — Postgres schema (Updates 26 + 32)
+-- SmallTube — Postgres schema (Updates 26 + 32 + 111)
 --
 -- This file documents the tables the server creates on boot
 -- (server.js -> store.js ensure-schema). It is also the manual reference
@@ -42,11 +42,19 @@ CREATE TABLE IF NOT EXISTS videos (
   updated_at TIMESTAMPTZ,
   duration_seconds INTEGER,
   duration_source TEXT,
+  language TEXT,                   -- Update 111: 'en' | 'non-en' (heuristic at ingest, API overwrites)
+  video_genres TEXT,               -- Update 111: per-video classified lanes, JSON-encoded array (NOT the channel's genres TEXT[])
   is_short BOOLEAN NOT NULL DEFAULT FALSE,
   first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS videos_channel_id_idx ON videos (channel_id);
 CREATE INDEX IF NOT EXISTS videos_published_at_idx ON videos (published_at DESC);
+-- Update 111: migrate databases created before language / video_genres
+-- existed (CREATE TABLE IF NOT EXISTS does not alter an old table).
+-- NOTE: no index on videos(first_seen_at) — it is only read back per
+-- row, never filtered or sorted on, so an index would be pure overhead.
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS language TEXT;
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS video_genres TEXT;
 
 CREATE TABLE IF NOT EXISTS votes (
   item_key TEXT NOT NULL,              -- 'video:<id>' or 'channel:<id>'
@@ -61,6 +69,11 @@ CREATE TABLE IF NOT EXISTS votes (
   PRIMARY KEY (item_key, ip_hash)
 );
 CREATE INDEX IF NOT EXISTS votes_user_id_idx ON votes (user_id);
+-- Update 111 (audit §12): vote-age lookups for retention / audit
+-- queries. Safe no-op on the live DB (IF NOT EXISTS). No current query
+-- filters on created_at — deliberately in this reference file only, not
+-- in store.js's boot schema.
+CREATE INDEX IF NOT EXISTS votes_created_at_idx ON votes (created_at);
 
 CREATE TABLE IF NOT EXISTS durations (
   video_id TEXT PRIMARY KEY,
@@ -74,13 +87,26 @@ CREATE TABLE IF NOT EXISTS durations (
   last_tried_at TIMESTAMPTZ,
   views BIGINT CHECK (views IS NULL OR views >= 0),
   views_source TEXT,                   -- 'api' | 'page'
-  views_fetched_at TIMESTAMPTZ
+  views_fetched_at TIMESTAMPTZ,
+  language TEXT                        -- Update 111: API language ('en' | 'non-en') for this video.
+                                       -- Needed here, not just on videos: server.js storeLanguage
+                                       -- stamps the language onto the durations entry, and
+                                       -- persistDurations is what saves it after a sweep.
 );
 -- Update 71: migrate databases created before view counts existed.
 ALTER TABLE durations ADD COLUMN IF NOT EXISTS views BIGINT;
 ALTER TABLE durations ADD COLUMN IF NOT EXISTS views_source TEXT;
 ALTER TABLE durations ADD COLUMN IF NOT EXISTS views_fetched_at TIMESTAMPTZ;
+-- Update 111: migrate databases created before the language column.
+ALTER TABLE durations ADD COLUMN IF NOT EXISTS language TEXT;
 ALTER TABLE durations ALTER COLUMN seconds DROP NOT NULL;
+-- Update 111 (audit §12): lookup indexes for duration-staleness sweeps
+-- and vote-age checks. Safe no-ops on the live DB (IF NOT EXISTS).
+-- Neither column is filtered on by a current query — these exist for
+-- retention / audit queries (e.g. durations never re-fetched) — so it
+-- is deliberately in this reference file only, not in store.js's boot
+-- schema.
+CREATE INDEX IF NOT EXISTS durations_fetched_at_idx ON durations (fetched_at);
 
 CREATE TABLE IF NOT EXISTS ip_day (
   day DATE NOT NULL,

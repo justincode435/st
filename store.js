@@ -1,4 +1,4 @@
-// store.js — SmallTube persistence (Updates 26, 31, 32).
+// store.js — SmallTube persistence (Updates 26, 31, 32, 111).
 //
 // Two modes, chosen at boot, and the database is NEVER a gate (Update 31):
 //   postgres — DATABASE_URL is set AND the server can connect. Votes,
@@ -43,11 +43,23 @@ CREATE TABLE IF NOT EXISTS videos (
   updated_at TIMESTAMPTZ,
   duration_seconds INTEGER,
   duration_source TEXT,
+  -- Update 111 (audit §1): 'en' | 'non-en' (heuristic at ingest, API
+  -- overwrites). Persisted so a restart no longer re-pays the ~9 s
+  -- full-description language detection per video.
+  language TEXT,
+  -- Update 111: per-video classified lanes (server.js videoGenres),
+  -- JSON-encoded array. Kept separate from genres (TEXT[]), which are
+  -- the CHANNEL's lanes. NULL = never classified/stored.
+  video_genres TEXT,
   is_short BOOLEAN NOT NULL DEFAULT FALSE,
   first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS videos_channel_id_idx ON videos (channel_id);
 CREATE INDEX IF NOT EXISTS videos_published_at_idx ON videos (published_at DESC);
+-- Update 111: migrate databases created before language / video_genres
+-- existed (CREATE TABLE IF NOT EXISTS does not alter an old table).
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS language TEXT;
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS video_genres TEXT;
 
 CREATE TABLE IF NOT EXISTS votes (
   item_key TEXT NOT NULL,
@@ -62,6 +74,8 @@ CREATE TABLE IF NOT EXISTS votes (
   PRIMARY KEY (item_key, ip_hash)
 );
 CREATE INDEX IF NOT EXISTS votes_user_id_idx ON votes (user_id);
+-- Update 111 (audit §12): index for retention/audit queries on votes.
+CREATE INDEX IF NOT EXISTS votes_created_at_idx ON votes (created_at);
 
 CREATE TABLE IF NOT EXISTS durations (
   video_id TEXT PRIMARY KEY,
@@ -75,13 +89,27 @@ CREATE TABLE IF NOT EXISTS durations (
   last_tried_at TIMESTAMPTZ,
   views BIGINT CHECK (views IS NULL OR views >= 0),
   views_source TEXT,
-  views_fetched_at TIMESTAMPTZ
+  views_fetched_at TIMESTAMPTZ,
+  -- Update 111 (audit §1): the API language for this video ('en' |
+  -- 'non-en'). Needed here, not just on videos: server.js storeLanguage
+  -- stamps the language onto the DURATIONS entry (and the video object),
+  -- and persistDurations is what saves it after a duration sweep — a
+  -- poll ingest (persistVideos) may not run again before a restart, so
+  -- the videos column alone would lose API languages learned mid-cycle.
+  -- Always API-sourced, so no language_source / fetched_at columns:
+  -- attachCachedDurations defaults a restored durations language to
+  -- source 'api', and languages never expire.
+  language TEXT
 );
 -- Update 71: migrate databases created before view counts existed.
 ALTER TABLE durations ADD COLUMN IF NOT EXISTS views BIGINT;
 ALTER TABLE durations ADD COLUMN IF NOT EXISTS views_source TEXT;
 ALTER TABLE durations ADD COLUMN IF NOT EXISTS views_fetched_at TIMESTAMPTZ;
+-- Update 111: migrate databases created before the language column.
+ALTER TABLE durations ADD COLUMN IF NOT EXISTS language TEXT;
 ALTER TABLE durations ALTER COLUMN seconds DROP NOT NULL;
+-- Update 111 (audit §12): index for retention/audit queries on durations.
+CREATE INDEX IF NOT EXISTS durations_fetched_at_idx ON durations (fetched_at);
 
 CREATE TABLE IF NOT EXISTS ip_day (
   day DATE NOT NULL,
@@ -167,6 +195,11 @@ ALTER TABLE suggestions ADD COLUMN IF NOT EXISTS where_happened TEXT;
 let pool = null;
 let mode = 'local'; // 'postgres' | 'local'
 let dbError = null;
+// Update 111: true once the videos/durations language columns are known
+// to exist (set by initPostgres after SCHEMA runs, or by a successful
+// ensureVideoColumns()). Guards the one-retry paths in persistVideos /
+// loadVideos so a missing-column error triggers at most one ALTER attempt.
+let videoColumnsEnsured = false;
 
 function isPostgres() { return mode === 'postgres' && !!pool; }
 function getMode() { return mode; }
@@ -181,6 +214,7 @@ async function initPostgres(connectionString) {
     pool = new Pool({ connectionString, ssl: needsSsl ? { rejectUnauthorized: false } : false, max: 5, connectionTimeoutMillis: 8000 });
     await pool.query('SELECT 1');
     await pool.query(SCHEMA);
+    videoColumnsEnsured = true; // SCHEMA ran the Update 111 ADD COLUMN IF NOT EXISTS migrations above
     mode = 'postgres';
     dbError = null;
     console.log('[db] Postgres connected — votes, durations and video cache will persist in the database');
@@ -199,27 +233,72 @@ async function query(text, params) {
   return pool.query(text, params);
 }
 
+// Update 111 (audit §12): add the videos/durations language columns to a
+// database created before Update 111, safe to run repeatedly (ADD COLUMN
+// IF NOT EXISTS) and safe to call in local mode (no-op, returns false).
+// The server worker should call this at boot before loadVideos() when it
+// wants the migration explicit; initPostgres already runs the same ALTERs
+// via SCHEMA, so this is also the retry helper used by persistVideos /
+// loadVideos when they hit a missing-column error. Never throws.
+// Returns true when the columns are known to exist afterwards.
+async function ensureVideoColumns() {
+  if (!isPostgres()) return false;
+  if (videoColumnsEnsured) return true;
+  let ok = true;
+  try {
+    await pool.query('ALTER TABLE videos ADD COLUMN IF NOT EXISTS language TEXT');
+    await pool.query('ALTER TABLE videos ADD COLUMN IF NOT EXISTS video_genres TEXT');
+  } catch (e) {
+    console.warn('[db] ensureVideoColumns (videos) failed:', e.message);
+    ok = false;
+  }
+  try {
+    await pool.query('ALTER TABLE durations ADD COLUMN IF NOT EXISTS language TEXT');
+  } catch (e) {
+    console.warn('[db] ensureVideoColumns (durations) failed:', e.message);
+    ok = false;
+  }
+  if (ok) videoColumnsEnsured = true;
+  return ok;
+}
+
 // ---------- Videos ----------
 // Rows are stored per video_id. New videos are upserted on every poll;
 // videos that fall out of a channel's latest-15 RSS window are KEPT in
 // the DB on purpose — the cache accumulates history over time, so a
 // channel page gradually shows more than the latest 15. That is by
 // design, not a bug (see README "RSS limit").
-async function persistVideos(videoList) {
+// Update 111 (audit §1): persists v.language ('en' | 'non-en') and
+// v.videoGenres (JSON-encoded array) alongside the existing fields, plus
+// v.durationSeconds — the videos table already had duration_seconds /
+// duration_source columns, but persistVideos never wrote them (only the
+// persistDurations sync UPDATE did). COALESCE on conflict keeps the
+// stored value when the incoming video has none (e.g. a language learned
+// from the API after the last poll, or a duration learned by the
+// sweeper) — never blank a known value with NULL. 17 params/row × at
+// most 15 rows per channel call = 255 params, far under the limit.
+// Backward compatibility: if the columns are absent (live DB migrated
+// before Update 111 ran), a 42703 undefined_column error triggers one
+// ensureVideoColumns() + one retry, then degrades to the old warn-and-
+// continue — boot and polling never crash on it.
+async function persistVideos(videoList, _retried) {
   if (!isPostgres() || !videoList.length) return;
   try {
     const values = [];
     const params = [];
     videoList.forEach((v, i) => {
-      const o = i * 14;
-      values.push(`($${o + 1},$${o + 2},$${o + 3},$${o + 4},$${o + 5},$${o + 6},$${o + 7},$${o + 8},$${o + 9},$${o + 10},$${o + 11},$${o + 12},$${o + 13},$${o + 14})`);
+      const o = i * 17;
+      values.push(`($${o + 1},$${o + 2},$${o + 3},$${o + 4},$${o + 5},$${o + 6},$${o + 7},$${o + 8},$${o + 9},$${o + 10},$${o + 11},$${o + 12},$${o + 13},$${o + 14},$${o + 15},$${o + 16},$${o + 17})`);
       params.push(v.videoId, v.title || 'Untitled', v.link || '', v.channelId, v.channelName || null, v.channelHandle || null,
         v.genres || [], typeof v.subscribers === 'number' ? v.subscribers : null, v.thumbnail || null,
         v.description || '', v.descriptionSource || 'none', v.publishedAt || null, v.updatedAt || null,
+        typeof v.durationSeconds === 'number' && v.durationSeconds > 0 ? Math.floor(v.durationSeconds) : null,
+        v.language === 'en' || v.language === 'non-en' ? v.language : null,
+        Array.isArray(v.videoGenres) ? JSON.stringify(v.videoGenres) : null,
         !!v.isShort);
     });
     await pool.query(
-      `INSERT INTO videos (video_id, title, link, channel_id, channel_name, channel_handle, genres, subscribers, thumbnail, description, description_source, published_at, updated_at, is_short)
+      `INSERT INTO videos (video_id, title, link, channel_id, channel_name, channel_handle, genres, subscribers, thumbnail, description, description_source, published_at, updated_at, duration_seconds, language, video_genres, is_short)
        VALUES ${values.join(',')}
        ON CONFLICT (video_id) DO UPDATE SET
          title = EXCLUDED.title, link = EXCLUDED.link, channel_name = EXCLUDED.channel_name,
@@ -227,90 +306,158 @@ async function persistVideos(videoList) {
          subscribers = EXCLUDED.subscribers, thumbnail = EXCLUDED.thumbnail,
          description = EXCLUDED.description, description_source = EXCLUDED.description_source,
          published_at = EXCLUDED.published_at, updated_at = EXCLUDED.updated_at,
+         duration_seconds = COALESCE(EXCLUDED.duration_seconds, videos.duration_seconds),
+         language = COALESCE(EXCLUDED.language, videos.language),
+         video_genres = COALESCE(EXCLUDED.video_genres, videos.video_genres),
          is_short = EXCLUDED.is_short`,
       params);
   } catch (e) {
+    if (e && e.code === '42703' && !_retried) {
+      console.warn('[db] persistVideos hit a missing column — running ensureVideoColumns() and retrying once');
+      await ensureVideoColumns();
+      return persistVideos(videoList, true);
+    }
     console.warn('[db] persistVideos failed (in-memory cache still works):', e.message);
   }
 }
 
-async function loadVideos() {
+async function loadVideos(_retried) {
   if (!isPostgres()) return [];
   try {
     const r = await pool.query(
-      `SELECT v.*, d.seconds AS duration_seconds, d.source AS duration_source
+      `SELECT v.video_id, v.title, v.link, v.channel_id, v.channel_name, v.channel_handle,
+              v.genres, v.subscribers, v.thumbnail, v.description, v.description_source,
+              v.published_at, v.updated_at, v.first_seen_at, v.language, v.video_genres,
+              d.seconds AS duration_seconds, d.source AS duration_source
        FROM videos v LEFT JOIN durations d ON d.video_id = v.video_id
        ORDER BY v.published_at DESC NULLS LAST`);
-    return r.rows.map((row) => ({
-      videoId: row.video_id,
-      title: row.title,
-      link: row.link,
-      channelId: row.channel_id,
-      channelName: row.channel_name,
-      channelHandle: row.channel_handle,
-      genres: row.genres || [],
-      subscribers: row.subscribers,
-      thumbnail: row.thumbnail,
-      description: row.description || '',
-      descriptionSource: row.description_source || 'none',
-      publishedAt: row.published_at ? new Date(row.published_at).toISOString() : null,
-      updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
-      firstSeenAt: row.first_seen_at ? new Date(row.first_seen_at).toISOString() : null,
-      durationSeconds: row.duration_seconds || null,
-      durationSource: row.duration_source || null,
-      isShort: !!row.is_short,
-    }));
+    return r.rows.map((row) => {
+      // Update 111: one Date per timestamp field (three fields, three
+      // conversions — they are different instants, so this cannot go
+      // below three). publishedTs reuses publishedAt's Date instead of
+      // re-parsing the string, so the round trip keeps the numeric sort
+      // key the server stamps at ingest. durationSeconds / isShort are
+      // unchanged from before.
+      const pubDate = row.published_at ? new Date(row.published_at) : null;
+      let videoGenres = [];
+      if (typeof row.video_genres === 'string' && row.video_genres) {
+        try { const parsed = JSON.parse(row.video_genres); videoGenres = Array.isArray(parsed) ? parsed : []; }
+        catch (_) { videoGenres = []; }
+      }
+      return {
+        videoId: row.video_id,
+        title: row.title,
+        link: row.link,
+        channelId: row.channel_id,
+        channelName: row.channel_name,
+        channelHandle: row.channel_handle,
+        genres: row.genres || [],
+        subscribers: row.subscribers,
+        thumbnail: row.thumbnail,
+        description: row.description || '',
+        descriptionSource: row.description_source || 'none',
+        publishedAt: pubDate ? pubDate.toISOString() : null,
+        publishedTs: pubDate ? pubDate.getTime() : 0,
+        updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
+        firstSeenAt: row.first_seen_at ? new Date(row.first_seen_at).toISOString() : null,
+        durationSeconds: row.duration_seconds || null,
+        durationSource: row.duration_source || null,
+        // Update 111: restored language ('en' | 'non-en' | null) and
+        // per-video lanes. NOTE: no language_source column on videos —
+        // the source is not persisted here (durations.language is always
+        // API-sourced; ingest heuristic is re-derived if language is
+        // null). The server's boot restore only stamps a heuristic when
+        // language is null, so a restored value is never overwritten.
+        language: row.language || null,
+        videoGenres,
+        isShort: !!row.is_short,
+      };
+    });
   } catch (e) {
+    if (e && e.code === '42703' && !_retried) {
+      console.warn('[db] loadVideos hit a missing column — running ensureVideoColumns() and retrying once');
+      await ensureVideoColumns();
+      return loadVideos(true);
+    }
     console.warn('[db] loadVideos failed:', e.message);
     return [];
   }
 }
 
 // ---------- Durations ----------
+// Update 111 (audit §5): chunked upserts — one INSERT per 1,000 rows.
+// 9 params/row × 1,000 rows = 9,000 params, safely under Postgres's
+// 65,535-parameter limit (the old single mega-upsert exceeded it past
+// ~7,281 rows and then failed silently on EVERY call, so no duration /
+// view / language ever persisted again). A failed chunk is logged with
+// console.error (chunk index + row count — loud, not swallowed) and the
+// remaining chunks still run; the server never crashes on it. Returns
+// the number of rows successfully persisted.
 async function persistDurations(durationsMap) {
-  if (!isPostgres()) return;
+  if (!isPostgres()) return 0;
   const entries = Object.entries(durationsMap || {});
-  if (!entries.length) return;
+  if (!entries.length) return 0;
+  const CHUNK_ROWS = 1000;
+  let persisted = 0;
+  for (let start = 0; start < entries.length; start += CHUNK_ROWS) {
+    const chunk = entries.slice(start, start + CHUNK_ROWS);
+    const chunkIndex = start / CHUNK_ROWS;
+    try {
+      const values = [];
+      const params = [];
+      chunk.forEach(([id, d], i) => {
+        const o = i * 9;
+        values.push(`($${o + 1},$${o + 2},$${o + 3},$${o + 4},$${o + 5},$${o + 6},$${o + 7},$${o + 8},$${o + 9})`);
+        params.push(id, d.seconds || null, d.source || null, d.fetchedAt || null, d.failures || 0,
+          d.language === 'en' || d.language === 'non-en' ? d.language : null,
+          d.views != null ? d.views : null, d.viewsSource || null, d.viewsFetchedAt || null);
+      });
+      await pool.query(
+        `INSERT INTO durations (video_id, seconds, source, fetched_at, failures, language, views, views_source, views_fetched_at)
+         VALUES ${values.join(',')}
+         ON CONFLICT (video_id) DO UPDATE SET
+           seconds = COALESCE(EXCLUDED.seconds, durations.seconds),
+           source = COALESCE(EXCLUDED.source, durations.source),
+           fetched_at = COALESCE(EXCLUDED.fetched_at, durations.fetched_at),
+           failures = EXCLUDED.failures,
+           language = COALESCE(EXCLUDED.language, durations.language),
+           views = COALESCE(EXCLUDED.views, durations.views),
+           views_source = COALESCE(EXCLUDED.views_source, durations.views_source),
+           views_fetched_at = COALESCE(EXCLUDED.views_fetched_at, durations.views_fetched_at)`,
+        params);
+      persisted += chunk.length;
+    } catch (e) {
+      console.error(`[db] persistDurations FAILED chunk ${chunkIndex} (${chunk.length} rows, entries ${start}-${start + chunk.length - 1} of ${entries.length}):`, e.message);
+    }
+  }
   try {
-    const values = [];
-    const params = [];
-    entries.forEach(([id, d], i) => {
-      const o = i * 8;
-      values.push(`($${o + 1},$${o + 2},$${o + 3},$${o + 4},$${o + 5},$${o + 6},$${o + 7},$${o + 8})`);
-      params.push(id, d.seconds || null, d.source || null, d.fetchedAt || null, d.failures || 0,
-        d.views != null ? d.views : null, d.viewsSource || null, d.viewsFetchedAt || null);
-    });
-    await pool.query(
-      `INSERT INTO durations (video_id, seconds, source, fetched_at, failures, views, views_source, views_fetched_at)
-       VALUES ${values.join(',')}
-       ON CONFLICT (video_id) DO UPDATE SET
-         seconds = COALESCE(EXCLUDED.seconds, durations.seconds),
-         source = COALESCE(EXCLUDED.source, durations.source),
-         fetched_at = COALESCE(EXCLUDED.fetched_at, durations.fetched_at),
-         failures = EXCLUDED.failures,
-         views = COALESCE(EXCLUDED.views, durations.views),
-         views_source = COALESCE(EXCLUDED.views_source, durations.views_source),
-         views_fetched_at = COALESCE(EXCLUDED.views_fetched_at, durations.views_fetched_at)`,
-      params);
     // Keep the videos table's duration columns in step (used by loadVideos).
     await pool.query(
       `UPDATE videos v SET duration_seconds = d.seconds, duration_source = d.source
        FROM durations d WHERE d.video_id = v.video_id AND d.seconds IS NOT NULL`);
   } catch (e) {
-    console.warn('[db] persistDurations failed (in-memory cache still works):', e.message);
+    console.warn('[db] persistDurations video-duration sync failed:', e.message);
   }
+  return persisted;
 }
 
-async function loadDurations() {
+async function loadDurations(_retried) {
   if (!isPostgres()) return {};
   try {
-    const r = await pool.query('SELECT video_id, seconds, source, fetched_at, failures, last_tried_at, views, views_source, views_fetched_at FROM durations');
+    const r = await pool.query('SELECT video_id, seconds, source, fetched_at, failures, last_tried_at, language, views, views_source, views_fetched_at FROM durations');
     const out = {};
     for (const row of r.rows) {
-      out[row.video_id] = { seconds: row.seconds, source: row.source, fetchedAt: row.fetched_at ? new Date(row.fetched_at).toISOString() : null, failures: row.failures || 0, lastTriedAt: row.last_tried_at ? new Date(row.last_tried_at).toISOString() : null, views: row.views != null ? Number(row.views) : null, viewsSource: row.views_source || null, viewsFetchedAt: row.views_fetched_at ? new Date(row.views_fetched_at).toISOString() : null };
+      // Update 111: language restored so attachCachedDurations can
+      // re-stamp it onto the video object after a restart.
+      out[row.video_id] = { seconds: row.seconds, source: row.source, fetchedAt: row.fetched_at ? new Date(row.fetched_at).toISOString() : null, failures: row.failures || 0, lastTriedAt: row.last_tried_at ? new Date(row.last_tried_at).toISOString() : null, language: row.language === 'en' || row.language === 'non-en' ? row.language : null, views: row.views != null ? Number(row.views) : null, viewsSource: row.views_source || null, viewsFetchedAt: row.views_fetched_at ? new Date(row.views_fetched_at).toISOString() : null };
     }
     return out;
   } catch (e) {
+    if (e && e.code === '42703' && !_retried) {
+      console.warn('[db] loadDurations hit a missing column — running ensureVideoColumns() and retrying once');
+      await ensureVideoColumns();
+      return loadDurations(true);
+    }
     console.warn('[db] loadDurations failed:', e.message);
     return {};
   }
@@ -326,16 +473,44 @@ async function loadRatings() {
   if (!isPostgres()) return null;
   try {
     const out = { version: 1, items: {}, ipDay: {}, meta: { spikes: [], admin: {} } };
-    const votes = await pool.query('SELECT item_key, ip_hash, vote, changes, cookie_hash, ua_hash FROM votes');
+    // Update 111 (audit §12): one aggregated query per table instead of
+    // four unfiltered full-table scans rebuilt row-by-row in JS. The
+    // votes scan cannot be dropped to bare counts — the per-voter detail
+    // (vote, changes, cookie/ua hash) is needed to rebuild voters — so
+    // it aggregates voters into one JSON array per item (GROUP BY
+    // item_key) with the up/down counts computed in SQL. Same for
+    // ip_last_change (one JSON object per item). ip_day was already
+    // limited to the last 2 days and meta already key-filtered; both
+    // select only the columns they need.
+    // NOTE (retention, ip_last_change): no pruning is applied here and
+    // no LIMIT is set — a LIMIT without an ORDER would drop arbitrary
+    // cooldown rows and change vote behaviour, and these rows are user
+    // data. Entries older than the 1-hour cooldown are inert but kept;
+    // any future retention policy must only delete rows older than the
+    // cooldown window, and must be a deliberate, separate change.
+    const votes = await pool.query(
+      `SELECT item_key,
+              COUNT(*) FILTER (WHERE vote = 'up') AS up,
+              COUNT(*) FILTER (WHERE vote = 'down') AS down,
+              json_agg(json_build_object('ip_hash', ip_hash, 'vote', vote, 'changes', changes, 'cookie_hash', cookie_hash, 'ua_hash', ua_hash)) AS voters
+       FROM votes GROUP BY item_key`);
     for (const row of votes.rows) {
       const it = out.items[row.item_key] || (out.items[row.item_key] = { up: 0, down: 0, voters: {}, ipLastChange: {} });
-      it[row.vote === 'up' ? 'up' : 'down']++;
-      it.voters[row.ip_hash] = { vote: row.vote, changes: row.changes || 0, cookieHash: row.cookie_hash || null, uaHash: row.ua_hash || null };
+      it.up = Number(row.up) || 0;
+      it.down = Number(row.down) || 0;
+      const votersArr = typeof row.voters === 'string' ? JSON.parse(row.voters) : (row.voters || []);
+      for (const v of votersArr) {
+        if (!v || !v.ip_hash) continue;
+        it.voters[v.ip_hash] = { vote: v.vote, changes: v.changes || 0, cookieHash: v.cookie_hash || null, uaHash: v.ua_hash || null };
+      }
     }
-    const changes = await pool.query('SELECT item_key, ip_hash, changed_at FROM ip_last_change');
+    const changes = await pool.query(
+      `SELECT item_key, json_object_agg(ip_hash, EXTRACT(EPOCH FROM changed_at) * 1000) AS changes
+       FROM ip_last_change GROUP BY item_key`);
     for (const row of changes.rows) {
       const it = out.items[row.item_key] || (out.items[row.item_key] = { up: 0, down: 0, voters: {}, ipLastChange: {} });
-      it.ipLastChange[row.ip_hash] = new Date(row.changed_at).getTime();
+      const changesObj = typeof row.changes === 'string' ? JSON.parse(row.changes) : (row.changes || {});
+      for (const [ipHash, ms] of Object.entries(changesObj)) it.ipLastChange[ipHash] = Number(ms);
     }
     const days = await pool.query("SELECT day, ip_hash, count FROM ip_day WHERE day >= CURRENT_DATE - INTERVAL '2 days'");
     for (const row of days.rows) {
@@ -358,6 +533,18 @@ async function loadRatings() {
 // Write-through for ONE changed item (called after each vote) + today's
 // per-IP counts + spikes/admin meta. Whole-table rewrites are avoided:
 // a vote touches a handful of rows.
+// Update 111 (audit §6): one upsert per voter (INSERT ... ON CONFLICT
+// DO UPDATE) instead of DELETE FROM votes + one INSERT per voter, and
+// likewise one upsert per ip_last_change entry. Same tables, same
+// semantics — including the case the old DELETE covered: tapping the same
+// vote again REMOVES the voter (server.js vote handler deletes the entry
+// from the in-memory set), so after upserting the current set we delete
+// any rows for this item whose ip_hash is no longer in it; without that
+// cleanup a removed vote would resurrect on the next boot load. The
+// whole-item case (admin reset deletes the item) still deletes both
+// tables outright. Bonus over DELETE-then-INSERT: there is no window in
+// which a live voter's row is missing if the process dies mid-write, and
+// updated_at now actually advances on a vote change.
 async function persistRatingState(ratings, key) {
   if (!isPostgres()) return;
   try {
@@ -369,19 +556,26 @@ async function persistRatingState(ratings, key) {
         await pool.query('DELETE FROM ip_last_change WHERE item_key = $1', [k]);
         continue;
       }
-      // Replace this item's voter rows with the current in-memory set.
-      await pool.query('DELETE FROM votes WHERE item_key = $1', [k]);
       for (const [ipHash, v] of Object.entries(it.voters || {})) {
         await pool.query(
           `INSERT INTO votes (item_key, ip_hash, vote, changes, cookie_hash, ua_hash, user_id)
-           VALUES ($1,$2,$3,$4,$5,$6,NULL)`,
+           VALUES ($1,$2,$3,$4,$5,$6,NULL)
+           ON CONFLICT (item_key, ip_hash) DO UPDATE SET
+             vote = EXCLUDED.vote, changes = EXCLUDED.changes,
+             cookie_hash = EXCLUDED.cookie_hash, ua_hash = EXCLUDED.ua_hash,
+             updated_at = now()`,
           [k, ipHash, v.vote, v.changes || 0, v.cookieHash || null, v.uaHash || null]);
       }
-      await pool.query('DELETE FROM ip_last_change WHERE item_key = $1', [k]);
+      await pool.query('DELETE FROM votes WHERE item_key = $1 AND NOT (ip_hash = ANY($2::text[]))',
+        [k, Object.keys(it.voters || {})]);
       for (const [ipHash, ms] of Object.entries(it.ipLastChange || {})) {
-        await pool.query('INSERT INTO ip_last_change (item_key, ip_hash, changed_at) VALUES ($1,$2,$3)',
+        await pool.query(
+          `INSERT INTO ip_last_change (item_key, ip_hash, changed_at) VALUES ($1,$2,$3)
+           ON CONFLICT (item_key, ip_hash) DO UPDATE SET changed_at = EXCLUDED.changed_at`,
           [k, ipHash, new Date(ms).toISOString()]);
       }
+      await pool.query('DELETE FROM ip_last_change WHERE item_key = $1 AND NOT (ip_hash = ANY($2::text[]))',
+        [k, Object.keys(it.ipLastChange || {})]);
     }
     const today = new Date().toISOString().slice(0, 10);
     for (const [ipHash, count] of Object.entries((ratings.ipDay || {})[today] || {})) {
@@ -577,7 +771,7 @@ async function close() {
 
 module.exports = {
   SCHEMA,
-  initPostgres, isPostgres, getMode, getDbError, query,
+  initPostgres, isPostgres, getMode, getDbError, query, ensureVideoColumns,
   persistVideos, loadVideos,
   persistDurations, loadDurations,
   loadRatings, persistRatingState,

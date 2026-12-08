@@ -142,7 +142,43 @@ const fmtDuration = (sec) => {
 const formatFullDate = (d) => { if (!d) return ''; const dt = new Date(d); return isNaN(dt) ? '' : dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
 const dateLine = (d) => { const full = formatFullDate(d); if (!full) return 'date not shown'; const rel = timeAgo(d); return rel ? `${full} · ${rel}` : full; };
 let currentWatch = null; // video open on the watch page, if any
-const channelById = (id) => allChannels.find((c) => c.channel_id === id);
+// Update 111 audit items 17/19/20(a)(b): persistent indexes, updated
+// incrementally as videos/channels arrive — never rebuilt per chunk.
+// channelByIdMap: channel_id -> channel record (rebuilt when
+// allChannels changes). allVideoIds / feedVideoIds / searchVideoIds /
+// channelVideoIds: dedupe sets for each accumulated list.
+// videoByIdMap: videoId -> video (for refreshDurations / showWatch).
+// featuredChannelIds: channelIds present in allVideos (item 17).
+// channelLanesMap: channelId -> lanes (item 19, watch related).
+let channelByIdMap = new Map();
+let channelLanesMap = new Map();
+let allVideoIds = new Set();
+let feedVideoIds = new Set();
+let searchVideoIds = new Set();
+let channelVideoIds = new Set();
+let videoByIdMap = new Map();
+let featuredChannelIds = new Set();
+function rebuildChannelIndex() {
+  channelByIdMap = new Map(allChannels.map((c) => [c.channel_id, c]));
+  channelLanesMap = new Map(allChannels.map((c) => [c.channel_id, allSubGenres(c)]));
+}
+function noteChannel(c) {
+  if (!c || channelByIdMap.has(c.channel_id)) return false;
+  allChannels.push(c);
+  channelByIdMap.set(c.channel_id, c);
+  channelLanesMap.set(c.channel_id, allSubGenres(c));
+  return true;
+}
+function noteAllVideo(v) {
+  if (!v || !v.videoId) return false;
+  videoByIdMap.set(v.videoId, v);
+  featuredChannelIds.add(v.channelId);
+  if (allVideoIds.has(v.videoId)) return false;
+  allVideoIds.add(v.videoId);
+  allVideos.push(v);
+  return true;
+}
+const channelById = (id) => channelByIdMap.get(id) || allChannels.find((c) => c.channel_id === id);
 // ---------- Graduated badge (Update 63) ----------
 // A channel added under 500K that later crossed 500K stays listed with a
 // gold "Graduated" pill next to its sub count, e.g. "🎓 Graduated Dec
@@ -169,6 +205,8 @@ let feedOffset = 0;
 let feedHasMore = true;
 let feedLoading = false;
 let feedTotal = 0;
+let feedRenderedCount = 0; // Update 111 item 18: videos already appended to #videoGrid (append-only render)
+let feedEmptyRetryTimer = null; // Update 111 item 21: backoff timer for the empty-feed retry (no tight loop)
 // Update 106 (2026-12-06): live references to the scroll observers so
 // they can never be garbage-collected while the page is open.
 const scrollObservers = [];
@@ -203,11 +241,13 @@ function isSessionNew(v) {
 let feedGraduatedOnly = false; // Filters panel: "Graduated channels only"
 let feedShowShorts = false; // Filters panel: "Show Shorts" — main feed default is OFF (Update 69b): long-form only unless opted in
 let channelVideos = []; // current channel page's accumulated videos
+let channelRenderedCount = 0; // Update 111 item 18: videos already appended to #channelVideoGrid
 let channelOffset = 0;
 let channelHasMore = true;
 let channelLoading = false;
 let currentChannelId = null;
 let searchVideos = [];
+let searchRenderedCount = 0; // Update 111 item 18: videos already appended to #searchVideoGrid
 let searchOffset = 0;
 let searchHasMore = true;
 let searchLoading = false;
@@ -345,9 +385,19 @@ async function mountRating(container, kind, id, label) {
   };
   paint();
 }
-async function attachCardRatings() {
-  // Fill the rating line on every visible card (both counts, public).
-  const els = [...document.querySelectorAll('.rating-line')];
+async function attachCardRatings(scope) {
+  // Update 111 item 20(e): scope the '.rating-line' scan to the newly
+  // rendered chunk only. Callers pass the new card nodes (array) or a
+  // container element; with no scope the whole document is scanned
+  // (legacy callers only). The fetchRatings() call stays a single
+  // batched request per call.
+  let els = [];
+  if (Array.isArray(scope)) {
+    for (const n of scope) if (n && n.nodeType === 1) els.push(...n.querySelectorAll('.rating-line'));
+  } else {
+    const root = scope && scope.querySelectorAll ? scope : document;
+    els = [...root.querySelectorAll('.rating-line')];
+  }
   if (!els.length) return;
   const keys = els.map((el) => el.dataset.ratingFor);
   const cache = await fetchRatings(keys);
@@ -376,10 +426,17 @@ let searchType = 'both'; // 'both' | 'channels' | 'videos'
 // (INFEED_AD_EVERY = 20). Same placeholder slot, same "Ad" label,
 // same card size.
 const SEARCH_AD_EVERY = 20;
-function insertSearchAds(cards) {
+function insertSearchAds(cards, startIndex) {
+  // Update 111 item 18: startIndex is how many videos were already
+  // rendered before this chunk, so the every-20 cadence stays global
+  // (after video 20, 40, 60, …) across append-only chunks.
   const out = [...cards];
   const positions = [];
-  for (let p = SEARCH_AD_EVERY; p < cards.length; p += SEARCH_AD_EVERY) positions.push(p);
+  const start = startIndex || 0;
+  for (let p = SEARCH_AD_EVERY; p < cards.length + start; p += SEARCH_AD_EVERY) {
+    const local = p - start;
+    if ((local > 0 && local < cards.length) || (local === 0 && start > 0)) positions.push(local);
+  }
   for (let i = positions.length - 1; i >= 0; i--) out.splice(positions[i], 0, adCardHtml());
   return out;
 }
@@ -410,13 +467,17 @@ function searchQueryParams(q) {
 // toolbar (see syncSearchTypeButtons) — searchType stays 'both' unless
 // a shared link carries ?type=channels|videos (see showSearch) or the
 // visitor picks a mode in the toolbar.
+let suggestAbortController = null; // Update 111 item 21: abort the previous in-flight suggestion fetch
 async function updateSuggestions() {
   const q = $('searchInput').value.trim();
   const box = $('searchSuggest');
   if (q.length < 2) { hideSuggestions(); return; }
   const navBefore = location.href;
+  if (suggestAbortController) suggestAbortController.abort();
+  const ac = new AbortController();
+  suggestAbortController = ac;
   try {
-    const r = await fetch('/api/search?' + searchQueryParams(q) + '&limit=3');
+    const r = await fetch('/api/search?' + searchQueryParams(q) + '&limit=3', { signal: ac.signal });
     const d = await r.json();
     // Update 85: the fetch above is async — if the visitor already
     // navigated (e.g. pressed Enter), the stale response must not
@@ -433,7 +494,7 @@ async function updateSuggestions() {
     box.querySelectorAll('.suggest-item[data-id]').forEach((b) => b.onclick = (e) => { e.preventDefault(); hideSuggestions(); navigate('/channel/' + b.dataset.id); });
     box.querySelectorAll('.suggest-item[data-vid]').forEach((b) => b.onclick = (e) => { e.preventDefault(); hideSuggestions(); navigate('/watch/' + b.dataset.vid); });
     box.querySelector('.suggest-all').onclick = () => doSearch(q);
-  } catch (e) { hideSuggestions(); }
+  } catch (e) { if (e && e.name === 'AbortError') return; hideSuggestions(); } // Update 111 item 21: an aborted (superseded) suggestion fetch is not an error
 }
 function doSearch(q) {
   q = (q || '').trim();
@@ -445,30 +506,40 @@ function doSearch(q) {
 }
 async function fetchSearchPage({ reset = false } = {}) {
   if (searchLoading || !currentSearchQ) return;
-  if (reset) { searchVideos = []; searchOffset = 0; searchHasMore = true; }
+  if (reset) { searchVideos = []; searchVideoIds = new Set(); searchOffset = 0; searchHasMore = true; }
   if (!searchHasMore) { renderSearchVideos(); return; }
   searchLoading = true;
-  renderSearchVideos();
+  renderSearchVideos({ reset });
   try {
     const r = await fetch('/api/search?' + searchQueryParams(currentSearchQ) + `&limit=${FEED_PAGE_SIZE}&offset=${searchOffset}`);
     const d = await r.json();
-    const known = new Set(searchVideos.map((v) => v.videoId));
-    for (const v of (d.videos || [])) if (!known.has(v.videoId)) searchVideos.push(v);
-    const seen = new Set(allVideos.map((v) => v.videoId));
-    for (const v of (d.videos || [])) if (!seen.has(v.videoId)) { seen.add(v.videoId); allVideos.push(v); }
+    for (const v of (d.videos || [])) if (!searchVideoIds.has(v.videoId)) { searchVideoIds.add(v.videoId); searchVideos.push(v); }
+    for (const v of (d.videos || [])) noteAllVideo(v); // Update 111 item 20(a): persistent allVideoIds set, not a fresh Set per chunk
     searchOffset += (d.videos || []).length;
     searchHasMore = !!d.hasMore;
   } catch (e) { /* keeps what it has; the sentinel retries on scroll */ }
   searchLoading = false;
   renderSearchVideos();
 }
-function renderSearchVideos() {
+function renderSearchVideos(opts) {
+  // Update 111 item 18: append-only. A full rebuild happens only on
+  // reset (new search / filter change); paginated appends add just the
+  // new chunk. Clicks are handled by the single delegated handler on
+  // #searchVideoGrid (setupCardClickDelegation), not per-card onclick.
+  const reset = !!(opts && opts.reset);
+  if (reset) { $('searchVideoGrid').innerHTML = ''; searchRenderedCount = 0; }
   // Update 80: in-feed ad cards (one after every 20 videos, same
   // placeholder as the main feed). Ad cards have no data-id, so the
   // click guard below skips them — clicking an ad must not navigate.
-  $('searchVideoGrid').innerHTML = insertSearchAds(searchVideos.map(videoCard)).join('');
-  document.querySelectorAll('#searchVideoGrid .card').forEach((el) => { if (!el.dataset.id) return; el.onclick = (e) => { if (e.target.closest('.desc-toggle')) return; const cl = e.target.closest('.channel-link'); if (cl) { e.preventDefault(); navigate('/channel/' + cl.dataset.channel); return; } navigate('/watch/' + el.dataset.id); }; });
-  attachCardRatings();
+  const chunk = searchVideos.slice(searchRenderedCount);
+  if (chunk.length) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = insertSearchAds(chunk.map(videoCard), searchRenderedCount).join('');
+    const newNodes = [...tmp.children];
+    $('searchVideoGrid').append(...newNodes);
+    searchRenderedCount = searchVideos.length;
+    attachCardRatings(newNodes);
+  }
   const spin = $('searchLoading'); if (spin) spin.classList.toggle('hidden', !searchLoading);
   // Update 106: same rule as the main feed — a stale "no results"
   // message from a previous search must not sit beside the spinner
@@ -521,8 +592,17 @@ async function refreshSearch() {
   $('searchVideosTitle').classList.toggle('hidden', !d.totalVideos);
   $('searchChannelGrid').innerHTML = d.channels.map(channelCard).join('');
   document.querySelectorAll('#searchChannelGrid .card').forEach((el) => el.onclick = (e) => { if (e.target.tagName !== 'A') navigate('/channel/' + el.dataset.id); });
-  attachCardRatings();
+  attachCardRatings($('searchChannelGrid')); // Update 111 item 20(e): scope the rating scan to this grid only
   fetchSearchPage({ reset: true });
+}
+// Update 111 item 21: panel-driven refreshSearch is debounced 200ms —
+// a burst of checkbox changes fires one re-fetch, not one per click.
+// Direct callers (showSearch, sort/type changes, clear buttons that
+// need an immediate result) keep calling refreshSearch() itself.
+let refreshSearchTimer = null;
+function debouncedRefreshSearch() {
+  clearTimeout(refreshSearchTimer);
+  refreshSearchTimer = setTimeout(() => { refreshSearch(); }, 200);
 }
 async function showSearch(q) {
   currentSearchQ = q;
@@ -584,6 +664,12 @@ async function applyTopSort() {
 // remembered per browser with no accounts. Deferred, so this stays until
 // Justin clicks "Done" on it (stored per browser in localStorage as
 // st_shorts_norepeat_done). The feature itself is not built yet.
+// 10. AdSense cross-reference (next update, item 16) — the FIFTH manual-dismiss
+// item: a section where clicking a big creator in a category breaks down the
+// similar small creators on the site, to help AdSense approval. Heading and
+// placement are undecided, so this stays until Justin clicks "Done" on it
+// (stored per browser in localStorage as st_crossref_done). The feature
+// itself is not built yet.
 // 10. Promotion (dbBannerPromote) and 11. Reddit (dbBannerReddit) are
 // standing reminders, not setup tasks: they are not counted, they never
 // auto-hide from the dropdown, and they live inside it. When zero setup
@@ -616,6 +702,10 @@ function showDbBanner(h) {
   // pattern — the feature is not built yet and the server cannot tell
   // whether it is set up, so this stays until Justin clicks "Done" on it.
   const shortsNoRepeatDone = (() => { try { return localStorage.getItem('st_shorts_norepeat_done') === '1'; } catch (e) { return false; } })();
+  // AdSense cross-reference (next update, item 16): manual dismiss ONLY, same
+  // pattern — heading and placement are undecided, so this stays until
+  // Justin clicks "Done" on it.
+  const crossRefDone = (() => { try { return localStorage.getItem('st_crossref_done') === '1'; } catch (e) { return false; } })();
   $('dbBannerDb').classList.toggle('hidden', dbDone);
   $('dbBannerNotify').classList.toggle('hidden', notifyDone);
   $('dbBannerSecrets').classList.toggle('hidden', secretsDone);
@@ -625,6 +715,7 @@ function showDbBanner(h) {
   $('dbBannerGithub').classList.toggle('hidden', githubDone);
   $('dbBannerBackfill').classList.toggle('hidden', backfillDone);
   $('dbBannerShortsNoRepeat').classList.toggle('hidden', shortsNoRepeatDone);
+  $('dbBannerCrossRef').classList.toggle('hidden', crossRefDone);
   $('dbBannerPromote').classList.remove('hidden'); // Promotion reminder: never auto-hides — Justin's standing reminder, on his own terms
   $('dbBannerReddit').classList.remove('hidden'); // Reddit reminder: never auto-hides either
   // Consolidated bar (Update 78, count fixed Update 106, GitHub added
@@ -636,8 +727,8 @@ function showDbBanner(h) {
   // test caught the bar saying "6 things left" while the dropdown
   // listed 8. When zero setup items remain the whole bar hides — the
   // Promotion/Reddit reminders live inside the dropdown, so they go
-  // with it.
-  const remaining = [!dbDone, !notifyDone, !secretsDone, !apiKeyDone, !adsenseDone, !aboutDone, !githubDone, !backfillDone, !shortsNoRepeatDone].filter(Boolean).length;
+  // with it. Cross-reference added as the 10th setup item (item 16).
+  const remaining = [!dbDone, !notifyDone, !secretsDone, !apiKeyDone, !adsenseDone, !aboutDone, !githubDone, !backfillDone, !shortsNoRepeatDone, !crossRefDone].filter(Boolean).length;
   if (remaining === 0) { banner.classList.add('hidden'); return; }
   banner.classList.remove('hidden');
   const listed = remaining + 2; // + Promotion + Reddit, both always shown in the dropdown
@@ -751,7 +842,7 @@ function toggleMobileSearch(force) {
 async function load() {
   // Update 79: the same /api/health payload that feeds the setup banner
   // also fills the About box's live channel count (renderAboutChannelCount).
-  fetch('/api/health').then((r) => r.json()).then((h) => { showDbBanner(h); renderAboutChannelCount(h); }).catch(() => {});
+  fetch('/api/health').then((r) => r.json()).then((h) => { showDbBanner(h); renderAboutChannelCount(h); showHealthCounter(); }).catch(() => {}); // Update 111 counter fix: placeholder counter from health, immediately on load
   // Setup banner toggle (Update 78): one bar — clicking it expands /
   // collapses the dropdown listing every reminder. Wired once here, in
   // load(), not in showDbBanner (which re-runs on every About dismiss).
@@ -799,6 +890,14 @@ async function load() {
     if (lastHealth) showDbBanner(lastHealth);
     else $('dbBannerShortsNoRepeat').classList.add('hidden');
   };
+  // AdSense cross-reference dismiss (next update, item 16): manual only, same
+  // pattern — heading and placement are undecided, only this button clears it.
+  const crossRefDoneBtn = $('dbBannerCrossRefDone');
+  if (crossRefDoneBtn) crossRefDoneBtn.onclick = () => {
+    try { localStorage.setItem('st_crossref_done', '1'); } catch (e) { /* private mode — hide for this visit only */ }
+    if (lastHealth) showDbBanner(lastHealth);
+    else $('dbBannerCrossRef').classList.add('hidden');
+  };
   // Categories from the URL (Update 76): ?genre= / ?genres= on the
   // homepage, so a shared / refreshed filtered view restores its
   // selections — a subcategory slug pre-selects that subcategory (and
@@ -835,15 +934,15 @@ async function load() {
     // only route that still waits for the FULL list before routing.
     // (Watch pages do not wait: showWatch falls back to /api/video/:id,
     // which returns the full channel record for that one video.)
-    try { allChannels = await (await fetch('/api/channels')).json() || []; channelsFullLoaded = true; }
-    catch (e) { allChannels = await slimPromise; }
+    try { allChannels = await (await fetch('/api/channels')).json() || []; channelsFullLoaded = true; rebuildChannelIndex(); }
+    catch (e) { allChannels = await slimPromise; rebuildChannelIndex(); }
     buildFilterPanels(); buildSuggestGenreOptions(); syncToolbarLabels();
     route();
     return;
   }
   route(); // first feed page loads in parallel with the slim channels fetch
   const slim = await slimPromise;
-  if (Array.isArray(slim) && slim.length) allChannels = slim;
+  if (Array.isArray(slim) && slim.length) { allChannels = slim; rebuildChannelIndex(); } // Update 111 item 20(b): rebuild the channel map on assignment
   buildFilterPanels(); buildSuggestGenreOptions(); syncToolbarLabels();
   refreshStatusLine();
   buildFeatured();
@@ -868,10 +967,15 @@ function ensureFullChannels() {
     fullChannelsPromise = fetch('/api/channels').then((r) => r.json()).then((full) => {
       if (!Array.isArray(full) || !full.length) return;
       const byId = new Map(full.map((c) => [c.channel_id, c]));
+      const seenIds = new Set(allChannels.map((c) => c.channel_id)); // Update 111 item 20(c): Set, not .some() per incoming channel
       allChannels = allChannels.map((c) => byId.get(c.channel_id) || c);
-      for (const c of full) if (!allChannels.some((x) => x.channel_id === c.channel_id)) allChannels.push(c);
+      for (const c of full) if (!seenIds.has(c.channel_id)) allChannels.push(c);
+      rebuildChannelIndex();
       channelsFullLoaded = true;
-      buildFilterPanels(); buildSuggestGenreOptions(); syncToolbarLabels();
+      // Update 111 items 20(c)(d): panels are built ONCE from the slim
+      // list; on full-merge only update the counts in place.
+      if (!filterPanelsBuilt) buildFilterPanels(); else updateFilterPanelCounts();
+      buildSuggestGenreOptions(); syncToolbarLabels();
       refreshStatusLine();
       buildFeatured();
     }).catch(() => {});
@@ -880,8 +984,25 @@ function ensureFullChannels() {
 }
 function refreshStatusLine() {
   const el = $('statusLine');
-  if (!el || !feedTotal) return;
+  if (!el) return;
+  // Update 111 counter fix: never no-op silently when feedTotal is 0 —
+  // show the health-based placeholder instead (videosLive if the
+  // server returns it, else videosCached), so the counter is present
+  // from first paint instead of blank until the first feed page lands.
+  if (!feedTotal) { showHealthCounter(); return; }
   el.textContent = `${feedTotal} videos · ${allChannels.length} channels · updated ${lastFeedPollAt ? timeAgo(lastFeedPollAt) : 'just now'} · updating in the background`;
+}
+// Update 111 counter fix: placeholder counter from /api/health,
+// rendered IMMEDIATELY on load. Same wording as the real status line
+// ("N videos · M channels · updated …"); the real feed total replaces
+// it as soon as a feed chunk lands (appendFeedChunk writes the line).
+function showHealthCounter() {
+  const el = $('statusLine');
+  if (!el || !lastHealth) return;
+  const n = typeof lastHealth.videosLive === 'number' ? lastHealth.videosLive : lastHealth.videosCached;
+  if (typeof n !== 'number') return;
+  const chans = typeof lastHealth.channels === 'number' ? lastHealth.channels : allChannels.length;
+  el.textContent = `${n} videos${chans ? ' · ' + chans + ' channels' : ''} · updated ${lastHealth.lastPollAt ? timeAgo(lastHealth.lastPollAt) : 'just now'} · updating in the background`;
 }
 // ---------- Kids shortcut (2026-12-06, Justin) ----------
 // Top-bar "Kids" button beside Shorts: one tap filters the main feed
@@ -1648,7 +1769,38 @@ function buildSubsPanel(listEl, subsSet, onChange) {
     onChange();
   }));
 }
+let filterPanelsBuilt = false; // Update 111 item 20(d): filter panels are built ONCE (from the slim list)
+function updateFilterPanelCounts() {
+  // Update 111 items 20(c)(d): after the full-channel merge, update
+  // only the counts in place — the per-subcategory <span class="meta">
+  // and each parent head's "(total)" — instead of rebuilding ~330
+  // rows x 3 panels. Structure (groups, standalone lanes) is unchanged
+  // by the merge: slim and full carry the same lanes.
+  const groups = buildCategoryGroups(allChannels);
+  const countBySub = new Map();
+  for (const g of groups) for (const s of g.subs) countBySub.set(s.value, s.count);
+  for (const listId of ['genresList', 'shortsGenresList', 'searchGenresList']) {
+    const listEl = $(listId);
+    if (!listEl) continue;
+    listEl.querySelectorAll('.panel-row input[type=checkbox][data-sub]').forEach((cb) => {
+      const meta = cb.closest('.panel-row').querySelector('.meta');
+      if (meta) meta.textContent = String(countBySub.get(cb.dataset.sub) || 0);
+    });
+    listEl.querySelectorAll('.panel-group[data-parent]').forEach((g) => {
+      const group = groups.find((x) => x.id === g.dataset.parent);
+      if (!group) return;
+      const meta = g.querySelector('.panel-group-head .meta');
+      if (meta) meta.textContent = `(${group.subs.reduce((n, s) => n + s.count, 0)})`;
+    });
+  }
+}
 function buildFilterPanels() {
+  // Update 111 item 20(d): build once. Later channel merges update
+  // counts in place via updateFilterPanelCounts() (see
+  // ensureFullChannels). A build with no channels yet does not count
+  // as built, so a later call with real data still builds.
+  if (filterPanelsBuilt) return;
+  if (!allChannels.length) return;
   buildGenresPanel($('genresPanel'), $('genresList'), $('genreSearch'), feedGenres, () => { syncToolbarLabels(); syncFeedGenresUrl(); resetFeed(); });
   buildGenresPanel($('shortsGenresPanel'), $('shortsGenresList'), $('shortsGenreSearch'), shortsGenres, () => { syncToolbarLabels(); shortsFiltersChanged(); });
   buildSubsPanel($('subsList'), feedSubs, () => { syncToolbarLabels(); resetFeed(); });
@@ -1677,15 +1829,16 @@ function buildFilterPanels() {
   // Search results toolbar (Update 78): same Categories tree and the
   // same subscriber tiers (incl. under-1K), but the search page keeps
   // its own selections — changing them re-fetches the results in place.
-  buildGenresPanel($('searchGenresPanel'), $('searchGenresList'), $('searchGenreSearch'), searchGenres, () => { syncSearchToolbarLabels(); refreshSearch(); });
-  buildSubsPanel($('searchSubsList'), searchSubs, () => { syncSearchToolbarLabels(); refreshSearch(); });
+  buildGenresPanel($('searchGenresPanel'), $('searchGenresList'), $('searchGenreSearch'), searchGenres, () => { syncSearchToolbarLabels(); debouncedRefreshSearch(); });
+  buildSubsPanel($('searchSubsList'), searchSubs, () => { syncSearchToolbarLabels(); debouncedRefreshSearch(); });
   // Search Graduated filter (2026-12-04, Justin): "Include graduated
   // videos", off by default. Counts toward the Filters button total.
   const searchGrad = $('searchGraduatedChk');
   if (searchGrad) {
     searchGrad.checked = searchIncludeGraduated;
-    searchGrad.onchange = () => { searchIncludeGraduated = searchGrad.checked; syncSearchToolbarLabels(); refreshSearch(); };
+    searchGrad.onchange = () => { searchIncludeGraduated = searchGrad.checked; syncSearchToolbarLabels(); debouncedRefreshSearch(); };
   }
+  filterPanelsBuilt = true; // Update 111 item 20(d)
 }
 function syncPanelChecks() {
   // Re-check panel checkboxes from the state sets (used after a
@@ -1747,6 +1900,17 @@ function togglePanel(id) { if (openPanelId === id) closePanels(); else openPanel
 // changes with the pool size. The frozen pick is only reused while
 // its channel still has a video in the loaded feed; if it drops out
 // (e.g. a filter change), a fresh pick is made from the same rule.
+// NEXT UPDATE (Justin, 2026-12-08): a channel can only be featured
+// ONCE A YEAR. The pick now uses the day of the year (1-365) as the
+// index into the subscriber-sorted pool, not the day of the month, so
+// a stable pool gives a different channel every day of the year. A
+// per-browser history (localStorage `st_featured_history`, {year, ids})
+// guards the rest: if the day's pick was already featured earlier
+// this year, it advances to the next unfeatured channel in the pool.
+// History resets each calendar year. Note this is per browser, like
+// the banner dismissals — there is no server-side featured history
+// yet, so different visitors can still see a different featured
+// channel on the same day.
 // Update 106 (2026-12-07, Justin): the featured pick follows the view
 // the visitor is actually in. Before this, the pool was every channel
 // with a video anywhere in the session-accumulated allVideos list, so
@@ -1767,16 +1931,40 @@ function isAdultChannel(c) { return c.adult === true || ADULT_SUBS.includes(c.su
 // this covers the client-side lists (watch related cards, Featured).
 function isAdultVideo(v) { if (!v) return false; const c = channelById(v.channelId); return (c && isAdultChannel(c)) || (v.videoGenres || []).some((g) => ADULT_SUBS.includes(g)); }
 function featuredPool() {
-  const withVideo = allChannels.filter((c) => allVideos.some((v) => v.channelId === c.channel_id));
+  // Update 111 item 17: ONE persistent Set of channelIds present in
+  // allVideos (featuredChannelIds, maintained in noteAllVideo), not
+  // allChannels.filter(c => allVideos.some(...)) per call. Same pool
+  // contents and order as before, so the once-a-year pick is unchanged;
+  // view-aware behaviour (Kids pool vs main pool, adult exclusion) is
+  // exactly as before.
+  const withVideo = allChannels.filter((c) => featuredChannelIds.has(c.channel_id));
   if (kidsFilterOn()) return withVideo.filter((c) => KIDS_LANES.includes(c.sub_genre));
   return withVideo.filter((c) => !isAdultChannel(c));
 }
 let featuredPick = null; // { day: 'YYYY-M-D', channelId }
+// Once-a-year featured history (next update, Justin 2026-12-08):
+// channels already featured this calendar year, per browser.
+function featuredHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('st_featured_history') || 'null');
+    if (raw && raw.year === new Date().getFullYear() && Array.isArray(raw.ids)) return raw;
+  } catch (e) { /* fall through to a fresh history */ }
+  return { year: new Date().getFullYear(), ids: [] };
+}
+function recordFeatured(channelId) {
+  const h = featuredHistory();
+  if (!h.ids.includes(channelId)) h.ids.push(channelId);
+  try { localStorage.setItem('st_featured_history', JSON.stringify(h)); } catch (e) { /* private mode — history just won't persist */ }
+}
 function buildFeatured() {
   // Featured pick (Update 80): the smallest channel with a video in the
-  // feed, rotated DAILY — same pick all day, a new one tomorrow
-  // (day-of-month index, as originally built; Justin explicitly
-  // rejected a weekly rotation — a week is too long). The card now
+  // feed, rotated DAILY — same pick all day, a new one tomorrow.
+  // Once-a-year rule (next update, Justin 2026-12-08): the index is the
+  // DAY OF THE YEAR (1-365) into the subscriber-sorted pool, not the
+  // day of the month (Justin explicitly rejected a weekly rotation —
+  // a week is too long, and a month repeats the same pick monthly).
+  // If that pick was already featured this year, advance to the next
+  // unfeatured channel in the pool. The card now
   // lives in the right sidebar under the About SmallTube box, not at
   // the top of the feed. Guard: if the elements are missing (e.g. an
   // old cached page) or no feed videos have loaded yet, leave the card
@@ -1794,8 +1982,21 @@ function buildFeatured() {
   let pick = featuredPick && featuredPick.day === dayKey
     ? sorted.find((c) => c.channel_id === featuredPick.channelId) || null : null;
   if (!pick) {
-    pick = sorted[now.getDate() % sorted.length];
+    // Day of the year (1-365) as the index, so a stable pool gives a
+    // different channel every day of the year. Then skip any channel
+    // already featured this year (per-browser history) to the next
+    // unfeatured one in subscriber order.
+    const startOfYear = new Date(now.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((now - startOfYear) / 86400000);
+    const featuredThisYear = featuredHistory().ids;
+    let idx = dayOfYear % sorted.length;
+    for (let tried = 0; tried < sorted.length; tried++) {
+      const candidate = sorted[(idx + tried) % sorted.length];
+      if (!featuredThisYear.includes(candidate.channel_id)) { pick = candidate; break; }
+    }
+    if (!pick) pick = sorted[idx];
     featuredPick = { day: dayKey, channelId: pick.channel_id };
+    recordFeatured(pick.channel_id);
   }
   // Update 108, item 11: the Watch button must never play an adult-lane
   // video from a non-adult channel — if the pick's latest video is one
@@ -1877,10 +2078,16 @@ const INFEED_AD_EVERY = 20;
 function adCardHtml() {
   return `<article class="card ad-card" data-ad-slot="in-feed" role="complementary" aria-label="Advertisement placeholder"><div class="ad-thumb"><span class="ad-label">Ad</span></div><div class="card-body"><p class="meta">Advertisement: AdSense placeholder (no live ads yet)</p></div></article>`;
 }
-function insertInFeedAds(cards) {
+function insertInFeedAds(cards, startIndex) {
+  // Update 111 item 18: startIndex keeps the every-20 cadence global
+  // across append-only chunks (see insertSearchAds).
   const out = [...cards];
   const positions = [];
-  for (let p = INFEED_AD_EVERY; p < cards.length; p += INFEED_AD_EVERY) positions.push(p);
+  const start = startIndex || 0;
+  for (let p = INFEED_AD_EVERY; p < cards.length + start; p += INFEED_AD_EVERY) {
+    const local = p - start;
+    if ((local > 0 && local < cards.length) || (local === 0 && start > 0)) positions.push(local);
+  }
   for (let i = positions.length - 1; i >= 0; i--) out.splice(positions[i], 0, adCardHtml());
   return out;
 }
@@ -1950,10 +2157,17 @@ async function fetchFeedChunk() {
   // One page fetch, no state changes — shared by the visible fetch
   // (fetchFeedPage) and the background prefetch (prefetchFeedPage),
   // so both ask the server for exactly the same page.
+  // Update 111 item 21: a real 20s timeout — a hung request aborts
+  // instead of blocking the feed (and the retry backoff in renderFeed)
+  // indefinitely.
   const q = feedQueryParams();
   q.set('offset', String(feedOffset));
-  const r = await fetch('/api/videos?' + q.toString());
-  return r.json();
+  const ac = new AbortController();
+  const to = setTimeout(() => ac.abort(), 20000);
+  try {
+    const r = await fetch('/api/videos?' + q.toString(), { signal: ac.signal });
+    return r.json();
+  } finally { clearTimeout(to); }
 }
 function appendFeedChunk(d) {
   // Merge one fetched page into the accumulated feed lists and
@@ -1971,17 +2185,24 @@ function appendFeedChunk(d) {
     if (newest) sessionNewBaseline = newest;
   }
   lastFeedPollAt = d.lastPollAt || lastFeedPollAt; // status line refreshes once channels land
-  const seen = new Set(allVideos.map((v) => v.videoId));
-  for (const v of (d.videos || [])) if (!seen.has(v.videoId)) { seen.add(v.videoId); allVideos.push(v); }
-  const known = new Set(feedVideos.map((v) => v.videoId));
-  for (const v of (d.videos || [])) if (!known.has(v.videoId)) feedVideos.push(v);
+  // Update 111 item 20(a): persistent dedupe sets, not a fresh
+  // Set(allVideos.map(...)) per chunk. noteAllVideo also maintains
+  // videoByIdMap and the featured channel set (items 17/19).
+  for (const v of (d.videos || [])) noteAllVideo(v);
+  for (const v of (d.videos || [])) if (!feedVideoIds.has(v.videoId)) { feedVideoIds.add(v.videoId); feedVideos.push(v); }
   feedOffset += (d.videos || []).length;
   feedHasMore = !!d.hasMore;
-  feedTotal = d.total || 0;
+  // Update 111 counter fix: only a positive total replaces the count —
+  // a 0/empty page must not zero the counter (the health placeholder
+  // or the previous count stays until a real total lands).
+  if (typeof d.total === 'number' && d.total > 0) feedTotal = d.total;
   // Mobile-load fix: until the slim channel list lands, allChannels is
   // empty — never flash a wrong "0 channels" count; refreshStatusLine
   // fills the real count in once the slim list arrives (~1s later).
-  $('statusLine').textContent = `${feedTotal} videos${allChannels.length ? ' · ' + allChannels.length + ' channels' : ''} · updated ${d.lastPollAt ? timeAgo(d.lastPollAt) : 'just now'} · updating in the background`;
+  // Update 111 counter fix: a 0 total keeps the health placeholder
+  // instead of writing "0 videos".
+  if (feedTotal > 0) $('statusLine').textContent = `${feedTotal} videos${allChannels.length ? ' · ' + allChannels.length + ' channels' : ''} · updated ${d.lastPollAt ? timeAgo(d.lastPollAt) : 'just now'} · updating in the background`;
+  else showHealthCounter();
   // Update 80: build the featured pick on EVERY successful feed
   // fetch, not only on reset — the old `if (reset)` is why Justin
   // saw it once on a reload and then never again (a plain load
@@ -2009,12 +2230,14 @@ async function prefetchFeedPage() {
     const d = await fetchFeedChunk();
     if (gen !== feedPrefetchGen || offsetAtFetch !== feedOffset) return; // dropped: stale page, never appended
     feedBuffered = d;
-    // Preload the buffered chunk's thumbnails into the browser cache
-    // so its cards appear instantly when rendered, not after image
-    // fetches. The in-feed ads need no fetch of their own — they are
-    // plain placeholder HTML rendered by insertInFeedAds() as part of
-    // the same card list, so buffering the video chunk covers them.
-    for (const v of (d.videos || [])) if (v.thumbnail) { const img = new Image(); img.src = v.thumbnail; }
+    // Update 111 item 22(ii): the thumbnail prefetch that defeated
+    // lazy loading is REMOVED — prefetching all 30 buffered thumbs
+    // with new Image() fetched every image whether or not the visitor
+    // ever scrolled to it. Card thumbs keep loading="lazy" and load
+    // only when they near the viewport. The in-feed ads need no fetch
+    // of their own — they are plain placeholder HTML rendered by
+    // insertInFeedAds() as part of the same card list, so buffering
+    // the video chunk covers them.
   } catch (e) { /* no buffer — the sentinel fetch retries on scroll */ }
   // Only the current generation clears the flag: a reset while this
   // prefetch was in flight may already have started a replacement
@@ -2023,7 +2246,10 @@ async function prefetchFeedPage() {
 }
 async function fetchFeedPage({ reset = false } = {}) {
   if (feedLoading) return;
-  if (reset) { feedVideos = []; feedOffset = 0; feedHasMore = true; feedTotal = 0; feedBuffered = null; feedBuffering = false; feedPrefetchGen++;
+  if (reset) { feedVideos = []; feedVideoIds = new Set(); feedRenderedCount = 0; feedOffset = 0; feedHasMore = true; feedBuffered = null; feedBuffering = false; feedPrefetchGen++;
+    // Update 111 counter fix: a reset does NOT zero feedTotal — the
+    // previous count stays on screen (with a "Refreshing…" state from
+    // refreshFeedInPlace) until the new chunk lands and sets it.
     // Update 96 (reworked): a reset does NOT wipe the NEW batch. The
     // batch is time-based (sessionNewBaseline), not a list, so a
     // filter / sort change or a fresh load cannot end it — it ends
@@ -2036,7 +2262,7 @@ async function fetchFeedPage({ reset = false } = {}) {
   if (feedBuffered) {
     const d = feedBuffered; feedBuffered = null;
     appendFeedChunk(d);
-    renderFeed();
+    renderFeed({ reset });
     prefetchFeedPage();
     return;
   }
@@ -2046,7 +2272,7 @@ async function fetchFeedPage({ reset = false } = {}) {
     appendFeedChunk(await fetchFeedChunk());
   } catch (e) { /* feed keeps what it has; the sentinel retries on scroll */ }
   feedLoading = false;
-  renderFeed();
+  renderFeed({ reset });
   // Refill the buffer right away: the next 30 start loading while the
   // viewer is still near the top of the page just rendered, so the
   // buffer is (almost) always full before the sentinel is reached.
@@ -2074,7 +2300,15 @@ function renderFeedState() {
   const more = $('loadMoreBtn');
   if (more) more.classList.toggle('hidden', !feedHasMore || feedLoading || !feedVideos.length);
 }
-function renderFeed() {
+function renderFeed(opts) {
+  // Update 111 item 18: append-only. A full rebuild happens only on
+  // reset (filter/sort change, Refresh — opts.reset) or when the grid
+  // is empty; paginated appends add just the new chunk via a temp
+  // container (insertAdjacentHTML equivalent — nodes are moved in, so
+  // the new card nodes are in hand for the scoped ratings call).
+  // Clicks are handled by the single delegated handler on #videoGrid
+  // (setupCardClickDelegation), not per-card onclick.
+  const reset = !!(opts && opts.reset);
   // Update 106: final dedupe pass — appendFeedChunk already dedupes by
   // videoId, but never render the same video twice even if any path
   // ever double-appends (the live test saw one title four times in the
@@ -2088,9 +2322,16 @@ function renderFeed() {
   $('emptyMsg').textContent = sortMode === 'top' && list.length === 0
     ? 'No videos have 10+ votes yet. Be the first to rate one on its watch page.'
     : 'No videos match those filters yet. Try widening the subscriber filter or a different category.';
-  $('videoGrid').innerHTML = insertInFeedAds(list.map((v) => videoCard(v, { showNew: true }))).join('');
-  document.querySelectorAll('#videoGrid .card').forEach((el) => { if (!el.dataset.id) return; el.onclick = (e) => { if (e.target.closest('.desc-toggle')) return; const cl = e.target.closest('.channel-link'); if (cl) { e.preventDefault(); navigate('/channel/' + cl.dataset.channel); return; } navigate('/watch/' + el.dataset.id); }; });
-  attachCardRatings();
+  if (reset || !$('videoGrid').children.length) { $('videoGrid').innerHTML = ''; feedRenderedCount = 0; }
+  const chunk = list.slice(feedRenderedCount);
+  if (chunk.length) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = insertInFeedAds(chunk.map((v) => videoCard(v, { showNew: true })), feedRenderedCount).join('');
+    const newNodes = [...tmp.children];
+    $('videoGrid').append(...newNodes);
+    feedRenderedCount = list.length;
+    attachCardRatings(newNodes);
+  }
   renderFeedState();
   syncAdSlots();
   // Update 94 (third fix): keep the one-page buffer topped up after
@@ -2099,7 +2340,12 @@ function renderFeed() {
   // while a fetch is in flight, while a buffer is full, or while the
   // feed is hidden.
   prefetchFeedPage();
-  if (!list.length && feedHasMore && !feedLoading) fetchFeedPage();
+  // Update 111 item 21: the empty-feed retry is backed off (3s, one
+  // timer at a time), not an immediate re-call that could spin while
+  // the server is still cold.
+  if (!list.length && feedHasMore && !feedLoading && !feedEmptyRetryTimer) {
+    feedEmptyRetryTimer = setTimeout(() => { feedEmptyRetryTimer = null; if (!feedVideos.length && feedHasMore && !feedLoading) fetchFeedPage(); }, 3000);
+  }
 }
 // server's isShort flag (duration ≤120s at fetch time, #shorts tag, or
 // /shorts/ link, computed from the RAW description before cleaning) OR
@@ -2152,7 +2398,7 @@ function videoCard(v, opts) {
   // cached after this page loaded, wherever it sits in the feed.
   const isNew = !!(opts && opts.showNew && isSessionNew(v));
   return `<article class="card" data-id="${v.videoId}">
-    <div class="thumb-wrap"><img class="thumb" loading="lazy" src="${v.thumbnail}" alt="">${looksLikeShort(v) ? `<span class="short-badge">⚡ Short</span>` : ''}${v.durationSeconds ? `<span class="duration-badge">${fmtDuration(v.durationSeconds)}</span>` : ''}</div>
+    <div class="thumb-wrap"><img class="thumb" loading="lazy" decoding="async" src="${v.thumbnail}" alt="">${looksLikeShort(v) ? `<span class="short-badge">⚡ Short</span>` : ''}${v.durationSeconds ? `<span class="duration-badge">${fmtDuration(v.durationSeconds)}</span>` : ''}</div>
     <div class="card-body"><h3>${escapeHtml(v.title)}${isNew ? ` <span class="new-badge">NEW</span>` : ''}</h3>
     <p class="meta channel-meta">${cardChannelLineHtml(v)}</p>
     <p class="meta video-meta">${cardMetaLine(v)}</p>
@@ -2175,7 +2421,7 @@ function render() {
 // a real avatar URL still wins whenever one exists.
 function avatarHtml(c, large) {
   const cls = 'channel-avatar' + (large ? ' channel-avatar-lg' : '');
-  if (c.avatar) return `<img class="${cls}" src="${escapeHtml(c.avatar)}" alt="" loading="lazy" onerror="this.remove()">`;
+  if (c.avatar) return `<img class="${cls}" src="${escapeHtml(c.avatar)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`;
   const initial = escapeHtml((((c.name || '?').trim().charAt(0)) || '?').toUpperCase());
   return `<span class="${cls} channel-avatar-fallback" aria-hidden="true">${initial}</span>`;
 }
@@ -2201,20 +2447,20 @@ function channelCard(c) {
 async function showWatch(videoId) {
   // The video may not be in the paged cache (direct link / refresh) —
   // fetch it individually from /api/video/:id in that case (Update 64).
-  let v = allVideos.find((x) => x.videoId === videoId);
-  let ch = v ? allChannels.find((c) => c.channel_id === v.channelId) : null;
+  let v = videoByIdMap.get(videoId) || allVideos.find((x) => x.videoId === videoId);
+  let ch = v ? channelById(v.channelId) : null;
   if (!v) {
     try {
       const r = await fetch('/api/video/' + encodeURIComponent(videoId));
       if (!r.ok) { navigate('/'); return; }
       const d = await r.json();
       v = d.video; ch = d.channel || null;
-      if (!allVideos.some((x) => x.videoId === v.videoId)) allVideos.push(v);
-      if (ch && !allChannels.some((c) => c.channel_id === ch.channel_id)) allChannels.push(ch);
+      noteAllVideo(v);
+      if (ch) noteChannel(ch);
     } catch (e) { navigate('/'); return; }
   }
   if (!v) { navigate('/'); return; }
-  if (!ch) ch = allChannels.find((c) => c.channel_id === v.channelId);
+  if (!ch) ch = channelById(v.channelId);
   setPlayerSrc(`https://www.youtube.com/embed/${videoId}`);
   $('watchTitle').textContent = v.title;
   currentWatch = v;
@@ -2227,13 +2473,25 @@ async function showWatch(videoId) {
   // Update 108, item 11 (Adult cut): adult videos never reach these
   // lists — the server hides them from every endpoint (feed, channel
   // pages, search, /api/video/:id), so allVideos cannot contain one.
-  const sameChannel = allVideos.filter((x) => x.channelId === v.channelId && x.videoId !== videoId).slice(0, 6);
-  const sameGenre = ch ? allVideos.filter((x) => x.channelId !== v.channelId && allSubGenres(allChannels.find((c) => c.channel_id === x.channelId) || {}).some((g) => allSubGenres(ch).includes(g))).slice(0, 6) : [];
+  // Update 111 item 19: one early-exit pass over allVideos (stop once
+  // both lists have 6), using the prebuilt channelLanesMap — not two
+  // full filters over ~36k videos with a per-video allChannels.find().
+  const sameChannel = [], sameGenre = [];
+  const chLanes = ch ? (channelLanesMap.get(ch.channel_id) || allSubGenres(ch)) : [];
+  for (const x of allVideos) {
+    if (sameChannel.length >= 6 && sameGenre.length >= 6) break;
+    if (x.videoId === videoId) continue;
+    if (x.channelId === v.channelId) { if (sameChannel.length < 6) sameChannel.push(x); }
+    else if (ch && sameGenre.length < 6) {
+      const lanes = channelLanesMap.get(x.channelId) || [];
+      if (lanes.some((g) => chLanes.includes(g))) sameGenre.push(x);
+    }
+  }
   $('relatedSameChannel').innerHTML = sameChannel.length ? sameChannel.map(videoCard).join('') : '<p class="empty">No other videos from this channel cached yet.</p>';
   $('relatedSameGenre').innerHTML = sameGenre.length ? sameGenre.map(videoCard).join('') : '<p class="empty">No other videos in this category cached yet.</p>';
   document.querySelectorAll('#related .card').forEach((el) => el.onclick = (e) => { if (e.target.closest('.desc-toggle')) return; const cl = e.target.closest('.channel-link'); if (cl) { e.preventDefault(); navigate('/channel/' + cl.dataset.channel); return; } navigate('/watch/' + el.dataset.id); });
   syncAdSlots();
-  attachCardRatings();
+  attachCardRatings($('related')); // Update 111 item 20(e): scope to the related lists only
   mountRating($('watchRating'), 'video', videoId, 'Rate this video:');
   if (ch) mountRating($('watchChannelRating'), 'channel', ch.channel_id, `Rate ${ch.name}:`);
   // Mobile-load fix (2026-12-04): if only the slim channel list has
@@ -2268,26 +2526,28 @@ function fillWatchAbout(v) {
 }
 async function fetchChannelPage({ reset = false } = {}) {
   if (channelLoading || !currentChannelId) return;
-  if (reset) { channelVideos = []; channelOffset = 0; channelHasMore = true; }
+  if (reset) { channelVideos = []; channelVideoIds = new Set(); channelRenderedCount = 0; channelOffset = 0; channelHasMore = true; }
   if (!channelHasMore) { renderChannelVideos(); return; }
   channelLoading = true;
-  renderChannelVideos();
+  renderChannelVideos({ reset });
   try {
     // Channel pages always include that channel's Shorts (Update 69b) —
     // the main-feed default exclusion must never apply here.
     const r = await fetch(`/api/videos?channel=${encodeURIComponent(currentChannelId)}&shorts=1&limit=${FEED_PAGE_SIZE}&offset=${channelOffset}`);
     const d = await r.json();
-    const known = new Set(channelVideos.map((v) => v.videoId));
-    for (const v of (d.videos || [])) if (!known.has(v.videoId)) channelVideos.push(v);
-    const seen = new Set(allVideos.map((v) => v.videoId));
-    for (const v of (d.videos || [])) if (!seen.has(v.videoId)) { seen.add(v.videoId); allVideos.push(v); }
+    for (const v of (d.videos || [])) if (!channelVideoIds.has(v.videoId)) { channelVideoIds.add(v.videoId); channelVideos.push(v); }
+    for (const v of (d.videos || [])) noteAllVideo(v); // Update 111 item 20(a)
     channelOffset += (d.videos || []).length;
     channelHasMore = !!d.hasMore;
   } catch (e) { /* keeps what it has; the sentinel retries on scroll */ }
   channelLoading = false;
   renderChannelVideos();
 }
-function renderChannelVideos() {
+function renderChannelVideos(opts) {
+  // Update 111 item 18: append-only (full rebuild only on reset).
+  // Clicks are handled by the single delegated handler on
+  // #channelVideoGrid (setupCardClickDelegation), not per-card onclick.
+  const reset = !!(opts && opts.reset);
   const ch = channelById(currentChannelId) || {};
   const list = channelVideos;
   // "Videos loading" state (Update 27): status is null until the first
@@ -2297,9 +2557,18 @@ function renderChannelVideos() {
     : (ch.status.lastOk === false
       ? 'Couldn’t fetch this channel’s videos right now. The server will retry on the next poll.'
       : 'No videos cached for this channel yet. Check back after the next poll.');
-  $('channelVideoGrid').innerHTML = list.length ? insertInFeedAds(list.map(videoCard)).join('') : (channelLoading ? '<p class="empty">Loading videos…</p>' : `<p class="empty">${emptyMsg}</p>`);
-  document.querySelectorAll('#channelVideoGrid .card').forEach((el) => { if (!el.dataset.id) return; el.onclick = (e) => { if (e.target.closest('.desc-toggle')) return; const cl = e.target.closest('.channel-link'); if (cl) { e.preventDefault(); navigate('/channel/' + cl.dataset.channel); return; } navigate('/watch/' + el.dataset.id); }; });
-  attachCardRatings();
+  if (reset || !$('channelVideoGrid').children.length) { $('channelVideoGrid').innerHTML = ''; channelRenderedCount = 0; }
+  const chunk = list.slice(channelRenderedCount);
+  if (chunk.length) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = insertInFeedAds(chunk.map(videoCard), channelRenderedCount).join('');
+    const newNodes = [...tmp.children];
+    $('channelVideoGrid').append(...newNodes);
+    channelRenderedCount = list.length;
+    attachCardRatings(newNodes);
+  } else if (!list.length) {
+    $('channelVideoGrid').innerHTML = channelLoading ? '<p class="empty">Loading videos…</p>' : `<p class="empty">${emptyMsg}</p>`;
+  }
   const spin = $('channelLoading'); if (spin) spin.classList.toggle('hidden', !channelLoading);
   const end = $('channelEnd'); if (end) end.classList.toggle('hidden', channelLoading || channelHasMore || !list.length);
   syncAdSlots();
@@ -2321,7 +2590,7 @@ function renderChannelHeader(ch) {
   mountRating($('channelRating'), 'channel', ch.channel_id, `Rate ${ch.name}:`);
 }
 async function showChannel(channelId) {
-  const ch = allChannels.find((c) => c.channel_id === channelId); if (!ch) { navigate('/'); return; }
+  const ch = channelById(channelId); if (!ch) { navigate('/'); return; }
   currentChannelId = channelId;
   renderChannelHeader(ch);
   // Mobile-load fix: if only the slim list has landed, the header above
@@ -2574,7 +2843,10 @@ let shortsSoundPollTimer = null;
 function startShortsSoundPoll() {
   if (shortsSoundPollTimer) return;
   shortsSoundPollTimer = setInterval(() => {
-    if ($('shortsView').classList.contains('hidden')) return;
+    // Update 111 item 20(g): stop the poll outright when the Shorts
+    // view is hidden (leaving /shorts also stops it via stopShorts),
+    // instead of ticking forever while hidden.
+    if ($('shortsView').classList.contains('hidden')) { stopShortsSoundPoll(); return; }
     const v = shortsList[currentShortIndex];
     const p = v ? shortsPlayers.get(v.videoId) : null;
     if (!p) return;
@@ -2880,7 +3152,12 @@ function updateShortsEndState() {
   $('shortsEmpty').textContent = shortsTotalAll === 0
     ? 'No Shorts found yet. Durations are still being fetched for some videos, so check back after the next poll.'
     : 'No unseen Shorts match those filters. Try a different category.';
-  $('shortsSeenLine').textContent = shortsSeenCount ? `Seen: ${shortsSeenCount} Short${shortsSeenCount === 1 ? '' : 's'} hidden from this feed.` : '';
+  // Shorts counter (Update 111): show totalAll — the whole pool —
+  // as the pool size, so the number does not fall as the viewer
+  // watches (total, the unseen count, shrinks; totalAll does not).
+  // The "You've seen all the Shorts" empty state (total 0 but
+  // totalAll > 0) is unchanged — see updateShortsEndState's allSeen.
+  $('shortsSeenLine').textContent = shortsSeenCount ? `Seen: ${shortsSeenCount} of ${shortsTotalAll} Short${shortsTotalAll === 1 ? '' : 's'} hidden from this feed.` : (shortsTotalAll ? `${shortsTotalAll} Short${shortsTotalAll === 1 ? '' : 's'} in this feed.` : '');
   $('shortsReplayNote').classList.toggle('hidden', !shortsReplay);
   syncAdSlots();
 }
@@ -2908,8 +3185,7 @@ function setActiveShort(idx, opts) {
   // the Short already playing.
   const prevIdx = currentShortIndex;
   if (prevIdx !== idx && shortsList[prevIdx]) {
-    const prevItems = document.querySelectorAll('#shortsFeed .short-item');
-    const prevEl = prevItems[prevIdx];
+    const prevEl = $('shortsFeed').children[prevIdx]; // Update 111 item 20(g): index the feed children directly, no full query
     const prevFr = prevEl ? prevEl.querySelector('iframe') : null;
     if (prevFr && shortsIframeSrc(prevFr)) pauseShortsNeighbour(prevFr, shortsList[prevIdx].videoId);
   }
@@ -2935,9 +3211,20 @@ function setActiveShort(idx, opts) {
   // the API, or a src rewrite when no player exists yet), so the
   // viewer never arrives 4-5s into a Short. A Short that stops being
   // active is paused and rewound to 0.
-  document.querySelectorAll('#shortsFeed .short-item').forEach((el, i) => {
+  // Update 111 item 20(g): touch ONLY the active Short, its two
+  // neighbours, and the previous Short's neighbours (which may now be
+  // out of range and need their src stripped) — indexed via
+  // feed.children, never a query/touch of every .short-item on every
+  // activation. Behaviour is unchanged: active gets autoplay=1,
+  // neighbours get the paused preload, anything further out is stripped.
+  const feedItems = feed.children;
+  const touchIdx = new Set([idx - 1, idx, idx + 1, prevIdx - 1, prevIdx, prevIdx + 1]);
+  for (const i of touchIdx) {
+    if (i < 0 || i >= shortsList.length) continue;
+    const el = feedItems[i];
+    if (!el) continue;
     const fr = el.querySelector('iframe');
-    if (!fr) return;
+    if (!fr) continue;
     const vid = shortsList[i].videoId;
     if (i === idx) {
       if (!shortsIframeSrc(fr)) setShortsIframeSrc(fr, shortsEmbedUrl(vid, true));
@@ -2955,7 +3242,7 @@ function setActiveShort(idx, opts) {
     } else {
       if (shortsIframeSrc(fr)) { destroyShortsPlayer(el.dataset.id); clearShortsIframeSrc(fr); }
     }
-  });
+  }
   syncShortsSoundBtn();
   armShortsTimer();
   armSeenTimer();
@@ -3009,7 +3296,15 @@ function stopShorts() {
 // view count; both appear once the background fetch knows them.
 async function refreshDurations() {
   if (document.hidden) return;
-  const ids = [...new Set([...document.querySelectorAll('.card[data-id]')].map((el) => el.dataset.id))];
+  // Update 111 item 20(f): ONE pass building a Map<videoId, card>
+  // from the cards already on screen — no per-id
+  // document.querySelector('.card[data-id=...]') scans and no per-id
+  // allVideos.find(); video lookups go through videoByIdMap. Patches
+  // are in place (badge elements / textContent / innerHTML of the one
+  // meta line only) — no innerHTML rewrites of whole cards.
+  const cardById = new Map();
+  for (const el of document.querySelectorAll('.card[data-id]')) if (!cardById.has(el.dataset.id)) cardById.set(el.dataset.id, el);
+  const ids = [...cardById.keys()];
   if (location.pathname.startsWith('/watch/') && currentWatch) ids.push(currentWatch.videoId);
   if (!ids.length) return;
   try {
@@ -3017,9 +3312,10 @@ async function refreshDurations() {
     const d = await r.json();
     let changed = false;
     for (const [id, info] of Object.entries(d.durations || {})) {
-      const v = allVideos.find((x) => x.videoId === id);
+      const v = videoByIdMap.get(id);
       if (v && !v.durationSeconds) { v.durationSeconds = info.seconds; v.durationSource = info.source; changed = true; }
-      const wrap = document.querySelector(`.card[data-id="${id}"] .thumb-wrap`);
+      const card = cardById.get(id);
+      const wrap = card ? card.querySelector('.thumb-wrap') : null;
       if (wrap && !wrap.querySelector('.duration-badge')) {
         const b = document.createElement('span');
         b.className = 'duration-badge'; b.textContent = fmtDuration(info.seconds);
@@ -3038,15 +3334,18 @@ async function refreshDurations() {
     // (Counts are as of the last server fetch, not live — the server
     // re-fetches them daily via the API; no "as of" text is shown.)
     for (const [id, info] of Object.entries(d.views || {})) {
-      const v = allVideos.find((x) => x.videoId === id);
+      const v = videoByIdMap.get(id);
       if (v && v.viewCount == null) { v.viewCount = info.views; v.viewCountSource = info.source; }
       if (currentWatch && currentWatch.videoId === id) { currentWatch.viewCount = info.views; currentWatch.viewCountSource = info.source; }
-      const meta = document.querySelector(`.card[data-id="${id}"] .video-meta`);
-      if (meta && v) meta.textContent = cardMetaLine(v);
-      // Update 108 (item 6): views live on line 1 now, so a late-arriving
-      // view count patches the channel line too, not just the date line.
-      const chan = document.querySelector(`.card[data-id="${id}"] .channel-meta`);
-      if (chan && v) chan.innerHTML = cardChannelLineHtml(v);
+      const card = cardById.get(id);
+      if (card && v) {
+        const meta = card.querySelector('.video-meta');
+        if (meta) meta.textContent = cardMetaLine(v);
+        // Update 108 (item 6): views live on line 1 now, so a late-arriving
+        // view count patches the channel line too, not just the date line.
+        const chan = card.querySelector('.channel-meta');
+        if (chan) chan.innerHTML = cardChannelLineHtml(v);
+      }
     }
     if (currentWatch && location.pathname.startsWith('/watch/')) {
       $('watchDate').textContent = watchMetaLine(currentWatch);
@@ -3245,7 +3544,10 @@ async function refreshFeedInPlace() {
   const pill = $('newVideosBtn');
   if (pill) pill.classList.add('hidden');
   const before = feedVideos.slice();
-  $('statusLine').textContent = 'Refreshing…';
+  const beforeTotal = feedTotal; // Update 111 counter fix: keep showing the previous count while refreshing
+  $('statusLine').textContent = beforeTotal > 0
+    ? `${beforeTotal} videos${allChannels.length ? ' · ' + allChannels.length + ' channels' : ''} · Refreshing…`
+    : 'Refreshing…';
   // fetchFeedPage() no-ops while a scroll fetch is in flight — wait for
   // it to finish first so the reset actually runs.
   for (let i = 0; i < 10 && feedLoading; i++) await new Promise((r) => setTimeout(r, 200));
@@ -3254,9 +3556,10 @@ async function refreshFeedInPlace() {
     // The re-fetch failed and the reset had already cleared the grid
     // — restore what was showing rather than blanking the feed.
     feedVideos = before;
+    feedVideoIds = new Set(before.map((v) => v.videoId));
     feedOffset = before.length;
     feedHasMore = true;
-    renderFeed();
+    renderFeed({ reset: true }); // Update 111 item 18: reordered/restored list needs a full rebuild
     $('statusLine').textContent = 'Refresh failed. Showing previous videos. Try again.';
     return;
   }
@@ -3285,14 +3588,15 @@ async function refreshFeedInPlace() {
   // running: ~600 videos/hour, page-1 firstSeenAt all <1h old) the
   // session-new set is thousands, so Refresh pinned the 100 most
   // recently PUBLISHED and left the rest scattered by publish date.
-  // Page the batch until the server says there is no more, up to 5
-  // pages (500 videos) — beyond that the pinned block itself
-  // becomes the problem, and the rest stay in publish order below.
+  // Page the batch until the server says there is no more, up to 3
+  // pages (300 videos) — Update 111 item 21 caps this at 3, not 5:
+  // beyond that the pinned block itself becomes the problem, and the
+  // rest stay in publish order below.
   if (sessionNewBaseline && sortMode !== 'top') {
     try {
       let batch = [];
       let offset = 0;
-      for (let p = 0; p < 5; p++) {
+      for (let p = 0; p < 3; p++) {
         const q = feedQueryParams();
         q.set('newAfter', sessionNewBaseline);
         q.set('limit', '100');
@@ -3304,6 +3608,7 @@ async function refreshFeedInPlace() {
       }
       if (batch.length) {
         const ids = new Set(batch.map((v) => v.videoId));
+        for (const v of batch) { noteAllVideo(v); feedVideoIds.add(v.videoId); } // Update 111 item 20(a): keep the dedupe sets in step with the pinned batch
         feedVideos = [...batch, ...feedVideos.filter((v) => !ids.has(v.videoId))];
       }
     } catch (e) { /* batch fetch failed — page-1 pin below still applies */ }
@@ -3315,7 +3620,7 @@ async function refreshFeedInPlace() {
       pillBaseline = fresh.map((v) => v.firstSeenAt).sort().pop();
     }
   }
-  renderFeed(); // re-render so the NEW badges show
+  renderFeed({ reset: true }); // re-render so the NEW badges show (pinned order changed — a full rebuild, not an append)
   window.scrollTo(0, 0);
 }
 $('refreshBtn').onclick = async () => {
@@ -3696,6 +4001,25 @@ function routeEarly() {
   if (p === '/shorts') return showSection('shortsView');
   if (p === '/search') return showSection('searchView');
 }
+// Update 111 item 18: ONE delegated click handler per card grid
+// (#videoGrid, #searchVideoGrid, #channelVideoGrid) instead of a
+// per-card onclick assigned on every render. Desc-toggle clicks and
+// channel links are handled first, exactly as the old per-card
+// handlers did; ad cards have no data-id and never navigate.
+function cardGridClickHandler(e) {
+  if (e.target.closest('.desc-toggle')) return;
+  const cl = e.target.closest('.channel-link');
+  if (cl) { e.preventDefault(); navigate('/channel/' + cl.dataset.channel); return; }
+  const card = e.target.closest('.card[data-id]');
+  if (card) navigate('/watch/' + card.dataset.id);
+}
+function setupCardClickDelegation() {
+  for (const id of ['videoGrid', 'searchVideoGrid', 'channelVideoGrid']) {
+    const g = $(id);
+    if (g && !g.dataset.clickDelegated) { g.dataset.clickDelegated = '1'; g.addEventListener('click', cardGridClickHandler); }
+  }
+}
+setupCardClickDelegation();
 setupScrollObservers();
 routeEarly();
 load();
