@@ -1,6 +1,6 @@
 {
   "generatedFrom": "src/public/app.js (CATEGORIES_TREE, CATEGORY_ALIASES, KIDS_LANES) + src/channels.json (unlisted lanes)",
-  "generatedAt": "2026-12-07T15:43:04.653Z",
+  "generatedAt": "2026-12-08T04:04:31.081Z",
   "parents": {
     "art-comics": [
       "art-design",
@@ -170,7 +170,9 @@
       "music-production",
       "podcast-music-interview-collector",
       "djing-mixing",
-      "guitar"
+      "guitar",
+      "bass",
+      "piano"
     ],
     "podcasts": [
       "podcast-comedy-conversational",
@@ -228,6 +230,13 @@
       "paleontology-dinosaurs",
       "psychology-neuroscience"
     ],
+    "nature": [
+      "nature-wildlife",
+      "nature-birdwatching",
+      "nature-ocean-marine",
+      "nature-paleontology",
+      "nature-wildlife-photography"
+    ],
     "sports": [
       "sports-basketball-1v1",
       "sports-track-field",
@@ -265,6 +274,7 @@
       "coding-programming",
       "drones-fpv",
       "watches",
+      "horology",
       "tech-repair",
       "pc-repair",
       "pc-reviews",
@@ -317,12 +327,6 @@
       "true-crime-missing-persons",
       "police-bodycam",
       "podcast-true-crime"
-    ],
-    "adult": [
-      "cannabis",
-      "smoking-vaping",
-      "gambling-casino",
-      "psychoactive-drugs"
     ],
     "other": [
       "other"
@@ -471,6 +475,8 @@
     "podcast-music-interview-collector",
     "djing-mixing",
     "guitar",
+    "bass",
+    "piano",
     "podcast-interview",
     "podcast-sports-nfl-team-fan",
     "podcast-history",
@@ -503,6 +509,11 @@
     "engineering",
     "paleontology-dinosaurs",
     "psychology-neuroscience",
+    "nature-wildlife",
+    "nature-birdwatching",
+    "nature-ocean-marine",
+    "nature-paleontology",
+    "nature-wildlife-photography",
     "sports-basketball-1v1",
     "fishing",
     "cycling",
@@ -532,6 +543,7 @@
     "3d-printing",
     "coding-programming",
     "watches",
+    "horology",
     "tech-repair",
     "pc-repair",
     "pc-reviews",
@@ -572,10 +584,6 @@
     "true-crime-missing-persons",
     "police-bodycam",
     "podcast-true-crime",
-    "cannabis",
-    "smoking-vaping",
-    "gambling-casino",
-    "psychoactive-drugs",
     "other",
     "beauty-fashion",
     "challenges-entertainment",
@@ -588,7 +596,11 @@
     "paranormal-ghost-hunting",
     "parenting-family-life",
     "video-essay",
-    "vlog"
+    "vlog",
+    "cannabis",
+    "smoking-vaping",
+    "gambling-casino",
+    "psychoactive-drugs"
   ],
   "kidsLanes": [
     "storytelling-kids",
@@ -2357,6 +2369,25 @@
         "gear"
       ]
     },
+    "bass": {
+      "slugWords": [
+        "bass"
+      ],
+      "aliasWords": [
+        "bass",
+        "guitar"
+      ]
+    },
+    "piano": {
+      "slugWords": [
+        "piano"
+      ],
+      "aliasWords": [
+        "piano",
+        "keys",
+        "keyboard"
+      ]
+    },
     "podcast-interview": {
       "slugWords": [
         "podcast",
@@ -2743,6 +2774,67 @@
         "health"
       ]
     },
+    "nature-wildlife": {
+      "slugWords": [
+        "nature",
+        "wildlife"
+      ],
+      "aliasWords": [
+        "wildlife",
+        "animals",
+        "nature",
+        "safari"
+      ]
+    },
+    "nature-birdwatching": {
+      "slugWords": [
+        "nature",
+        "birdwatching"
+      ],
+      "aliasWords": [
+        "birdwatching",
+        "birds",
+        "bird"
+      ]
+    },
+    "nature-ocean-marine": {
+      "slugWords": [
+        "nature",
+        "ocean",
+        "marine"
+      ],
+      "aliasWords": [
+        "ocean",
+        "marine",
+        "sea",
+        "wildlife"
+      ]
+    },
+    "nature-paleontology": {
+      "slugWords": [
+        "nature",
+        "paleontology"
+      ],
+      "aliasWords": [
+        "paleontology",
+        "fossils",
+        "dinosaurs",
+        "prehistoric"
+      ]
+    },
+    "nature-wildlife-photography": {
+      "slugWords": [
+        "nature",
+        "wildlife",
+        "photography"
+      ],
+      "aliasWords": [
+        "wildlife",
+        "photography",
+        "nature",
+        "photos"
+      ]
+    },
     "sports-basketball-1v1": {
       "slugWords": [
         "sports",
@@ -3106,6 +3198,17 @@
         "luxury",
         "timepiece",
         "horology"
+      ]
+    },
+    "horology": {
+      "slugWords": [
+        "horology"
+      ],
+      "aliasWords": [
+        "watches",
+        "clocks",
+        "watchmaking",
+        "restoration"
       ]
     },
     "tech-repair": {
@@ -3585,33 +3688,6 @@
         "crime"
       ]
     },
-    "cannabis": {
-      "slugWords": [
-        "cannabis"
-      ],
-      "aliasWords": []
-    },
-    "smoking-vaping": {
-      "slugWords": [
-        "smoking",
-        "vaping"
-      ],
-      "aliasWords": []
-    },
-    "gambling-casino": {
-      "slugWords": [
-        "gambling",
-        "casino"
-      ],
-      "aliasWords": []
-    },
-    "psychoactive-drugs": {
-      "slugWords": [
-        "psychoactive",
-        "drugs"
-      ],
-      "aliasWords": []
-    },
     "other": {
       "slugWords": [
         "other"
@@ -3744,6 +3820,75 @@
       "aliasWords": [
         "daily",
         "life"
+      ]
+    },
+    "cannabis": {
+      "slugWords": [
+        "cannabis"
+      ],
+      "aliasWords": [
+        "cannabis",
+        "marijuana",
+        "thc",
+        "smoking",
+        "weed",
+        "edibles"
+      ]
+    },
+    "smoking-vaping": {
+      "slugWords": [
+        "smoking",
+        "vaping"
+      ],
+      "aliasWords": [
+        "vaping",
+        "tobacco",
+        "nicotine",
+        "cigar",
+        "hookah",
+        "smoking",
+        "cigarette"
+      ]
+    },
+    "gambling-casino": {
+      "slugWords": [
+        "gambling",
+        "casino"
+      ],
+      "aliasWords": [
+        "gambling",
+        "casino",
+        "poker",
+        "blackjack",
+        "roulette",
+        "slots",
+        "jackpot",
+        "sports",
+        "betting",
+        "baccarat",
+        "craps"
+      ]
+    },
+    "psychoactive-drugs": {
+      "slugWords": [
+        "psychoactive",
+        "drugs"
+      ],
+      "aliasWords": [
+        "cocaine",
+        "heroin",
+        "meth",
+        "psilocybin",
+        "mdma",
+        "lsd",
+        "shrooms",
+        "magic",
+        "mushrooms",
+        "microdosing",
+        "getting",
+        "high",
+        "smoking",
+        "meth"
       ]
     }
   }

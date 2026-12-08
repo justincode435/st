@@ -1068,34 +1068,40 @@ function channelSubGenres(c) {
   }
   return out;
 }
-const channelMatchesGenreSet = (c, set) => channelSubGenres(c).some((g) => set.has(g)) || (c.genres || []).some((g) => set.has(g)) || (adultParentSelected(set) && isAdultChannel(c));
-// Adult parent selection (Update 106 fix — found by the Update 106
-// functionality test, 2026-12-07): the Adult parent sends all four adult
-// lane slugs (the client expands the parent token). A genre set that IS
-// the Adult parent (all four adult lanes, or the parent token itself)
-// means "show me Adult" — adult-flagged channels (adult: true, no adult
-// lane) belong to that view too. A single adult lane stays lane-pure.
-// Without this the Adult view is EMPTY: no channel sits in an adult lane
-// yet — the only adult channels are the two flagged ones (Girls Gotta
-// Eat, Revere Glass) — so the age gate led nowhere.
-const adultParentSelected = (set) => !!set && (set.has('parent:adult') || set.has('adult') || [...ADULT_SUB_GENRES].every((g) => set.has(g)));
-
-// Adult parent (Justin, 2026-12-06, voice): questionable niches —
-// cannabis, smoking, vaping, gambling (and psychoactive-drug content)
-// — live under a parent category called Adult. A channel is Adult if
-// it is flagged adult: true in channels.json OR any of its lanes is an
-// Adult lane. Adult videos are OFF the main feed by default and only
-// appear when the visitor selects Adult (?adult=1, or by picking an
-// Adult lane). Channel pages (?channel=) and text searches (?q=) are
-// unaffected, same as the Shorts rule.
+const channelMatchesGenreSet = (c, set) => channelSubGenres(c).some((g) => set.has(g)) || (c.genres || []).some((g) => set.has(g));
+// Adult detection (Update 108, Justin 2026-12-07 — Adult section CUT,
+// no Adult view anywhere): there is no Adult parent, no age gate, no
+// ?adult=1 admission. The four lanes below are DETECTION ONLY — a
+// channel is adult if it is flagged adult: true in channels.json OR
+// any of its lanes is an Adult lane, and a video is adult if its
+// channel is adult OR its own classified lane (v.videoGenres) is an
+// Adult lane. Adult videos are HIDDEN from everywhere — main feed,
+// Kids, search, Shorts, channel pages, and direct watch links —
+// never routed to a view. The two fully-adult channels (Girls Gotta
+// Eat, Revere Glass) were removed from channels.json entirely, so no
+// adult-flagged channel remains; the channel half of the predicate
+// stays as defence in depth.
 const ADULT_SUB_GENRES = new Set(['cannabis', 'smoking-vaping', 'gambling-casino', 'psychoactive-drugs']);
 const isAdultChannel = (c) => !!c && (c.adult === true || channelSubGenres(c).some((g) => ADULT_SUB_GENRES.has(g)));
+// Video-level adult detection (Update 108, item 11, Justin 2026-12-07):
+// a video is adult if its CHANNEL is adult OR its own classified lane
+// (v.videoGenres) is an Adult lane — a cannabis video from a kids
+// channel is adult even though the channel is not. videoGenres is set
+// at ingest and recomputed on Postgres restore, so this survives a
+// restore. Precision matters more than recall here: a false adult
+// classification hides an innocent video from the whole site, so adult
+// lanes only win on solid evidence (see video-classify.js Rule 10) and
+// the battery in src/fragments/update108-adult-accuracy.js must pass
+// (12/12 true positives, 26/26 near-misses, 0 false positives) before
+// this ships.
+const isAdultVideo = (v) => !!v && (isAdultChannel(byId.get(v.channelId) || {}) || (v.videoGenres || []).some((g) => ADULT_SUB_GENRES.has(g)));
 // Video-level categories (Update 107, Justin 2026-12-07): the main
 // feed, video search and Shorts filter on the VIDEO's classified lane
-// (v.videoGenres, set at ingest), not its channel's lane. Broad genres
-// still match (back-compat), and the Adult-parent special case still
-// admits adult-flagged channels. Channel search keeps the channel
-// matcher above — unchanged.
+// (v.videoGenres, set at ingest), not its channel's lane. Update 108:
+// the old broad-genre fallback (v.genres, the channel's broad names)
+// is gone — see videoMatchesGenreSet. There is no Adult-parent special
+// case any more (Adult cut, 2026-12-07): adult videos never match a
+// genre set. Channel search keeps the channel matcher above — unchanged.
 // expandGenreSet: parent tokens become their lanes. The client expands
 // parents before calling /api/videos and /api/shorts, but /api/search
 // receives raw tokens — a parent token there previously matched
@@ -1119,15 +1125,22 @@ function expandGenreSet(set) {
 const videoMatchesGenreSet = (v, set) => {
   if (!set || !set.size) return true;
   if ((v.videoGenres || []).some((g) => set.has(g))) return true;
-  if ((v.genres || []).some((g) => set.has(g))) return true;
-  return adultParentSelected(set) && isAdultChannel(byId.get(v.channelId) || {});
+  // Update 108: the old (v.genres || []) fallback is GONE. v.genres is
+  // the channel's BROAD genre names ("education", "vlog", "kids",
+  // "family", "science"), and several of those collide with lane slugs
+  // — so a video matched its channel's broad genres IN ADDITION to its
+  // own lane, and per-lane counts summed past the feed total (first
+  // seen on a 142-channel test server: education 60 extra, vlog 15
+  // extra). The Update 107 rule is that a video NEVER falls back to
+  // its channel's lane, and the fallback broke exactly that. Videos
+  // match on videoGenres only now; channel search still uses the
+  // channel matcher (channelMatchesGenreSet, untouched).
+  // Update 108 (Adult cut): an adult video never matches a genre set —
+  // the filters below exclude adult videos before matching anyway, and
+  // there is no Adult view left to admit them into.
+  return false;
 };
 const videoMatchesGenre = (v, genre) => videoMatchesGenreSet(v, expandGenreSet(new Set([genre])));
-const wantsAdult = (req) => {
-  if (String(req.query.adult) === '1') return true;
-  const toks = [req.query.genre, ...String(req.query.genres || '').split(',')].map((t) => String(t || '').trim()).filter(Boolean);
-  return toks.some((t) => ADULT_SUB_GENRES.has(t) || t === 'adult' || t === 'parent:adult');
-};
 
 app.get('/api/videos', (req, res) => {
   // Paginated feed (Update 64): ?limit= (default 30, max 100) &
@@ -1159,10 +1172,20 @@ app.get('/api/videos', (req, res) => {
   //  are untouched — they still list Shorts.
   let list = sortedVideos();
   const { genre, genres, q, maxSubs, subs, length, graduated, channel, sort } = req.query;
-  // Adult (2026-12-06, Justin): off the main feed unless the visitor
-  // selects Adult — same shape as the Shorts rule. Channel pages and
-  // text searches are unaffected.
-  if (!channel && !q && !wantsAdult(req)) list = list.filter((v) => !isAdultChannel(byId.get(v.channelId)));
+  // Adult (Update 108, Justin 2026-12-07 — Adult section CUT): adult
+  // videos are hidden from the main feed ALWAYS — there is no Adult
+  // view, no ?adult=1 admission, no opt-in. Same shape as the Shorts
+  // rule. Channel pages and text searches are unaffected. Update 108,
+  // item 11: the exclusion is video-level (isAdultVideo) — an
+  // adult-lane video from a non-adult channel is off the main feed
+  // too, not just videos from adult-flagged channels.
+  if (!channel && !q) list = list.filter((v) => !isAdultVideo(v));
+  // Video-level adult on channel pages (Update 108, item 11): an
+  // adult-lane video from a NON-adult channel is hidden from that
+  // channel's own listing too — it lives nowhere on the site. (There
+  // are no adult-flagged channels left to carve out: Girls Gotta Eat
+  // and Revere Glass were removed from channels.json entirely.)
+  if (channel) list = list.filter((v) => !isAdultVideo(v));
   // Non-English videos (Update 106, Justin 2026-12-07 — C1 Cyberchase):
   // never in the feed. Same carve-out shape as the Adult rule — channel
   // pages (?channel=) and text searches (?q=) are unaffected, so a
@@ -1229,9 +1252,13 @@ app.get('/api/videos', (req, res) => {
 
 // GET /api/video/:id — one video (watch page when the video is not in
 // the client's paged cache yet, e.g. a direct link / refresh).
+// Update 108 (Adult cut): an adult video 404s here too — there is no
+// Adult view to watch it in, so a direct link must not play it; the
+// client navigates home on !r.ok, same as for an uncached video.
 app.get('/api/video/:videoId', (req, res) => {
   const v = videos.get(req.params.videoId);
   if (!v) return res.status(404).json({ error: 'video not found (it may not be cached yet — try again after the next poll)' });
+  if (isAdultVideo(v)) return res.status(404).json({ error: 'video not found' });
   res.json({ video: v, channel: byId.get(v.channelId) || null, graduated: isGraduated(byId.get(v.channelId)) });
 });
 
@@ -1246,7 +1273,7 @@ app.get('/api/channels', (req, res) => {
   // ?slim=1 — first-paint list only: id, name, handle, subs, lanes, the
   // graduated flag and the adult flag. That is all the feed, the filter
   // panels and the featured pick need (Update 106: the featured pick
-  // must see `adult` at first paint, or a sex-talk channel could be
+  // must see `adult` at first paint, or an adult channel could be
   // picked before the full records backfill). It drops the long text fields (description,
   // blurb, why_similar, watch_first, vetting) plus status/videoCount:
   // 3.5MB raw / 802KB gzipped full → 0.5MB raw / 96KB gzipped slim.
@@ -1450,9 +1477,12 @@ app.get('/api/search', (req, res) => {
   // orders graduated last). Graduated CHANNELS stay searchable like any
   // other channel (Update 63) and show their badge either way.
   if (String(req.query.graduated) !== '1') videos = videos.filter((v) => !isGraduated(byId.get(v.channelId)));
-  // Adult (2026-12-06, Justin): adult videos are excluded from search
-  // video results by default, unless ?adult=1 or an Adult lane is picked.
-  if (!wantsAdult(req)) videos = videos.filter((v) => !isAdultChannel(byId.get(v.channelId)));
+  // Adult (Update 108, Justin 2026-12-07 — Adult section CUT): adult
+  // videos are excluded from search video results ALWAYS — there is no
+  // ?adult=1 admission any more. Update 108, item 11: video-level
+  // (isAdultVideo) — an adult-lane video from a non-adult channel is
+  // excluded too.
+  videos = videos.filter((v) => !isAdultVideo(v));
   // Top Rated sort (Update 78): Wilson-smoothed, rated items only.
   if (sortTop) {
     const vOrder = new Map(Object.entries(ratings.items).filter(([key, it]) => key.startsWith('video:') && (it.up + it.down) >= MIN_VOTES_TO_SHOW).map(([key, it]) => ({ id: key.slice(6), wilson: wilsonScore(it.up, it.down), total: it.up + it.down })).sort((a, b) => b.wilson - a.wilson || b.total - a.total).map((x, i) => [x.id, i]));
@@ -1514,9 +1544,11 @@ app.get('/api/shorts', async (req, res) => {
   // included when ?graduated=1 is passed. When included they sit at the
   // very end (sortedVideos orders graduated last), same as the main feed.
   if (String(graduated) !== '1') list = list.filter((v) => !isGraduated(byId.get(v.channelId)));
-  // Adult (2026-12-06, Justin): adult Shorts excluded by default, unless
-  // ?adult=1 or an Adult lane is picked.
-  if (!wantsAdult(req)) list = list.filter((v) => !isAdultChannel(byId.get(v.channelId)));
+  // Adult (Update 108, Justin 2026-12-07 — Adult section CUT): adult
+  // Shorts are excluded ALWAYS — there is no ?adult=1 admission any
+  // more. Update 108, item 11: video-level (isAdultVideo) — an
+  // adult-lane Short from a non-adult channel is excluded too.
+  list = list.filter((v) => !isAdultVideo(v));
   // Non-English videos (Update 106, Justin 2026-12-07 — C1 Cyberchase):
   // never in the Shorts feed. Channel pages (?channel=) are unaffected.
   if (!channel) list = list.filter((v) => isEnglishVideo(v));

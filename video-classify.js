@@ -93,6 +93,21 @@
 //     was behind most of the remaining misses. A single TITLE word
 //     scores 2 and still classifies; two description words score 2
 //     and still classify. Score 0 or 1 -> ['other'].
+//  9. KIDS GATE (Update 108, 2026-12-07, live bug; signal list revised
+//     after the first live test run the same day): a video lands in a
+//     kids lane ONLY if its channel is a kids channel OR its title /
+//     first-500-chars description carries an explicit kids signal —
+//     bare words (kids, toddler(s), infant(s), nursery, preschool,
+//     kindergarten, lullaby/lullabies, phonics, alphabet, childcare,
+//     daycare, playschool, montessori) or audience phrases ("for
+//     kids/children/toddlers/babies/infants/preschoolers/
+//     kindergarteners", "kids'/children's/toddlers'/babies'/infants'",
+//     "kid-friendly"). 'child', 'children', 'baby', 'babies' and
+//     'kid' (singular) are NOT bare signal words — they admit videos
+//     ABOUT children, videos FOR PARENTS, and "as a kid" nostalgia.
+//     Otherwise kids lanes are skipped outright and the video falls
+//     through to its best non-kids lane or to Other. See the Rule 9
+//     note above classifyVideo for the full reasoning.
 //  6. Exactly one lane per video (the best-scoring one). A video shows
 //     under its classified lane and under that lane's parent(s); it does
 //     NOT show under its channel's lane unless that is also the
@@ -102,6 +117,23 @@
 //     description only, at ingest (fetchChannel) and at Postgres restore
 //     (loadVideos). It is recomputed, never stored in the database, so
 //     no migration is needed on Render/Neon.
+//  10. ADULT PRECISION BAR (Update 108, item 11): an adult lane only
+//     wins on solid evidence — a phrase hit ("smoking weed", "magic
+//     mushrooms", "getting high", "smoking meth"), a strong-word hit
+//     (ADULT_STRONG: cannabis, marijuana, thc, vaping/vape, cigarette,
+//     tobacco, nicotine, cigar, hookah, blackjack, roulette, baccarat,
+//     poker, psilocybin, mdma, shrooms, microdosing), or score
+//     >= 5 (five points of weak evidence — four is what a film title
+//     plus one idiom earns). A lone ambiguous word scores 2
+//     at most and fails the bar: "Casino" the film, "smoking" a
+//     brisket, "drugs" in a diabetes story, "weed" in a garden,
+//     "high" for altitude, "pot" as cookware. Phrase-only words
+//     (mushroom, high, magic, getting) never count standalone for
+//     adult lanes. Precision beats recall
+//     here — a false adult hides an innocent video from nearly the
+//     whole site. The bar applies to the LANE assignment only;
+//     adult-flagged CHANNELS are still adult regardless of the lane
+//     (see isAdultVideo in server.js).
 const vocab = require('./video-vocab.json');
 
 const VIDEO_OTHER = 'other';
@@ -136,6 +168,100 @@ const STOPWORDS = new Set([
 
 const KIDS = new Set(vocab.kidsLanes);
 const ADULT = new Set(vocab.adultLanes);
+// Rule 10 — ADULT PRECISION BAR (Update 108, item 11, Justin).
+// Precision matters more than recall for adult lanes: a false adult
+// classification hides an innocent video from nearly the whole site
+// (main feed, Kids, search, Shorts, its own channel page). So an
+// adult lane only wins when the evidence is solid — one of:
+//   (a) a PHRASE hit (e.g. "smoking weed", "magic mushrooms",
+//       "getting high", "smoking meth", "sports betting") — phrases
+//       weigh 3;
+//   (b) a STRONG-word hit — a word that is unambiguous on its own
+//       (cannabis, marijuana, thc, vaping, cigarette, tobacco,
+//       nicotine, cigar, hookah, blackjack, roulette, baccarat,
+//       poker, psilocybin, mdma, shrooms, microdosing) — 'lsd' is
+//       deliberately NOT strong: the band LSD would false-positive —
+//       and 'betting' is deliberately NOT strong either: "betting
+//       big on this being a great episode" is an idiom, not gambling,
+//       and it is what let a film podcast about the movie Casino
+//       pass the bar on the live test feed;
+//   (c) score >= 5 — five points of weak evidence, not four: four
+//       is what a film title plus one idiom earns ("Casino" in the
+//       title and description + "betting" in the description), and
+//       four is what a mushroom-soup recipe earns ("mushroom" +
+//       "high" in the mountains — see ADULT_PHRASE_ONLY below).
+// A single ambiguous bare word ("casino" in a film podcast title,
+// "smoking" in a BBQ video, "drugs" in a diabetes-drug story,
+// "weed" in a gardening video, "high" for altitude, "pot" for
+// cookware) scores 2 at most and does NOT classify as adult — the
+// video falls through to its best non-adult lane or to Other.
+// Strong words are stemmed at load with the same stemmer, so
+// 'vaping'/'vape' share the 'vap' stem and 'cigarette' matches
+// 'cigarettes'.
+// Tightened 2026-12-07 after the live test feed surfaced two false
+// positives the synthetic battery had missed (its short descriptions
+// did not carry the real RSS text): a mushroom-soup recipe from a
+// cooking channel (psychoactive-drugs:4) and the Blank Check film
+// podcast about Scorsese's Casino (gambling-casino:4S). Both now
+// classify Other, and both real descriptions are near-miss cases in
+// the battery (update108-adult-accuracy.js) so the gate covers them.
+const ADULT_STRONG = new Set([
+  'cannabis', 'marijuana', 'thc', 'vaping', 'vape',
+  'psilocybin', 'mdma', 'shrooms', 'microdosing',
+  'cigarette', 'tobacco', 'nicotine', 'cigar', 'hookah',
+  'blackjack', 'roulette', 'baccarat', 'poker',
+].map(stem));
+// Words that only carry adult meaning INSIDE their phrase, so they
+// never count as standalone evidence for an adult lane (Rule 10b):
+// 'mushroom' only means the drug in "magic mushrooms" — on its own
+// it is food ("mushroom soup"); 'high' only in "getting high" — on
+// its own it is altitude ("high in the mountains"); 'magic' only in
+// "magic mushrooms"; 'getting' only in "getting high". Stemmed forms:
+// 'getting' stems to 'gett'. The phrase itself still counts when it
+// hits. Non-adult lanes are unaffected — foraging still scores
+// 'mushroom', magic-card-tricks still scores 'magic'.
+const ADULT_PHRASE_ONLY = new Set(['mushroom', 'high', 'magic', 'gett']);
+// Rule 9 — explicit kids-signal words (Update 108, revised after the
+// first live test run on 2026-12-07). 'child', 'children', 'baby' and
+// 'babies' are NOT bare signal words: the first run showed they admit
+// videos ABOUT children and videos FOR PARENTS — true crime about
+// missing children, news about Ukrainian children, parenting advice
+// for "your child", a budget video with "a baby on the way". Those
+// words only count inside an audience construction ("for children",
+// "children's stories"). 'kid' (singular) is not a bare signal
+// either: "as a kid" / "when I was a kid" is an adult reminiscing, and
+// it leaked a true-crime Christmas video into kids-seasonal on the
+// second run. "Kid-friendly" covers the genuine singular use and lives
+// in the phrases below. Bare words are the ones that only ever mean
+// the kid audience or kid settings: kids, toddler(s), infant(s),
+// nursery, preschool, kindergarten, lullaby/lullabies, phonics,
+// alphabet, childcare, daycare, playschool, montessori.
+const KIDS_SIGNAL = new Set([
+  'kids', 'toddler', 'toddlers', 'infant', 'infants',
+  'nursery', 'preschool', 'kindergarten', 'kindergartner', 'kindergartners',
+  'lullaby', 'lullabies', 'phonics', 'alphabet',
+  'childcare', 'daycare', 'playschool', 'montessori',
+].map(stem));
+// Phrases that signal the video is MADE FOR kids (Update 108,
+// revised): the audience construction "for X" and the plural
+// possessive "X's" — "stories for children", "children's songs",
+// "songs for toddlers" — plus "kid-friendly", the genuine singular
+// use of "kid". Checked on the raw lowercased text (not stemmed):
+// the trailing boundary is dropped after an apostrophe, because "'"
+// is a non-word character and \b would never match there.
+const KIDS_SIGNAL_PHRASES = [
+  'for kids', 'for children', 'for toddlers', 'for babies', 'for infants',
+  'for preschoolers', 'for kindergarteners',
+  "kids'", "children's", "toddlers'", "babies'", "infants'",
+  'kid-friendly', 'kid friendly',
+];
+const KIDS_SIGNAL_PHRASE_RES = KIDS_SIGNAL_PHRASES.map((p) => new RegExp('\\b' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (p.endsWith("'") ? '' : '\\b')));
+function hasKidsSignal(title, description) {
+  const toks = tokenize(title).concat(tokenize(String(description || '').slice(0, 500)));
+  if (toks.some((t) => KIDS_SIGNAL.has(t))) return true;
+  const text = (String(title || '') + ' ' + String(description || '').slice(0, 500)).toLowerCase();
+  return KIDS_SIGNAL_PHRASE_RES.some((re) => re.test(text));
+}
 // Tree order index for the final tie-break (rule 4c).
 const TREE_INDEX = new Map(vocab.treeOrder.map((slug, i) => [slug, i]));
 
@@ -223,12 +349,21 @@ function indexField(text) {
   return { words, pairs, flat: ' ' + toks.join(' ') + ' ' };
 }
 function fieldScore(laneKw, field) {
-  let score = 0;
-  for (const [w, weight] of laneKw.words) if (field.words.has(w)) score += weight;
-  for (const [p, weight] of laneKw.phrases) {
-    if (p.split(' ').length === 2 ? field.pairs.has(p) : field.flat.includes(' ' + p + ' ')) score += weight;
+  // Returns { score, phraseHit, strongHit } — Rule 10 needs to know
+  // HOW the score was earned, not just how big it is: a phrase hit
+  // or a strong-word hit is solid adult evidence, a lone ambiguous
+  // word is not. strongHit only matters for adult lanes, but it is
+  // computed for every lane (one Set lookup per matched word).
+  let score = 0, phraseHit = false, strongHit = false;
+  for (const [w, weight] of laneKw.words) {
+    // Rule 10b: phrase-only words never count standalone for adult lanes.
+    if (ADULT.has(laneKw.lane) && ADULT_PHRASE_ONLY.has(w)) continue;
+    if (field.words.has(w)) { score += weight; if (ADULT_STRONG.has(w)) strongHit = true; }
   }
-  return score;
+  for (const [p, weight] of laneKw.phrases) {
+    if (p.split(' ').length === 2 ? field.pairs.has(p) : field.flat.includes(' ' + p + ' ')) { score += weight; phraseHit = true; }
+  }
+  return { score, phraseHit, strongHit };
 }
 
 function laneFamily(lane) {
@@ -258,29 +393,78 @@ function classifyVideo({ title, description, channel }) {
   const descField = indexField(String(description || '').slice(0, 500));
   const fam = channelFamily(channel);
   const own = new Set(channelLanes(channel));
-  let best = null; // { lane, score, familyMatch, ownLane, order }
+  // Rule 9 (Update 108): the kids gate. A video may take a kids lane
+  // only if its channel is a kids channel or its title/description
+  // carries an explicit kids signal. Otherwise kids lanes are skipped
+  // outright — the video falls through to its best non-kids lane or
+  // to Other. (The family tie-break in rule 4a stays, but it only
+  // breaks ties among lanes that passed the gate.)
+  const kidsAllowed = fam === 'kids' || hasKidsSignal(title, description);
+  // Rule 10 (Update 108, item 11): an adult lane only competes when
+  // it passes the precision bar — a phrase hit, a strong-word hit, or
+  // score >= 5. A failing adult candidate is dropped outright (never
+  // wins on a tie-break), so a lone "casino" / "smoking" / "drugs"
+  // word can never take an adult lane. Among the survivors, a passing
+  // adult lane beats a non-adult lane on a score tie — solid adult
+  // evidence outranks the channel-family prior (rule 4a), which is
+  // what keeps a kids channel's cannabis video out of the kids lanes
+  // instead of tying into kids-cooking. Selection key, in order:
+  // score, adult-pass, family match, own lane, tree order.
+  const adultPass = (cand) => ADULT.has(cand.lane) && (cand.phraseHit || cand.strongHit || cand.score >= 5);
+  const key = (c) => [c.score, adultPass(c) ? 1 : 0, c.familyMatch, c.ownLane, -c.order];
+  const betterThan = (cand, cur) => {
+    if (!cur) return true;
+    const a = key(cand), b = key(cur);
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i];
+    return false;
+  };
+  let best = null; // { lane, score, phraseHit, strongHit, familyMatch, ownLane, order }
   for (const laneKw of LANE_KEYWORDS) {
-    const score = fieldScore(laneKw, titleField) * 2 + fieldScore(laneKw, descField);
+    if (!kidsAllowed && KIDS.has(laneKw.lane)) continue;
+    const t = fieldScore(laneKw, titleField);
+    const d = fieldScore(laneKw, descField);
+    const score = t.score * 2 + d.score;
     if (score <= 0) continue;
     const cand = {
       lane: laneKw.lane,
       score,
+      phraseHit: t.phraseHit || d.phraseHit,
+      strongHit: t.strongHit || d.strongHit,
       familyMatch: laneFamily(laneKw.lane) === fam ? 1 : 0,
       ownLane: own.has(laneKw.lane) ? 1 : 0,
       order: TREE_INDEX.has(laneKw.lane) ? TREE_INDEX.get(laneKw.lane) : 9999,
     };
-    if (!best
-      || cand.score > best.score
-      || (cand.score === best.score && cand.familyMatch > best.familyMatch)
-      || (cand.score === best.score && cand.familyMatch === best.familyMatch && cand.ownLane > best.ownLane)
-      || (cand.score === best.score && cand.familyMatch === best.familyMatch && cand.ownLane === best.ownLane && cand.order < best.order)) {
-      best = cand;
-    }
+    if (ADULT.has(laneKw.lane) && !adultPass(cand)) continue; // Rule 10: fails the bar, never wins
+    if (betterThan(cand, best)) best = cand;
   }
   // Rule 8: a best score under 2 is a lone description word — not
   // enough signal to classify. -> Other.
   return best && best.score >= 2 ? [best.lane] : [VIDEO_OTHER];
 }
+// Rule 9 — KIDS GATE (Update 108, 2026-12-07, live bug): a video lands
+// in a kids lane ONLY when the gate passes — its channel is a kids
+// channel (channelFamily 'kids'), OR its title/description carries an
+// explicit kids signal (KIDS_SIGNAL below). Before this, a general
+// video matching ONLY a kids lane got that lane outright: generic
+// words that exist only in kids vocab ('christmas' in kids-seasonal,
+// 'calm' in kids-bedtime, 'habits' in kids-health, 'draws' in
+// kids-crafts) leaked true crime, news, finance, fitness, sports and
+// cooking videos into the Kids tab at full-feed scale, because the
+// family tie-break (rule 4a) only helps on ties. With the gate, a
+// non-kids video that would have taken a kids lane falls through to
+// its best NON-kids lane (score >= 2) or to Other — e.g. a general
+// Christmas cooking video goes to cooking-home-recipes or Other,
+// never kids-seasonal. The gate runs on the same text as the
+// classifier (title + first 500 chars of description) and on the
+// stemmed tokens, so 'toddlers' matches 'toddler' and 'lullabies'
+// matches 'lullaby'. The audience phrases are checked on the raw
+// lowercased text instead, so "for children" and "children's stories"
+// count but "children went missing" does not. Signal words are
+// deliberately narrow — words parents use ABOUT kids ('family',
+// 'school', 'daughter', 'toys') are NOT signal, because the kids rule
+// is videos DESIGNED FOR kids, not videos about kids. A kids channel's
+// own video needs no signal words: the channel family passes the gate
+// on its own.
 
 // Debug helper for tests: top N lanes with scores for a video.
 function classifyDebug({ title, description, channel }, topN = 5) {
@@ -288,20 +472,34 @@ function classifyDebug({ title, description, channel }, topN = 5) {
   const descField = indexField(String(description || '').slice(0, 500));
   const fam = channelFamily(channel);
   const own = new Set(channelLanes(channel));
+  // Rule 9 (Update 108): same kids gate as classifyVideo, so the
+  // debug top-N list never shows a kids lane the real classifier
+  // would have refused.
+  const kidsAllowed = fam === 'kids' || hasKidsSignal(title, description);
   const scored = [];
   for (const laneKw of LANE_KEYWORDS) {
-    const score = fieldScore(laneKw, titleField) * 2 + fieldScore(laneKw, descField);
+    if (!kidsAllowed && KIDS.has(laneKw.lane)) continue;
+    const t = fieldScore(laneKw, titleField);
+    const d = fieldScore(laneKw, descField);
+    const score = t.score * 2 + d.score;
     if (score > 0) {
       scored.push({
         lane: laneKw.lane, score,
+        phraseHit: t.phraseHit || d.phraseHit,
+        strongHit: t.strongHit || d.strongHit,
         familyMatch: laneFamily(laneKw.lane) === fam ? 1 : 0,
         ownLane: own.has(laneKw.lane) ? 1 : 0,
         order: TREE_INDEX.has(laneKw.lane) ? TREE_INDEX.get(laneKw.lane) : 9999,
       });
     }
   }
-  scored.sort((a, b) => b.score - a.score || b.familyMatch - a.familyMatch || b.ownLane - a.ownLane || a.order - b.order);
+  scored.sort((a, b) => {
+    // Same selection order as classifyVideo (rule 4 + Rule 10): score,
+    // adult-pass, family match, own lane, tree order.
+    const ap = (c) => (ADULT.has(c.lane) && (c.phraseHit || c.strongHit || c.score >= 5)) ? 1 : 0;
+    return b.score - a.score || ap(b) - ap(a) || b.familyMatch - a.familyMatch || b.ownLane - a.ownLane || a.order - b.order;
+  });
   return { result: classifyVideo({ title, description, channel }), top: scored.slice(0, topN) };
 }
 
-module.exports = { classifyVideo, classifyDebug, VIDEO_OTHER, laneCount: LANE_KEYWORDS.length };
+module.exports = { classifyVideo, classifyDebug, hasKidsSignal, VIDEO_OTHER, laneCount: LANE_KEYWORDS.length };

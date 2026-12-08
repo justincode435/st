@@ -5011,3 +5011,396 @@ the channel filter list are unchanged (channel's `sub_genre`).
 - Shipped: `smalltube-update107-3291ch.zip` (24 files: the 22 Update 106
   files plus `video-classify.js` and `video-vocab.json`). Nothing pushed
   to GitHub, nothing deployed to Render — Justin deploys himself.
+
+## Update 108 — Live-issues fix (items 1–9, 11–14) + Adult section CUT + expanded channel descriptions (2026-12-07; 3,291 → 3,289 channels, shipped as smalltube-update108-3289ch.zip)
+
+- Source: Justin found 5 issues live on Update 107 and authorized the fix
+  build 2026-12-07 ~11:33 CST. Scope additions from Justin, voice the same
+  day: item 6 card meta line (~12:30), item 7 Refresh Feed pinning (~12:35),
+  item 8 remove the feed Videos/Channels selector (~12:38), item 9 search
+  results type selector (~12:39), item 10 no ads in Adult views (~12:46 —
+  MOOT after the Adult cut), item 11 video-level adult detection (~12:47,
+  hard test gate confirmed ~12:48), item 12 revise all site copy to sound
+  human (~12:57), item 13 show the channel description on watch pages
+  (~13:18), item 14 backfill reminder in the setup banner (~13:51).
+  Adult section CUT decided by Justin 2026-12-07 ~13:28 CST (voice).
+  Expanded descriptions merged by a separate coordinator and verified
+  2026-12-07 ~13:31–13:32 CST (3,289 channels, avg ~108 words, 0
+  em-dashes, blurb == description everywhere).
+- Result: 3,291 → 3,289 (−2). Girls Gotta Eat (@girlsgottaeat,
+  UCQHxTjMaqMDDvKvooGLGQLQ, 41,300 subs, podcast-comedy-conversational,
+  adult: true) and Revere Glass (@RevereGlass, UCvwKPDDUdI5xn8GGg70gLFA,
+  101,259 subs, glassblowing, adult: true) removed from channels.json
+  entirely. Denied-register entries added at the top of Section 1 noting
+  PRODUCT DECISION, not a vetting fail (both PASSED vetting on the normal
+  bar — Revere Glass 6/6 praise, 3/3 embed clean) so no future round
+  re-adds them. Counts: Section 1 1213 → 1215, total unique 2844 → 2846,
+  denied 2818 → 2820. Verified before zipping: exactly 3,289 channels,
+  3,289 unique IDs, zero adult: true records, both channels gone.
+- Item 1 — Kids tab leaks general videos (CRITICAL, verified live):
+  root cause was the classifier matching generic single words
+  ('christmas', 'calm', 'habits', 'draws') that exist only in kids-lane
+  vocab; the family tie-break only helps on ties. Fix
+  (video-classify.js, Rule 9 KIDS GATE): a video lands in a kids lane
+  ONLY if its channel is a kids channel (channel family kids) OR its
+  title/first-500-chars description carries an explicit kids signal.
+  Signal rule: bare words (stemmed) kids, toddler(s), infant(s),
+  nursery, preschool, kindergarten, kindergartner(s),
+  lullaby/lullabies, phonics, alphabet, childcare, daycare, playschool,
+  montessori; phrases (raw lowercased, word boundaries) for kids, for
+  children, for toddlers, for babies, for infants, for preschoolers, for
+  kindergarteners, kids', children's, toddlers', babies', infants',
+  kid-friendly, kid friendly. NOT bare signal words: child, children,
+  baby, babies, kid (singular) — they admit videos ABOUT children,
+  videos FOR PARENTS, and "as a kid" nostalgia. Gate unit test 23/23
+  pass (src/fragments/update108-gate-unit-test.js). API battery: Kids
+  tab 348 videos, ZERO general-channel videos; the 7 named live-leak
+  channels (Adam Garratt, Kuba Cielen, Crime and Coffee Couple, Profiling
+  Evil, Lisa Remillard, Joe Invests, Going West) contribute 0.
+- Item 2 — duplicate "Clear all" button: removed the secondary button
+  beside the status line (index.html #clearFiltersBtn, its toggle in
+  syncToolbarLabels, its handler). Clearing still lives in the
+  Categories/Filters panels. Verified: selecting a category shows nothing
+  beside the status line; panel Clear still works.
+- Item 3 — mobile top bar: one bar now, order SmallTube, Shorts, Kids,
+  Search, Contact, night mode at the far end. Search is the magnifier
+  icon + the word "Search" (styled like Contact); "Contact Us" is now
+  "Contact"; lightbulb icon gap tightened. Verified by real phone-size
+  render at 390/360/320px: one line, height 48px, right edge inside the
+  bar.
+- Item 4 — mobile Shorts info: on ≤900px the info block moved from a
+  full-width bottom overlay to a right-side block (left:auto; right:12px;
+  width:min(300px,70%)). Desktop 260px side panel untouched. Verified at
+  390px: info rect sits right-side, not full-width.
+- Item 5 — fullscreen Shorts rework: fullscreen shows clean video only
+  (info hidden unless the panel is open); swipe right slides in the
+  description/title/channel + rating panel, swipe left closes it
+  (horizontal-dominant only, no preventDefault, so vertical swipe still
+  changes Short); new "★ Rate" button in the top bar (fullscreen only)
+  toggles the panel; one slim horizontal bar holds Sound, Rate, Exit
+  fullscreen side by side; Sound button now always reads "Sound" with
+  only the speaker icon changing. Wide fullscreen (≥901px) opens the
+  panel by default. Verified by real phone-size render: clean video, Rate
+  opens the panel, ✕ closes it.
+- Item 6 — card meta line: line 1 is now "channel name · X views ·
+  Y subs" (views BEFORE subs), line 2 is date only. Unknown/null view
+  count omits views entirely — and a viewCount of 0 omits them too (the
+  server sends 0 for some RSS videos; the browser test caught a live
+  "0 views" card, fixed with a "> 0" guard in cardChannelLineHtml and the
+  same guard in the watch header watchMetaLine, which keeps its date ·
+  duration · views format). Applies everywhere videoCard renders (main
+  feed, search results, channel pages, watch-page related cards). The
+  separate Shorts card renderer (shortItemHtml, channel · subs only, no
+  views) was deliberately LEFT AS-IS — late-arriving views cannot patch
+  it, and a half-working change would be worse. Verified at 390/360/320px:
+  views-before-subs on every card that has views, date-only line 2, no
+  "0 views" anywhere, no horizontal overflow.
+- Item 7 — Refresh Feed pinning (broken live, fixed not just re-verified):
+  root cause found with live evidence: the 100-per-response cap + the
+  one-time Neon backfill still running. Live ?newAfter= totals measured
+  2026-12-07 ~18:47 UTC: 1h ago → 15,317; 3h → 15,331; 6h → 15,353,
+  while the plain feed total was 14,760 (then 16,799 minutes later);
+  page-1 firstSeenAt ages: ALL 30 videos cached within the last 49
+  minutes. The poller (45 channels/5 min) was still working through 3,291
+  channels for the first time in Postgres mode — ~600 videos/hour cached
+  with firstSeenAt=now — so the session-new set was thousands of videos,
+  the single 100-video batch returned only the 100 most recently
+  PUBLISHED, and the rest scattered. Dead hypotheses ruled out by live
+  evidence: (a) firstSeenAt lost on Postgres restore (live /api/videos
+  returns real firstSeenAt; store.js has first_seen_at TIMESTAMPTZ NOT
+  NULL DEFAULT now(); upsert does not touch it); (c) the ?newAfter=
+  server param (filter runs BEFORE limit/offset slicing). Fix
+  (refreshFeedInPlace in app.js): the batch is now PAGED — ?newAfter=
+  with limit=100, offset stepping, until hasMore is false, up to 5 pages
+  (500 videos); the server's 100-per-response cap is kept. Also fixed
+  while testing: the new-videos pill counted /api/health videosCached (a
+  global total that includes Shorts, which never appear in the main
+  feed), so it promised more videos than Refresh could pin (seen in the
+  test: pill said 120, Refresh pinned 85, the other 35 were Shorts). The
+  pill now counts feed-eligible videos via ?newAfter= (limit=1, total),
+  with a post-Refresh re-baseline (pillBaseline) so it does not reappear
+  for videos just pinned. Pinning test v2 (reproduction test, real
+  browser + test server, /tmp/pptr/update108-pinning-test.js): 17/17
+  checks pass — arrival of 8 channels (~120 videos, over the cap, plus
+  ~123 more the running poller cached mid-test) pins 164/164
+  feed-eligible via the pill and 174/174 via the button (arrival 2 added
+  15 more), the pill count equals the feed-eligible count exactly (164),
+  every pinned card carries a NEW tag, the NEW block is contiguous at the
+  front, baseline never moves mid-session, fresh load shows plain
+  chronological order with no tags. Known limitation (NOT fixed): the
+  baseline is a proxy — newest firstSeenAt in page 1 at load — and can
+  lag the actual page-load time when the poller is active, so a few
+  videos cached minutes before load can wrongly count as NEW (false
+  positives, not missing pins).
+- Item 8 — feed Videos/Channels selector removed: the Channels view is
+  gone completely — radio toggle, change handler, channelGrid,
+  renderChannels, showMoreChannels, activeTab/channelsShown and all
+  activeTab === 'channels' branches removed (grep confirms zero remaining
+  references). KEPT WORKING: channel search (type=channels), channel
+  cards in search, channel pages from video cards and search; server-side
+  /api/search channels support untouched. Verified: no dead toggle, no JS
+  errors, channel search by name finds Jensen Fly Fishing.
+- Item 9 — search results type selector: new visible selector on the
+  search results page — All (channels + videos) / Channels only / Videos
+  only, styled as chips matching the existing filter styling. Default
+  stays All, channels section first then videos. Reused the existing
+  plumbing (searchType, doSearch ?type=, server ?type=channels|videos,
+  renderSearchVideos branching). Switching re-runs the search
+  immediately; the choice persists in the URL (?type=) via
+  history.replaceState (no reload, no double search); the buttons sync
+  from shared links too. Verified: All (channels then videos), Channels
+  only (no videos), Videos only (no channels), switching mid-search,
+  shared links ?type=channels and ?type=videos, empty-result search in
+  each mode. The feed stays videos-only while search keeps all three
+  modes.
+- Item 10 — no ads in Adult views: MOOT after the Adult cut. There are no
+  Adult views anymore; ads never encounter adult content because adult
+  content is hidden entirely. Any adult-view ad guards written for this
+  item were REMOVED as part of the cut. Ads still work normally in
+  ordinary views (verified: one in-feed ad card per 25 cards, one search
+  ad card, sidebar slot visible on the normal feed). Unresolved flag for
+  Justin: search-ads cadence discrepancy — code SEARCH_AD_EVERY = 20;
+  MEMORY says search ads are after every 15 videos per Justin 2026-12-04,
+  while an index.html comment says after every 10.
+- Item 11 — video-level adult detection, now the HIDING mechanism: any
+  video whose classified lane is an Adult lane (cannabis, smoking-vaping,
+  gambling-casino, psychoactive-drugs) is EXCLUDED from EVERYWHERE — main
+  feed, Kids, search, Shorts, the channel's own video listing, and direct
+  watch links (/api/video/:id 404s for adult videos). There is no Adult
+  view to route to. Adult-flagged channels keep no special behaviour —
+  the two fully-adult channels were removed from channels.json entirely.
+  Rule 10 ADULT PRECISION BAR v2 (video-classify.js): an adult lane only
+  wins on solid evidence — (a) a PHRASE hit ("smoking weed", "magic
+  mushrooms", "getting high", "smoking meth" — phrases weigh 3); (b) a
+  STRONG-word hit; or (c) score ≥ 5 (raised from 4 — "five points of weak
+  evidence, not four — four is what a film title plus one idiom earns").
+  A lone ambiguous bare word scores 2 at most and fails. ADULT_STRONG
+  set (stemmed at load): cannabis, marijuana, thc, vaping, vape,
+  psilocybin, mdma, shrooms, microdosing, cigarette, tobacco, nicotine,
+  cigar, hookah, blackjack, roulette, baccarat, poker. lsd is deliberately
+  NOT strong (the band LSD would false-positive). betting was REMOVED from
+  ADULT_STRONG (poker added instead). ADULT_PHRASE_ONLY — words that only
+  carry adult meaning inside their phrase never count as standalone
+  evidence: 'mushroom' (magic mushrooms), 'high' (getting high), 'magic'
+  (magic mushrooms), 'getting' (getting high). Failing adult candidates
+  are dropped outright (never win on a tie-break); among survivors, a
+  passing adult lane beats a non-adult lane on a score tie. Adult lanes
+  got real aliases for the first time (they previously had NO aliases —
+  vocab was just the 6 bare slug words): cannabis: 'cannabis marijuana
+  thc smoking weed edibles'; smoking-vaping: 'vaping tobacco nicotine
+  cigar hookah smoking cigarette'; gambling-casino: 'gambling casino
+  poker blackjack roulette slots jackpot sports betting baccarat craps';
+  psychoactive-drugs: 'cocaine heroin meth psilocybin mdma lsd shrooms
+  magic mushrooms microdosing getting high smoking meth'. Deliberately NOT
+  added: 'pot' (cookware), 'hemp'/'cbd' (cooking), 'fentanyl'/'opioid'
+  (medical/educational news), 'ecstasy' (joy ambiguity), 'crack' bare.
+  generate-video-vocab.js now explicitly appends the adult lanes
+  (ADULT_LANES) so a regen cannot drop them — they are not in the tree
+  and no channel uses them. Regenerated video-vocab.json: 260 lanes,
+  parents no longer contains 'adult'. Accuracy battery — HARD GATE,
+  PASSES (src/fragments/update108-adult-accuracy.js, uses the real
+  classifyVideo): 12/12 true positives, 26/26 near-miss negatives clean,
+  0 false positives, 0 false negatives. Two real false positives found
+  on the live test feed drove the Rule 10 v2 tightening and are now in
+  the battery as near-miss cases: (1) "Peace in the silence of the
+  mountains — Amazing mushroom soup with rabbit" (Village Carpathian
+  cuisine) was psychoactive-drugs:4 (mechanism: 'mushroom' + 'high' each
+  counted standalone), now → cooking-home-recipes; (2) "Casino with Emily
+  Yoshida" (Blank Check with Griffin & David, film podcast) was
+  gambling-casino:4S (mechanism: 'betting' was strong + idiomatic
+  "betting big on this being a great episode"), now → Other. After the
+  tightening the test feed contains ZERO adult-lane videos. Live-corpus
+  check: all 16 adult-lane videos on the live site under the OLD Update
+  107 classifier re-classify as clean under Rule 10 v2 (2 BBQ "smoking"
+  false positives; 8 gambling-casino including "UFC SAUDI BETTING
+  PREVIEW", "WINNING $10,000 AT THE CASINO!" (scores only 2 — thin
+  description, a genuine gambling video that doesn't clear the bar;
+  recall miss, precision > recall), "Ed Gamble" surname false positives,
+  idiom "gamble" cases; 6 psychoactive-drugs all crime/documentary drug
+  mentions). A live search for 20 strong words returned 156 unique videos
+  across the whole live site (3,291 channels, ~25k videos) and ZERO pass
+  the Rule 10 v2 adult bar. Consequence: no real adult-lane video exists
+  anywhere in the live corpus under the new bar, so the lane-path
+  placement can only be verified at classifier + code level; the
+  hide-everywhere placement test proves the endpoint invariants on the
+  test feed (18/18, see below). Known edges (documented, not gating):
+  "Trying LSD for the First Time" misses by design (bare-LSD, no strong
+  word/phrase/5+ score) — precision > recall per Justin's call; the LSD
+  band now classifies Other.
+- Adult cut — code removal: server.js: channelMatchesGenreSet adult
+  disjunct, adultParentSelected, wantsAdult removed; /api/videos
+  main-feed, channel-page, search and Shorts exclusions now unconditional;
+  /api/video/:id 404s adult videos; videoMatchesGenreSet returns false
+  for adult videos (defence in depth); ADULT_SUB_GENRES, isAdultChannel,
+  isAdultVideo KEPT as the detection layer. public/app.js: ADULT_SUBS
+  kept as the detection list; searchChannels removed; adultModeOn,
+  searchResultsIncludeAdult, currentViewHasAdult deleted; syncAdSlots()
+  simplified (banner hidden iff feedView); the entire age-gate block
+  deleted (ADULT_KEY, adultVerified, setAdultVerified, isAdultToken,
+  setHasAdult, stripAdultTokens, pendingAdultRestore, showAgeGate,
+  maybeShowPendingAgeGate); CATEGORIES_TREE Adult parent entry removed;
+  featuredPool() adult pool removed (Featured pick is never adult; Kids
+  pool unchanged); Watch button always excludes adult videos; feed fetch
+  ?adult=1 removed; showWatch adultCtx removed; channel-page chAdult
+  removed. public/index.html: age-gate modal (#ageGateModal) removed.
+  public/style.css: age-gate comment + .age-gate-actions rule removed.
+  VETTING_PROCESS.md §1/§4 updated to the new rule (adult content HIDDEN
+  not listed; hide list = Google-restricted categories only;
+  mature-but-acceptable stays; adult-only channels REMOVED not listed;
+  occasional adult video from a normal-lane channel stays listed, only
+  that video hides automatically; do NOT assign Adult lanes as primaries;
+  do NOT set adult: true).
+- Item 12 — site copy revised to sound human: same no-hyphen rule as the
+  channel blurbs — "would an average person writing casually actually
+  hyphenate this?" No mid-sentence em-dash breaks AND no
+  compound-adjective hyphens; hyphens stay ONLY inside verbatim
+  names/titles. Stiff, over-formal, filler sentences rewritten in plain,
+  natural language. Scope: all fixed user-facing copy in
+  src/public/index.html (About, Privacy Policy, Contact Us, setup banner,
+  sidebar, footer, empty states, headings, button labels) and user-facing
+  strings in src/public/app.js. Did NOT rewrite the 3,291 live channel
+  blurbs (separate expanded-blurb rollout) and did NOT touch code logic,
+  layout, or styles beyond what a wording change requires. 130 wording
+  changes applied and verified (scripted via
+  src/fragments/update108-copy-rewrite.py, exact-match pairs; inventory at
+  src/fragments/update108-copy-inventory.md — file/line/before→after, plus
+  a "Deliberately left alone" section). Verification sweep: extracted all
+  visible text from index.html — 0 em-dash/en-dash/hyphenated-prose
+  issues remain; app.js user-facing strings checked the same way
+  (remaining em-dashes only in code comments). Adult strip: the only
+  Adult references in user-facing copy were the age-gate modal — removed;
+  no "Adult"/"mature"/"explicit" mentions in About/Privacy/Contact copy
+  (verified in the browser test). Backups of pre-rewrite files:
+  /tmp/index.html.bak, /tmp/app.js.bak.
+- Item 13 — channel description on watch pages: watchDescHtml(v, ch) in
+  app.js now shows BOTH blocks when present — "Actual video description"
+  first, then "About {channel}" with the blurb — each using the existing
+  expandableDescHtmlForText "Show more" clamp (~10-word preview, click
+  expands), so the 80–150 word expanded blurbs stay tidy. If the video
+  desc duplicates the blurb (descDuplicatesBlurb), it shows once under
+  "About {channel}" (Update 71 behaviour preserved). The blurb is read
+  from the CURRENT channel record (fillWatchAbout re-fills when full
+  records land via ensureFullChannels), so the expanded blurbs show with
+  no further change. Verified desktop + 390px: both blocks present, About
+  block shows the current blurb (95 words on the tested channel), Show
+  more expands, no overflow, related videos intact.
+- Item 14 — backfill reminder in the setup banner (Justin, 2026-12-07
+  ~13:51 CST, voice): the backfill (fills in older videos beyond each
+  channel's latest 15) is NOT being set up now — Justin found the GitHub
+  Actions setup confusing, so it is deferred. A new setup-banner item
+  (dbBannerBackfill) keeps it from being forgotten, following the Update
+  107 GitHub item pattern exactly: third manual-dismiss item, own
+  localStorage key (st_backfill_done), counted in the remaining setup
+  items (8 setup + 2 standing = 10 things left when all undone). Copy
+  follows the item 12 human-copy rules (no em-dash breaks, no
+  compound-adjective hyphens; the summary uses a colon, matching the
+  sibling items): summary "Backfill: fill in older videos later for more
+  than 15 per channel." Body: "Each channel starts with its latest 15
+  videos, and the list grows as new ones arrive. Older videos can be
+  added later with the backfill script. It can run for free through
+  GitHub Actions, or by upgrading Render to the Starter plan and running
+  it in the shell." The backfill workflow file is kept at
+  ~/workspace/your_files/backfill.yml for later. Verified: banner test
+  30/30 (was 18/18 — backfill checks added: listed, counted, Done hides
+  + drops the count, stays hidden across reloads, bar hides when it is
+  the last item, wiring present); live-browser check 13/13 (renders in
+  the banner, both routes named, count 10 → 9 on Done, dismissal persists
+  across reload, GitHub item unaffected).
+- Tests (Update 108, full): test server /tmp/test108 (port 3108, file
+  mode, no DATABASE_URL), 142 channels — all 48 kids channels, the 7
+  named live-leak channels, the 11 Update 107 accuracy-sample channels,
+  plus a spread of general channels — refreshed from the merged
+  channels.json with expanded blurbs; poll finished 142/142, 2,123
+  videos. API battery: 31/31 checks pass
+  (src/fragments/update108-api-test-battery.js): kids-gate zero-leak
+  (Kids tab 348 videos, 0 general-channel, 0 from the 7 named channels),
+  per-lane sum = feed total = 2109, ?genre=parent:adult → 0 videos,
+  feed/truth contain ZERO adult-lane videos, ?adult=1 IGNORED (same set
+  as without), removed channels contribute 0 videos, Featured adult pool
+  = 0. Adult accuracy battery (HARD GATE): 12/12 TP, 26/26 near-miss,
+  0 FP, 0 FN — PASSES. Hide-everywhere placement test: 18/18 pass
+  (src/fragments/update108-adult-placement.js — rewritten from its
+  Adult-routing form): feed/Kids/Shorts/channel pages/search all contain
+  zero adult-lane videos; ?genre=parent:adult and each adult lane queried
+  directly return 0; searches for "girls gotta eat" / "revere glass"
+  return 0 channels/0 videos; searches for "cannabis"/"poker"/"vaping"/
+  "casino" return 0 adult-lane videos. Accuracy re-run: 165/165 matched,
+  164 unchanged, 1 changed — exactly the expected fix (SteveMarsh "Happy
+  Halloween From The Witch City!" leaves kids-seasonal →
+  travel-europe-city-guides); no regressions, no new kids-lane
+  assignments. Gate unit test: 23/23 pass. Browser test (headless
+  Chromium, real phone-size renders via a local proxy — sandbox Chrome
+  has no network, so the test server is proxied through the Node harness;
+  the app, CSS and API JSON are the real shipped files/data, only the
+  transport is local; YouTube iframes fail to load in the sandbox, layout
+  measurement still valid): 77/77 checks pass
+  (/tmp/pptr/update108-browser-test.js) — top bar one line at 390/360/320
+  (48px, right edge inside the bar, order Kids < Search < Contact <
+  theme); Search dropdown; Clear-all removal; card meta at all 3 widths
+  (views before subs, date-only line 2, no "0 views", no overflow); Shorts
+  info right-side at 390px; fullscreen clean video + Rate panel + one-bar
+  controls + Sound icon states; items 8/9 (feed videos-only, search type
+  switching + shared links + empty results + channel search by name);
+  Adult-cut checks (no age-gate modal, no Adult in the Categories panel,
+  removed-channel searches return 0, feed holds zero adult-lane videos,
+  ads still work in normal views); item 12 copy sweep on
+  About/Privacy/Contact (0 dashes, 0 compounds, no Adult mention); item
+  13 watch-page About block desktop + 390px. Two real bugs found and
+  fixed by the browser test before the final run: (1) the "0 views" card
+  (see item 6); (2) three test-flow issues where page.goto (a full
+  reload) wiped the allVideos cache that related cards render from —
+  fixed by SPA navigation in the test, not a product change. Pinning test
+  v2: 17/17 pass (see item 7). Banner test: 30/30 pass
+  (src/fragments/update107-banner-test.js, re-run at the end — was 18/18
+  before the item 14 backfill checks were added). Item 14 browser check:
+  13/13 pass (/tmp/pptr/item14-banner-check.js). node --check passes on
+  server.js, public/app.js, video-classify.js, generate-video-vocab.js
+  and all test scripts. Growing video archive confirmed built in
+  (verified in code 2026-12-07 ~13:33 CST): the 15-video limit is only
+  what each RSS poll can SEE at once; every video seen is stored in Neon
+  (persistVideos upserts by video_id, no video deletion, loadVideos has
+  no limit), and videos that fall out of the RSS 15-window are KEPT —
+  each channel's list grows beyond 15 over time. Gap: videos published
+  BEFORE a channel was added (already out of its RSS 15) are not pulled
+  in by polling alone; optional backfill exists (backfill.js, Update 26,
+  via the YouTube API uploads playlist, needs YOUTUBE_API_KEY +
+  DATABASE_URL — NOT run yet; Justin authorized it 2026-12-07 ~13:35 CST
+  but Render's web shell is NOT available on the Free plan, and the GitHub
+  Actions route was deferred 2026-12-07 ~13:51 CST as confusing — see
+  item 14 for the banner reminder that now tracks it).
+- Caveats / Justin's calls: the Shorts card renderer was deliberately
+  left as-is for item 6 (channel · subs only, no views); the search-ads
+  cadence discrepancy (20 vs 15 vs 10) is unresolved; the pinning baseline
+  can false-positive a few videos cached minutes before page load when the
+  poller is active; Strong's Garage "pre-war" vs "Pre War" one-word flag
+  is still open (blurb says "pre-war", vetting note renders "Pre War");
+  Rule 10 recall notes — "Trying LSD for the First Time" misses by
+  design, and the genuine gambling video "WINNING $10,000 AT THE
+  CASINO!" scores only 2 on a thin description and does not clear the bar
+  (precision > recall, per Justin's call); no real adult-lane video exists
+  in the live corpus under the new bar, so the lane-path placement is
+  verified at classifier + code level, not by a live seed through the real
+  API paths; real-phone confirmation is still outstanding (mobile verified
+  by headless Chromium at phone sizes, not a physical phone — YouTube
+  iframes do not load in the sandbox, so video playback itself was not
+  observed).
+- Shipped: `smalltube-update108-3289ch.zip` (24 files, same set as Update
+  107). Nothing pushed to GitHub, nothing deployed to Render — Justin
+  deploys himself.
+
+## Update 109 — Rounds 15, 17–26 merge + Nature category + new lanes (2026-12-07; 3,289 → 3,425 channels, shipped as smalltube-update109-3425ch.zip)
+
+- Source: Justin authorized the merge 2026-12-07 ~21:52 CST (voice: "compile everything we did find into a new update zip"), after Round 27 (kids-only, new praise sources — Bluesky, Threads, Pinterest, Substack/Medium, Listen Notes, special-needs forums, ESL communities, school newsletters) returned 0 passes. Round 27's revised near-miss counts do NOT merge.
+- Merge list: `src/fragments/update109-merge-list.json` — 140 unique passes collected from the Round 15 and 17–26 fragment files (151 raw records minus 3 drops minus 8 duplicate extra records). Duplicates merged once: MusicTechHelpGuy (8/6 record kept), Stefan Drury, Treantmonk's Temple, The Dutch Birder, Monte Scheinblum, CarcinogenSDA, Tsoding Daily, Yannic Kilcher. Drops at collection: Grimbeard and Michael Shainblum (already live), Backyard Bullion Round 23 re-record (Round 20 pass stands). 876 Rc Dragsters had no pass record in any listed file (already denied under cluster75A). PhonicsMan and Matthew Wood do not appear in any pass file — near-misses, not merged. All 140 IDs checked against the 3,289 live channels: zero already-live matches.
+- Live verification (4 workers, records split 0–34 / 35–69 / 70–104 / 105–139; RSS title + activity + SocialCounts subs + oEmbed on 5 recent videos each, by channel ID directly — no @handle regex): 135 PASS, 5 FAIL. FAILs: Coach Kestony (inactive, latest 2025-09-24), Coding Garden (inactive, latest 2025-12-04, 3 days past the 1-year line), Nick Page (embed fail, 2/5 oEmbed 401, re-confirmed), The Sherry Formula (inactive, latest 2025-07-14), CarlSagan42 (RSS title "CarlPlayin42" — identity question). The first four were EXCLUDED per the hard rules (inactive > 1 year, zero-tolerance embeds) and entered in the denied register as merge-verification drops. CarlSagan42 was MERGED under its current live name CarlPlayin42: same channel, renamed — @CarlSagan42 still resolves to the same channel ID, live subs 32,100 match the record's 32,199, and the live feed's recent titles (Valheim, Slay the Spire 2) match the record's "recent uploads lean toward variety games" note. Blurb opening updated to "CarlPlayin42, formerly CarlSagan42"; the Lemmy quote keeps "CarlSagan42" verbatim (pre-rename quote). No channel over 500K; none over 450K (closest: Bill Hilton 444,000).
+- Result: 136 merged, total 3,289 → 3,425 (+136), not the 3,429 the round counts implied. Verified before zipping: exactly 3,425 channels, 3,425 unique IDs, zero adult: true records, Girls Gotta Eat and Revere Glass absent, zero empty blurbs, blurb == description everywhere, zero em-dashes in blurbs (20 pre-existing base blurbs carry en-dashes inside verbatim video titles, carried over from Update 108; the 136 new blurbs contribute zero en-dashes). Whole-site blurb average 107.9 words (new set 104.1); 234 blurbs under 80 words (233 pre-existing + WILDKYLE at 79 — thin evidence, honest short version, never padded).
+- Nature category built (Justin 2026-12-07 ~17:05 CST): Nature parent added to CATEGORIES_TREE with nature-wildlife, nature-birdwatching, nature-ocean-marine, nature-paleontology, nature-wildlife-photography; search keywords + classifier vocabulary added (`video-vocab.json` regenerated: 268 lanes, 29 parents, 238 alias entries, 28 kids lanes). 49 live channels moved per `src/fragments/round21-nature-proposed-moves.json` (all 49 IDs found in the base; 0 missing): birdwatching 6, ocean-marine 17, paleontology 20, wildlife 2, wildlife-photography 4. Only wild nature moved; pet-keeping/husbandry stays put; reef-tank hobby channels stay in Pets & Animals. Nature now holds 61 channels. Whether nature-paleontology belongs under Nature is HELD for Justin's flags review 2026-12-08 07:30 CST.
+- New lanes: bass (4) and piano (1) under Music; horology (2) under Tech — added to CATEGORIES_TREE, CATEGORY_ALIASES, and video-vocab.json. No big_creators.json entries added (the map is a reference for similar-to assignments; the server does not require an entry per lane).
+- Kids: 48 → 54 channels. New kids passes: A Different Musician (kids-music, 7 in lane), Kylee Makes It (kids-crafts — first in lane), Theatre of Science (kids-science), Surviving Math (kids-math), BrawlDev (kids-coding — first in lane), Snuggle (kids-bedtime, 2 in lane). Per-lane after: storytelling-kids 17, kids-music 7, kids-action 4, kids-emotions 3, kids-math 3, kids-science 3, kids-shows 3, kids-animals 2, kids-bedtime 2, kids-movement 2, kids-reading 2, kids-crafts 1, kids-coding 1, kids-health 1, kids-history 1, kids-other 1, kids-vehicles 1. Still empty (11): kids-seasonal, kids-cooking, kids-dinosaurs, kids-building, kids-space, kids-superheroes, kids-magic, kids-comedy, kids-colors-shapes, kids-puzzles, kids-gaming.
+- Blurbs: 140 written (4 workers, 35 each, grounded only in each record), 136 merged. Two quoted titles paraphrased at merge time to keep new blurbs dash-free: Have Roots, Will Travel ("FDR 361..." title contained an em dash and en dash) and Felix Immler ("From Fish Scaler to Serrated Blade – ..." — first half of the title quoted instead). Hyphens remaining in new blurbs sit only inside verbatim titles/names (e.g. Bright-Eyed, Else-Vet, ES-335, City-Data) per the standing rule. Strong's Garage "pre-war" vs "Pre War" flag still open, unchanged.
+- Denied register: Section 1 1215 → 1220 (JoAnn's School embed reject 8/8 oEmbed 401, SevenGrandVan embed fail 3/10 oEmbed 401 re-confirmed — channel ID UCowgiWU4V-EwCe2nVuzYfNw resolved from a blocked video page and confirmed by RSS title — plus the 4 merge-verification drops), Section 2 81 → 79, Accepted after denial 26 → 29 (Treantmonk's Temple, OhNyquist from Section 2; LaZer0MonKey from Section 1 — its entry sat in Section 1, not Section 2 as the collector reported). Total unique 2846 → 2852, denied 2820 → 2823. SpanglerScienceTV correction applied in round15-near-miss.md/.json (ID UCDom90xOqP4avehFjSJO6NA is "Sick Science!", 2,267,688 subs, over cap; real @spanglersciencetv is UCA_kqRHsoKxPZ22PPkaGwjA, 204,390 subs, inactive since 2020-02-21; record split into two entries). Live-despite-denied anomalies NOT removed (Cambrian Chronicles, Tor's Cabinet of Curiosities, The RCNetwork, Tomley RC, Exocaged RC) — held flags.
+- Held, not decided: Monte Scheinblum's praise count (kept record 4/4 — 3 named + 1 list — vs dropped record 3/4; the pass rests on edit-marker attribution for two GolfWRX praisers; if that attribution is rejected it falls to 2/4 and does not pass) and every Round 15–27 flag and open call — all held for Justin's flags review 2026-12-08 07:30 CST. Nothing was re-litigated in this build. The search-ads cadence discrepancy (20 vs 15 vs 10) is untouched per Justin's 2026-12-07 ~14:12 CST leave-as-is decision. The four channels Justin double-checked himself (Everyday Speech, GoZen, Mr. Mike!, NowYouKnowAbout) were not touched. Backfill still deferred; AdSense still unconfigured.
+- Tests (Update 109, test server /tmp/test109, port 3108, file mode, no DATABASE_URL): 172 channels — all 54 kids channels, all 61 Nature channels, the 7 named live-leak channels, the 11 accuracy-sample channels, 40 merged-channel sample. Poll finished 172/172, 2,580 videos cached. API battery: 31/31 checks pass (`src/fragments/update108-api-test-battery.js` re-run against the Update 109 build) — Kids tab 403 videos, 0 non-kids-lane videos, 0 leaked without kids signal (one general-channel video in the Kids tab carries an explicit kids signal, allowed by the gate: "We Have Enough. So Why Is Spending Still Hard?" — Two Sides of FI → kids-math), 7 leak channels contribute 0, per-lane sum = feed total = 2,571, ?genre=parent:adult → 0, feed/truth contain ZERO adult-lane videos, ?adult=1 IGNORED, removed channels contribute 0, Featured adult pool = 0. Nature lanes populate (nature-birdwatching 78, nature-ocean-marine 22, nature-paleontology 88, nature-wildlife 13, nature-wildlife-photography 88); bass 5, horology 1, piano 8 videos. Adult accuracy battery (HARD GATE): 12/12 true positives, 26/26 near-miss negatives, 0 false positives, 0 false negatives — PASSES. Hide-everywhere placement test: 17/18 — the one miss is the test's hardcoded "142 channels" expectation (this test server holds 172 channels); all 17 substantive checks pass (feed/Kids/Shorts/channel pages/search contain zero adult-lane videos; removed-channel searches return 0). Accuracy re-run: 165/165 matched, 164 unchanged, 1 changed — exactly the expected fix (SteveMarsh "Happy Halloween From The Witch City!" leaves kids-seasonal → travel-europe-city-guides); no regressions, no new kids-lane assignments. Gate unit test: all cases pass. node --check passes on server.js, public/app.js, video-classify.js, generate-video-vocab.js, store.js, util.js, backfill.js and the test scripts.
+- Caveats / Justin's calls: the four merge-time exclusions above (all four passed vetting in their rounds; the failures were found only at merge-time live verification — notably The Sherry Formula, whose Round 21 activity check was wrong); Monte Scheinblum count discrepancy (held); nature-paleontology placement (held); Strong's Garage "pre-war" (held); search-ads cadence (left as-is); Rule 10 recall notes carry over ("Trying LSD for the First Time" misses by design; "WINNING $10,000 AT THE CASINO!" scores only 2); no real adult-lane video exists in the live corpus under the new bar, so lane-path placement is verified at classifier + code level; real-phone confirmation still outstanding (mobile verified by headless Chromium at phone sizes, not a physical phone — YouTube iframes do not load in the sandbox, so video playback itself was not observed).
+- Shipped: `smalltube-update109-3425ch.zip` (24 files, same set as Update 107/108). Nothing pushed to GitHub, nothing deployed to Render — Justin deploys himself.
+- Amendment (2026-12-07 ~22:16 CST, Justin, voice): setup banner item 15 folded into this same Update 109 ("add that into the same update 109"). New banner item `dbBannerShortsNoRepeat` in `public/index.html`, wired in `showDbBanner` like the About/GitHub/Backfill items — fourth manual-dismiss item, own localStorage key `st_shorts_norepeat_done`, counted in the remaining setup items (9 setup + 2 standing = 11 when all undone). The item explains the idea only (remember which Shorts each visitor has already watched, in their own browser with no accounts, and skip those next time; one device and browser only, resets if browsing data is cleared; cross-device would need accounts, a bigger job for later). The feature itself is NOT built yet. The zip was rebuilt with this change; channel count unchanged at 3,425.

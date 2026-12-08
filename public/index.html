@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SmallTube — Small creators, big finds</title>
-<meta name="description" content="SmallTube: a YouTube-like feed of the newest videos from lesser-known creators under 500,000 subscribers.">
+<title>SmallTube · Small creators, big finds</title>
+<meta name="description" content="SmallTube: a feed like YouTube's, with the newest videos from lesser known creators under 500,000 subscribers.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 60'%3E%3Cpath d='M26 14 12 3M38 14l14-11' stroke='%231a1a1a' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='3' r='4' fill='%23e62117'/%3E%3Ccircle cx='52' cy='3' r='4' fill='%23e62117'/%3E%3Crect x='6' y='14' width='52' height='38' rx='9' fill='%23e62117' stroke='%231a1a1a' stroke-width='3'/%3E%3Crect x='12' y='20' width='30' height='26' rx='4' fill='%23161616'/%3E%3Cpath d='M23 26v14l12-7z' fill='white'/%3E%3Ccircle cx='48' cy='27' r='3' fill='%23ffd23e'/%3E%3Ccircle cx='48' cy='37' r='3' fill='%23ffd23e'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
 <!-- Update 79 (Shorts speed): preconnect so the YouTube embed and the
@@ -42,35 +42,35 @@
   <button id="dbBannerToggle" class="db-banner-toggle" type="button" aria-expanded="false" aria-controls="dbBannerList"><span id="dbBannerToggleLabel">⚠ Finish setting up SmallTube</span><span class="db-banner-arrow" aria-hidden="true">▾</span></button>
   <div id="dbBannerList" class="db-banner-list hidden">
   <details id="dbBannerDb">
-    <summary>Database — the video cache (votes and saved videos) resets on every redeploy until this is done. <span class="db-banner-hint">▸ details</span></summary>
+    <summary>Database: the video cache (votes and saved videos) resets on every redeploy until this is done. <span class="db-banner-hint">▸ details</span></summary>
     <div class="db-banner-body">
-      <p>Everything on this site still works without the database — videos, search, filters, voting and durations all work. Only the cache is affected: votes and saved videos reset on a redeploy/restart until the database is connected.</p>
+      <p>Everything on this site still works without the database. Videos, search, filters, voting and durations all work. Only the cache is affected. Votes and saved videos reset on a redeploy or restart until the database is connected.</p>
       <ol>
         <li>Sign up at <a href="https://neon.tech" target="_blank" rel="noopener">neon.tech</a> with GitHub (free, no card)</li>
-        <li>Create a project — Neon makes a Postgres database</li>
+        <li>Create a project. Neon makes a Postgres database</li>
         <li>On Dashboard &gt; Connect, copy the connection string (starts <code>postgresql://…?sslmode=require</code>)</li>
         <li>In Render, go to your SmallTube service &gt; Environment, add <code>DATABASE_URL</code>, paste that string, Save</li>
-        <li>Render redeploys — votes and saved videos will then survive future redeploys</li>
-        <li>Never put that connection string in GitHub or in chat — it is a secret, only in Render Environment.</li>
+        <li>Render redeploys. Votes and saved videos will then survive future redeploys</li>
+        <li>Never put that connection string in GitHub or in chat. It is a secret, only in Render Environment.</li>
       </ol>
       <p id="dbBannerError" class="db-banner-error hidden"></p>
     </div>
   </details>
   <details id="dbBannerNotify">
-    <summary>Suggestion notifications — set up alerts for new suggestions. <span class="db-banner-hint">▸ details</span></summary>
+    <summary>Suggestion notifications: set up alerts for new suggestions. <span class="db-banner-hint">▸ details</span></summary>
     <div class="db-banner-body">
-      <p>Messages sent through the header Contact us button are collected in the private admin list (<code>/admin/suggestions</code>), but nothing alerts you when a new one arrives yet. Pick one option later — neither is wired in v1:</p>
+      <p>Messages sent through the header Contact button are collected in the private admin list (<code>/admin/suggestions</code>), but nothing alerts you when a new one arrives yet. Pick one option later. Neither is set up in v1 yet:</p>
       <ol>
         <li><strong>Email (Resend):</strong> sign up for a free Resend account, create an API key, set it in Render as <code>RESEND_API_KEY</code>. New suggestions would email justinbossert@gmail.com. Free tier: 3,000 emails/month, 100/day.</li>
         <li><strong>Discord:</strong> in Discord, create a webhook for a channel (Server Settings → Integrations → Webhooks), copy its URL, set it in Render as <code>DISCORD_WEBHOOK_URL</code>. New suggestions would post to that channel.</li>
-        <li>Once either key is set in Render, this reminder disappears automatically. The notification code itself is a clearly-marked TODO in the server (see README &ldquo;Suggestions&rdquo;) — it can be added later without restructuring.</li>
+        <li>Once either key is set in Render, this reminder disappears automatically. The notification code itself is a clearly marked TODO in the server (see README &ldquo;Suggestions&rdquo;). It can be added later without restructuring.</li>
       </ol>
     </div>
   </details>
   <details id="dbBannerSecrets">
-    <summary>Secrets — set your admin password and WebSub secret in Render only, never in GitHub. <span class="db-banner-hint">▸ details</span></summary>
+    <summary>Secrets: set your admin password and WebSub secret in Render only, never in GitHub. <span class="db-banner-hint">▸ details</span></summary>
     <div class="db-banner-body">
-      <p>Two secrets belong in Render &gt; Environment only — never in GitHub, never in chat, never in the code:</p>
+      <p>Two secrets belong in Render &gt; Environment only. Never in GitHub, never in chat, never in the code:</p>
       <ol>
         <li><strong>Admin password (<code>ADMIN_PASSWORD</code>):</strong> the password for the private admin page (<code>/admin/suggestions</code>). Set it in Render, go to your SmallTube service &gt; Environment, add <code>ADMIN_PASSWORD</code>, paste a strong password, Save. Until it is set, the admin page is disabled.</li>
         <li><strong>WebSub secret (<code>WEB_SUB_SECRET</code>):</strong> the shared secret YouTube's hub uses to sign push notifications, so the server can verify they really came from YouTube. Set it the same way in Render &gt; Environment. Until it is set, WebSub subscriptions still work but are unsigned.</li>
@@ -79,76 +79,97 @@
     </div>
   </details>
   <details id="dbBannerApiKey">
-    <summary>YouTube API key — view counts, durations and graduation checks need it. <span class="db-banner-hint">▸ details</span></summary>
+    <summary>YouTube API key: view counts, durations and graduation checks need it. <span class="db-banner-hint">▸ details</span></summary>
     <div class="db-banner-body">
-      <p>Everything on this site still works without the key — videos, search, filters and voting all work. The key unlocks the extras: <strong>view counts</strong> on videos, <strong>accurate durations</strong> (instead of the best-effort page-parse fallback), <strong>automatic graduation checks</strong> (channels that grow past 500K get their badge on their own) and <strong>subscriber-count checks on suggested channels</strong>. Without it, view counts are simply not shown — never guessed.</p>
+      <p>Everything on this site still works without the key. Videos, search, filters and voting all work. The key unlocks the extras: <strong>view counts</strong> on videos, <strong>accurate durations</strong> (instead of the best effort page parse fallback), <strong>automatic graduation checks</strong> (channels that grow past 500K get their badge on their own) and <strong>subscriber count checks on suggested channels</strong>. Without it, view counts are simply not shown. Never guessed.</p>
       <ol>
         <li>Go to <a href="https://console.cloud.google.com" target="_blank" rel="noopener">Google Cloud Console</a> and create a project (free, no card needed for the free quota)</li>
         <li>Enable the <strong>YouTube Data API v3</strong> for that project (APIs &amp; Services → Library → search "YouTube Data API v3" → Enable)</li>
-        <li>APIs &amp; Services → Credentials → Create Credentials → API key — copy the key</li>
+        <li>APIs &amp; Services → Credentials → Create Credentials → API key, then copy the key</li>
         <li>In Render, go to your SmallTube service &gt; Environment, add <code>YOUTUBE_API_KEY</code>, paste the key, Save</li>
-        <li>Render redeploys — view counts, durations and graduation checks will then run automatically</li>
-        <li>Free quota is <strong>10,000 units/day</strong> — SmallTube uses about 1 unit per 50 videos, so a full refresh of ~6,000 videos is only ~120 units. Never put the key in GitHub or in chat — it is a secret, only in Render Environment.</li>
+        <li>Render redeploys. View counts, durations and graduation checks will then run automatically</li>
+        <li>Free quota is <strong>10,000 units a day</strong>. SmallTube uses about 1 unit per 50 videos, so a full refresh of around 6,000 videos is only about 120 units. Never put the key in GitHub or in chat. It is a secret, only in Render Environment.</li>
       </ol>
     </div>
   </details>
   <details id="dbBannerAdsense">
-    <summary>AdSense — add your publisher ID so ads can go live once Google approves the site. <span class="db-banner-hint">▸ details</span></summary>
+    <summary>AdSense: add your publisher ID so ads can go live once Google approves the site. <span class="db-banner-hint">▸ details</span></summary>
     <div class="db-banner-body">
-      <p>The site already has AdSense placeholder slots on every page (top banner, sidebar, and an in-feed card after every 10 videos) — but no live ads run yet, because no AdSense account is connected. This reminder tracks that setup step only.</p>
+      <p>The site already has AdSense placeholder slots on every page (top banner, sidebar, and a card in the feed after every 10 videos). But no live ads run yet, because no AdSense account is connected. This reminder tracks that setup step only.</p>
       <ol>
-        <li>Go to <a href="https://adsense.google.com" target="_blank" rel="noopener">Google AdSense</a> and sign in (or create an account), then add your SmallTube site — your Render address for now, or your custom domain later</li>
-        <li>Copy your publisher ID — it starts <code>ca-pub-</code> — from AdSense (Account → Account information)</li>
+        <li>Go to <a href="https://adsense.google.com" target="_blank" rel="noopener">Google AdSense</a> and sign in (or create an account), then add your SmallTube site, your Render address for now, or your custom domain later</li>
+        <li>Copy your publisher ID from AdSense (Account → Account information). It starts <code>ca-pub-</code></li>
         <li>In Render, go to your SmallTube service &gt; Environment, add <code>ADSENSE_CLIENT_ID</code>, paste the <code>ca-pub-…</code> ID, Save</li>
-        <li>Google reviews the site and decides on approval — that call is theirs, not ours. The placeholders stay as placeholders until the site is approved and live ad code is wired in</li>
-        <li>Once the ID is set in Render, this reminder disappears automatically. The publisher ID is not a password, but keep it in Render only — never in GitHub or in chat.</li>
+        <li>Google reviews the site and decides on approval. That call is theirs, not ours. The placeholders stay as placeholders until the site is approved and live ad code is wired in</li>
+        <li>Once the ID is set in Render, this reminder disappears automatically. The publisher ID is not a password, but keep it in Render only. Never in GitHub or in chat.</li>
       </ol>
     </div>
   </details>
   <details id="dbBannerAbout">
-    <summary>About page — give the About page a read and check it says what you want. <span class="db-banner-hint">▸ details</span></summary>
+    <summary>About page: give the About page a read and check it says what you want. <span class="db-banner-hint">▸ details</span></summary>
     <div class="db-banner-body">
-      <p>The <a href="/about">About page</a> is what a first-time visitor reads to understand what SmallTube is — hand-curated small creators under 500K, the Graduated rule, how ratings work, and the privacy note. Have a read through and check it still says what you want it to say. This reminder stays put until you clear it yourself — visiting the About page does not dismiss it, because you'll be going back and forth.</p>
-      <p><button id="dbBannerAboutDone" class="chip" type="button">✓ Reviewed — hide this reminder</button></p>
+      <p>The <a href="/about">About page</a> is what a first time visitor reads to understand what SmallTube is: handpicked small creators under 500K, the Graduated rule, how ratings work, and the privacy note. Have a read through and check it still says what you want it to say. This reminder stays put until you clear it yourself. Visiting the About page does not dismiss it, because you'll be going back and forth.</p>
+      <p><button id="dbBannerAboutDone" class="chip" type="button">✓ Reviewed, hide this reminder</button></p>
     </div>
   </details>
   <details id="dbBannerGithub">
-    <summary>GitHub — make the repo private, then check Render still deploys from it. <span class="db-banner-hint">▸ details</span></summary>
+    <summary>GitHub: make the repo private, then check Render still deploys from it. <span class="db-banner-hint">▸ details</span></summary>
     <div class="db-banner-body">
-      <p>Your SmallTube code is in a public GitHub repo — and there are six repos for this project, because new ones got created instead of updating the link. Make the one Render deploys from private, so the code isn't public.</p>
+      <p>Your SmallTube code is in a public GitHub repo, and there are six repos for this project, because new ones got created instead of updating the link. Make the one Render deploys from private, so the code isn't public.</p>
       <ol>
         <li>In GitHub, open the repo your Render service deploys from → Settings → Danger Zone → Change visibility → Make private.</li>
-        <li>Then confirm Render still deploys from it — Render needs your GitHub account connected. Trigger a deploy (or wait for the next one) and check it goes through.</li>
-        <li>If a deploy breaks after going private, reconnect GitHub in Render (Dashboard → Account Settings → GitHub) and re-link the service.</li>
+        <li>Then confirm Render still deploys from it. Render needs your GitHub account connected. Trigger a deploy (or wait for the next one) and check it goes through.</li>
+        <li>If a deploy breaks after going private, reconnect GitHub in Render (Dashboard → Account Settings → GitHub) and link the service again.</li>
       </ol>
-      <p>This reminder stays put until you clear it yourself — the server can't tell whether a repo is private, so only this button dismisses it.</p>
-      <p><button id="dbBannerGithubDone" class="chip" type="button">✓ Done — repo is private and Render deploys</button></p>
+      <p>This reminder stays put until you clear it yourself. The server can't tell whether a repo is private, so only this button dismisses it.</p>
+      <p><button id="dbBannerGithubDone" class="chip" type="button">✓ Done, repo is private and Render deploys</button></p>
+    </div>
+  </details>
+  <details id="dbBannerBackfill">
+    <summary>Backfill: fill in older videos later for more than 15 per channel. <span class="db-banner-hint">▸ details</span></summary>
+    <div class="db-banner-body">
+      <p>Each channel starts with its latest 15 videos, and the list grows as new ones arrive. Older videos can be added later with the backfill script. It can run for free through GitHub Actions, or by upgrading Render to the Starter plan and running it in the shell.</p>
+      <p>This reminder stays put until you clear it yourself. The server can't tell whether the backfill has run, so only this button dismisses it.</p>
+      <p><button id="dbBannerBackfillDone" class="chip" type="button">✓ Done, backfill is set up</button></p>
+    </div>
+  </details>
+  <details id="dbBannerShortsNoRepeat">
+    <summary>Shorts: never show the same Short twice. <span class="db-banner-hint">▸ details</span></summary>
+    <div class="db-banner-body">
+      <p>Right now the Shorts feed can show the same Short to the same person more than once. That can be fixed without accounts or logins: remember which Shorts each visitor has already watched, in their own browser, and skip those next time.</p>
+      <ol>
+        <li>Each time someone watches a Short, save its video ID on their device.</li>
+        <li>Before showing the next Short, check that saved list first and only show Shorts that are not on it.</li>
+        <li>It only works on that one device and browser, and it resets if the visitor clears their browsing data. Following someone across phones or browsers would need accounts, which is a bigger job for later.</li>
+      </ol>
+      <p>This reminder stays put until you clear it yourself. The server can't tell whether this is set up, so only this button dismisses it.</p>
+      <p><button id="dbBannerShortsNoRepeatDone" class="chip" type="button">✓ Done, Shorts never repeat now</button></p>
     </div>
   </details>
   <details id="dbBannerPromote">
-    <summary>Promotion — share new categories where those communities already gather. <span class="db-banner-hint">▸ details</span></summary>
+    <summary>Promotion: share new categories where those communities already gather. <span class="db-banner-hint">▸ details</span></summary>
     <div class="db-banner-body">
-      <p>This one never disappears on its own — it is a standing reminder, on your own terms. When a new category lands, go to the community that already gathers around that topic (a subreddit, a forum, a Facebook group) and tell them about it in their own language, for example:</p>
-      <p><em>"Hey — 10 knitting channels just popped up on SmallTube. They're all newish, you probably haven't heard of them, and they're highly recommended because we vetted them ourselves."</em></p>
+      <p>This one never disappears on its own. It is a standing reminder, on your own terms. When a new category lands, go to the community that already gathers around that topic (a subreddit, a forum, a Facebook group) and tell them about it in their own language, for example:</p>
+      <p><em>"Hey, 10 knitting channels just popped up on SmallTube. They're all newish, you probably haven't heard of them, and we checked every one ourselves."</em></p>
       <ol>
-        <li>One community per category — post where that topic's people already are, tailored to that category, not a generic blast.</li>
+        <li>One community per category. Post where that topic's people already are, tailored to that category, not a generic blast.</li>
         <li>Lead with the vetting: every channel was actually watched and checked, not just scraped off a list.</li>
-        <li>Keep it genuine, not spammy — one post per category per community, and don't repeat it in the same place.</li>
+        <li>Keep it genuine, not spammy. One post per category per community, and don't repeat it in the same place.</li>
         <li>Link the category on SmallTube so people can browse it right away.</li>
       </ol>
-      <p><strong>Reach out to the creators on the site:</strong> message creators featured on SmallTube and ask if they'd give it a free shout-out — a community post, a comment, a message to their audience, whatever they're comfortable with. It doesn't have to be in a YouTube video. A short note works: <em>"Hey — your channel is featured on SmallTube, a site that only lists smaller creators. Would you mind giving it a quick mention? Totally free, just trying to help people find channels like yours."</em> Keep it friendly and no-pressure — some will say yes, some won't, and that's fine. Use the dedicated SmallTube email for this, not your personal one — that inbox isn't set up yet, so that's a step to do first.</p>
-      <p><strong>Another idea for later:</strong> a SmallTube YouTube channel with short promo videos, one category at a time — same vetting story, just in video form.</p>
+      <p><strong>Reach out to the creators on the site:</strong> message creators featured on SmallTube and ask if they'd give it a free shout out. A community post, a comment, a message to their audience, whatever they're comfortable with. It doesn't have to be in a YouTube video. A short note works: <em>"Hey, your channel is featured on SmallTube, a site that only lists smaller creators. Would you mind giving it a quick mention? Totally free, just trying to help people find channels like yours."</em> Keep it friendly and no pressure. Some will say yes, some won't, and that's fine. Use the dedicated SmallTube email for this, not your personal one. That inbox isn't set up yet, so that's a step to do first.</p>
+      <p><strong>Another idea for later:</strong> a SmallTube YouTube channel with short promo videos, one category at a time. Same vetting story, just in video form.</p>
     </div>
   </details>
   <details id="dbBannerReddit">
-    <summary>Reddit — post each category in the subreddit for that niche. <span class="db-banner-hint">▸ details</span></summary>
+    <summary>Reddit: post each category in the subreddit for that niche. <span class="db-banner-hint">▸ details</span></summary>
     <div class="db-banner-body">
-      <p>This one never disappears on its own either — same standing reminder as Promotion. Every category on SmallTube has a niche community on Reddit. Find the subreddit for that niche and post the category there, so the people who care about that topic can come and look:</p>
-      <p><em>"r/knitting — here are 10 knitting channels on SmallTube you probably haven't heard of, all newish and vetted by us."</em> Same idea for podcasts, board games, gardening — whatever the category is, there's a subreddit for it.</p>
+      <p>This one never disappears on its own either. Same standing reminder as Promotion. Every category on SmallTube has a niche community on Reddit. Find the subreddit for that niche and post the category there, so the people who care about that topic can come and look:</p>
+      <p><em>"r/knitting, here are 10 knitting channels on SmallTube you probably haven't heard of, all newish and vetted by us."</em> Same idea for podcasts, board games, gardening. Whatever the category is, there's a subreddit for it.</p>
       <ol>
-        <li>Match the subreddit to the category — knitting goes to r/knitting, podcasts to the podcast subreddits, and so on.</li>
-        <li>Read the subreddit's rules first — some don't allow self-promotion, so post where it's welcome and follow their format.</li>
-        <li>One post per category per subreddit — don't spam the same place.</li>
+        <li>Match the subreddit to the category. Knitting goes to r/knitting, podcasts to the podcast subreddits, and so on.</li>
+        <li>Read the subreddit's rules first. Some don't allow self promotion, so post where it's welcome and follow their format.</li>
+        <li>One post per category per subreddit. Don't spam the same place.</li>
         <li>Link the category on SmallTube so people can browse it right away.</li>
       </ol>
     </div>
@@ -191,30 +212,36 @@
        tap filters the main feed to kids-only material (the 28 kids
        lanes). Tap again to go back to the full feed. -->
   <a href="/kids" id="kidsNavLink" class="nav-link">Kids</a>
+  <!-- Mobile search button (Update 79, relabelled Update 108, Justin):
+       hidden on desktop, where the full search bar shows. On mobile it
+       sits in the one-line header between Kids and Contact — magnifier
+       icon + the word "Search", styled like the Contact button — and
+       tapping it expands the SAME search field as a dropdown below the
+       topbar (see app.js toggleMobileSearch). -->
+  <button id="searchIconBtn" class="search-icon-btn nav-link" type="button" title="Search" aria-label="Search" aria-expanded="false" aria-controls="searchWrap">
+    <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    Search
+  </button>
   <!-- Header search (Update 79): desktop order is SmallTube, Shorts,
-       search, then Contact us + theme toggle over on the right. The
+       Kids, search, then Contact + theme toggle over on the right. The
        search div is flex:1, so it absorbs the middle space and pushes
-       Contact us / toggle to the right end. On mobile the full search
-       bar is hidden (see .search-icon-btn) and the icon below expands it. -->
+       Contact / toggle to the right end. On mobile the full search
+       bar is hidden (see .search-icon-btn) and the Search button
+       above expands it. -->
   <div class="search" id="searchWrap"><input id="searchInput" type="search" placeholder="Search creators, categories, videos…" aria-label="Search creators, categories, videos" autocomplete="off" maxlength="200"><div id="searchSuggest" class="suggest hidden"></div></div>
-  <!-- Contact us button (Update 47, renamed Update 70; moved to the
-       right end of the top bar, beside the theme toggle, Update 79):
-       small lightbulb icon + label, in the header on every page. Opens
-       the Contact us modal (see bottom of this file + app.js). Three
+  <!-- Contact button (Update 47, renamed Update 70; moved to the
+       right end of the top bar, beside the theme toggle, Update 79;
+       shortened to "Contact" Update 108, Justin — the full "Contact
+       us" was too long for the mobile one-line header): small
+       lightbulb icon + label, in the header on every page. Opens
+       the Contact modal (see bottom of this file + app.js). Three
        options: suggest a channel, leave a comment, or report an issue /
        bug / channel. Messages are reviewed by hand — never auto-added. -->
-  <button id="suggestBtn" class="nav-link suggest-btn" title="Contact us — suggest a channel, leave feedback or report a bug">
+  <button id="suggestBtn" class="nav-link suggest-btn" title="Contact: suggest a channel, leave feedback or report a bug">
     <svg class="suggest-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a6.8 6.8 0 0 0-3.9 12.3c.6.5 1 1.3 1 2.2h5.8c0-.9.4-1.7 1-2.2A6.8 6.8 0 0 0 12 2.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.6 18.5h4.8M10.6 21h2.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-    Contact us
+    Contact
   </button>
   <button id="themeBtn" class="theme-btn" title="Toggle light / dark">🌙</button>
-  <!-- Mobile search icon (Update 79): hidden on desktop. On mobile the
-       full search bar cannot fit the one-line header, so this compact
-       icon sits in the row instead and expands the SAME search field as
-       a dropdown below the topbar (see app.js toggleMobileSearch). -->
-  <button id="searchIconBtn" class="search-icon-btn" type="button" title="Search" aria-label="Search" aria-expanded="false" aria-controls="searchWrap">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-  </button>
 </header>
 
 <!-- AdSense placeholder — top banner. Placeholder only: no live AdSense code.
@@ -223,7 +250,7 @@
      (see app.js showSection) so no ad ever sits above the first videos.
      Replace this div with a real AdSense unit only after the original
      content on this site is in place (see README, AdSense section). -->
-<div id="topAdBanner" class="ad-slot ad-banner" data-ad-slot="global-top-banner" role="complementary" aria-label="Advertisement placeholder">Advertisement — AdSense placeholder (no live ads yet)</div>
+<div id="topAdBanner" class="ad-slot ad-banner" data-ad-slot="global-top-banner" role="complementary" aria-label="Advertisement placeholder">Advertisement: AdSense placeholder (no live ads yet)</div>
 
 <div class="layout">
 <main>
@@ -239,10 +266,10 @@
     <div id="watchAbout" class="watch-about"></div>
     <div id="watchRating" class="rating"></div>
     <div id="watchChannelRating" class="rating"></div>
-    <p class="rating-note">This is SmallTube's own community rating — thumbs up and thumbs down, with both counts shown publicly. YouTube removed public dislike counts in Dec 2021 and RSS provides no likes or views, so no YouTube like counts are shown here, and we do not use Return YouTube Dislike estimates. If a YouTube API key is added later, public YouTube engagement could be shown alongside this rating. Rating is a community signal, not verified, and can be gamed — treat it as one signal alongside the curation.</p>
+    <p class="rating-note">This is SmallTube's own community rating: thumbs up and thumbs down, with both counts shown in public. YouTube removed public dislike counts in Dec 2021, and RSS provides no likes or views, so no YouTube like counts are shown here. We don't use Return YouTube Dislike estimates either. If a YouTube API key is added later, public YouTube engagement could be shown next to this rating. Ratings come from the community. They aren't verified, and they can be gamed, so take them as one hint, along with the handpicked curation.</p>
     <div id="watchDesc"></div>
     <a id="watchLink" class="yt-link" href="#" target="_blank" rel="noopener">Watch on YouTube ↗</a>
-    <p class="watch-note">Embedded with YouTube's official player (click-to-play, no autoplay). If a creator has disabled embedding, use the link above. Any ads in the embedded video pay YouTube and the video owner, not SmallTube.</p>
+    <p class="watch-note">Embedded with YouTube's official player (click to play, no autoplay). If a creator has disabled embedding, use the link above. Any ads in the embedded video pay YouTube and the video owner, not SmallTube.</p>
     <section id="related">
       <h2>More from this channel</h2>
       <div id="relatedSameChannel" class="grid"></div>
@@ -258,7 +285,7 @@
     <h2>Latest videos from this channel</h2>
     <div id="channelVideoGrid" class="grid"></div>
     <div id="channelLoading" class="feed-loading hidden"><span class="spinner" aria-hidden="true"></span> Loading more videos…</div>
-    <p id="channelEnd" class="feed-end hidden">You're caught up — that's all this channel's videos.</p>
+    <p id="channelEnd" class="feed-end hidden">You're caught up. That's all this channel's videos.</p>
     <div id="channelSentinel" class="feed-sentinel" aria-hidden="true"></div>
   </section>
 
@@ -279,22 +306,22 @@
         <rect x="14" y="52" width="8" height="4" rx="2" fill="#1a1a1a" />
         <rect x="42" y="52" width="8" height="4" rx="2" fill="#1a1a1a" />
       </svg>
-      <span>Small<span style="color:var(--accent)">Tube</span> — small creators, big finds</span>
+      <span>Small<span style="color:var(--accent)">Tube</span> · small creators, big finds</span>
     </div>
     <h1>About SmallTube</h1>
-    <p>SmallTube is a hand-curated discovery site for lesser-known YouTube creators — the ones the average person hasn't heard of yet. Every channel here has under 500,000 subscribers and was picked by a person reading the channel, not by an algorithm. If a channel later grows past 500K, it stays on the site with a 🎓 Graduated badge, and its videos move to the very end of the main feed.</p>
+    <p>SmallTube is a handpicked discovery site for lesser known YouTube creators, the ones most people haven't heard of yet. Every channel here has under 500,000 subscribers and was picked by a person who watched the channel, not by an algorithm. If a channel later grows past 500K, it stays on the site with a 🎓 Graduated badge, and its videos move to the very end of the main feed.</p>
     <h2>How curation works</h2>
-    <p>Each channel gets <strong>one specific category</strong> (for example <em>podcast-comedy-interview</em>, not just "podcast") and a <strong>"Similar to"</strong> list naming the big creators in that exact category. Joe Rogan (long-form interview podcast — MMA people, famous actors) and Kill Tony (comedy / stand-up podcast) are different categories and are never tied together. The reference map of big creators is in <code>big_creators.json</code> / <code>REFERENCE.md</code> in the site's code; new channels must be matched against that map. RSS feeds do not provide category or similar-to information — this is manual curation, not auto-detection.</p>
+    <p>Each channel gets <strong>one specific category</strong> (for example a narrow one like comedy interview podcasts, not just "podcast") and a <strong>"Similar to"</strong> list naming the big creators in that exact category. Joe Rogan (long form interview podcast with MMA people and famous actors) and Kill Tony (comedy podcast) are different categories and are never tied together. There is a reference map of big creators in the site's code (<code>big_creators.json</code> / <code>REFERENCE.md</code>), and new channels have to be matched against that map. RSS feeds don't say what category a channel is in or who it is similar to. That part is done by hand, not worked out automatically.</p>
     <h2>Graduated channels</h2>
-    <p>A channel that joined SmallTube under 500,000 subscribers and later grows past 500K is <strong>not removed</strong>. It gets a gold <strong>🎓 Graduated</strong> badge (with the month it graduated), stays searchable, and its channel and watch pages stay visitable. Its videos move to the <strong>very end of the main feed</strong> — after all non-graduated videos, newest first within the graduated section. Use the <strong>Graduated channels only</strong> checkbox in the Filters panel to see just graduated channels. Graduation is one-way: a later dip back under 500K does not un-graduate a channel. Subscriber counts are re-checked automatically when a YouTube Data API key is set (once a day, plus on manual Refresh); without a key, graduation is marked by hand in <code>channels.json</code>.</p>
+    <p>A channel that joined SmallTube under 500,000 subscribers and later grows past 500K is <strong>not removed</strong>. It gets a gold <strong>🎓 Graduated</strong> badge (with the month it graduated), stays searchable, and you can still open its channel and watch pages. Its videos move to the <strong>very end of the main feed</strong>, after every video from a channel that hasn't graduated, newest first within that graduated group. Use the <strong>Graduated channels only</strong> checkbox in the Filters panel to see just graduated channels. Graduation is one way. If a channel dips back under 500K later, it stays graduated. Subscriber counts get checked again automatically once a day when a YouTube Data API key is set, and when you hit Refresh. Without a key, graduation is marked by hand in <code>channels.json</code>.</p>
     <h2>How the site updates</h2>
-    <p>New videos arrive two ways, both inside the SmallTube server: WebSub push notifications from YouTube (near-instant) and RSS polling as a backstop. The server polls in the background on its own — in small slices every 5 minutes, cycling through all channels roughly once an hour — so new videos land in the cached feed without anyone clicking Refresh. A page you already have open shows a "New videos" button when fresh ones arrive; a fresh page load always shows the latest cached videos. No separate RSS service is used, and no YouTube Data API key is needed. One honest caveat: background polling only runs while the service is awake. On Render's free tier the service spins down after about 15 minutes with no visitors, so polling pauses until the next visit wakes it; the $7/month Starter plan stays awake and polls continuously.</p>
-    <h2>Ratings — SmallTube's own, dislikes shown</h2>
-    <p>Every video and channel can be rated thumbs up or thumbs down. The % liked is up / (up + down) × 100, shown with the total vote count — and <strong>both counts are always shown publicly</strong>, e.g. "👍 128 · 👎 19 · 87% liked · 147 votes". Unlike YouTube, which hid public dislike counts in Dec 2021, SmallTube does not hide dislikes. The % is only shown once an item has at least 10 votes. There are no accounts. You can switch your vote once or tap again to remove it. Top Rated is an optional sort only — the homepage default is newest first. The rating is a community signal, not verified, and it can be gamed; treat it as one signal alongside the curation.</p>
+    <p>New videos show up two ways, both handled by the SmallTube server: push notifications from YouTube through WebSub (near instant) and RSS polling as a backup. The server checks on its own in the background, in small batches every 5 minutes, working through all the channels about once an hour, so new videos land in the feed without anyone having to hit Refresh. A page you already have open shows a "New videos" button when fresh ones arrive. A fresh page load always shows the latest cached videos. There is no separate RSS service, and no YouTube Data API key is needed. One thing to know: background polling only runs while the service is awake. On Render's free tier the service goes to sleep after about 15 minutes with no visitors, so polling pauses until the next visit wakes it up. The $7 a month Starter plan stays awake and keeps polling.</p>
+    <h2>Ratings: SmallTube's own, dislikes shown</h2>
+    <p>Every video and channel can be rated thumbs up or thumbs down. The % liked is up votes divided by all votes, times 100, shown with the total vote count. <strong>Both counts are always shown in public</strong>, for example "👍 128 · 👎 19 · 87% liked · 147 votes". Unlike YouTube, which hid public dislike counts in Dec 2021, SmallTube does not hide dislikes. The % is only shown once an item has at least 10 votes. There are no accounts. You can switch your vote once or tap again to remove it. Top Rated is just an optional way to sort. The homepage default is newest first. Ratings come from the community. They aren't verified, and they can be gamed, so take them as one hint, along with the handpicked curation.</p>
     <h2>Privacy</h2>
     <p>SmallTube does not run accounts, does not track you across the web, and does not sell data. Videos play in YouTube's official embedded player, so YouTube's own privacy policy applies when you play a video. The site stores no personal information about visitors. <a href="/privacy">Read the full Privacy Policy</a>.</p>
     <h2>Contact</h2>
-    <p>To suggest a channel or report a problem, use the <strong>Contact us</strong> button in the header (top of every page).</p>
+    <p>To suggest a channel or report a problem, use the <strong>Contact</strong> button in the header (top of every page).</p>
     <h2>Money</h2>
     <p>Ads shown inside an embedded YouTube video pay YouTube and the video owner, not SmallTube. Any ads on SmallTube's own pages (once AdSense is approved) are separate from the videos. YouTube/Google make the final call on AdSense approval.</p>
   </section>
@@ -311,43 +338,45 @@
     <button id="privacyBackBtn" class="back">← Back to feed</button>
     <h1>Privacy Policy</h1>
     <p class="meta">Last updated: December 4, 2026</p>
-    <p>SmallTube is a small, hand-curated site that lists videos from lesser-known YouTube creators. This page explains, in plain language, what information the site collects when you visit, what it does with it, and what your choices are. The short version: there are no accounts, we do not track you across the web, we do not sell anything about you, and we collect as little as possible to make the site work.</p>
+    <p>SmallTube is a small, handpicked site that lists videos from lesser known YouTube creators. This page explains, in plain language, what information the site collects when you visit, what it does with it, and what your choices are. The short version: there are no accounts, we don't track you across the web, we don't sell anything about you, and we collect as little as possible to make the site work.</p>
 
     <h2>Information We Collect</h2>
-    <p><strong>Votes and seen Shorts.</strong> When you give a video or channel a thumbs up or thumbs down, or when you watch Shorts, the site remembers that so it can count your vote once and hide Shorts you have already seen. It does this with a random ID stored in a cookie in your browser (<code>st_voter</code>, kept for one year) and one-way hashes — scrambled, irreversible fingerprints — of that cookie, your IP address, and your browser type. Your actual IP address is never stored anywhere. There is no way to turn a hash back into the address it came from.</p>
-    <p><strong>Messages you send us.</strong> If you use the Contact us button — to suggest a channel, leave a comment, or report a bug — we store what you type: the channel name, handle or URL, the category, and your message. A name and an email address are optional; if you leave them, we store them so we can reply. These messages go to a private list that only the site owner sees, so he can review them by hand. Nothing you type in that form is shown publicly or shared with anyone else.</p>
-    <p><strong>What we do not collect.</strong> There are no user accounts, so we never ask for a name, password, or date of birth. We run no analytics and no tracking pixels, and we do not record your location, your browsing on other sites, or what you search for beyond showing you the results on the page.</p>
+    <p><strong>Votes and seen Shorts.</strong> When you give a video or channel a thumbs up or thumbs down, or when you watch Shorts, the site remembers that so it can count your vote once and hide Shorts you have already seen. It does this with a random ID stored in a cookie in your browser (<code>st_voter</code>, kept for one year) and one way hashes of that cookie, your IP address, and your browser type. A hash is a scrambled fingerprint you can't reverse. Your actual IP address is never stored anywhere. There is no way to turn a hash back into the address it came from.</p>
+    <p><strong>Messages you send us.</strong> If you use the Contact button to suggest a channel, leave a comment, or report a bug, we store what you type: the channel name, handle or URL, the category, and your message. A name and an email address are optional; if you leave them, we store them so we can reply. These messages go to a private list that only the site owner sees, so he can review them by hand. Nothing you type in that form is shown publicly or shared with anyone else.</p>
+    <p><strong>What we don't collect.</strong> There are no user accounts, so we never ask for a name, password, or date of birth. We run no analytics and no tracking pixels. We don't record your location, your browsing on other sites, or what you search for. We just show you the results on the page.</p>
 
     <h2>How We Use It</h2>
-    <p>Votes are used only to show the public thumbs-up / thumbs-down counts and the % liked on a video or channel, and to stop the same person voting twice on the same thing. Seen Shorts are used only to hide Shorts you have already watched from your Shorts feed. Messages are used only to review channel suggestions and fix problems. We do not sell, rent, or share any of this with anyone, and we do not use it for advertising.</p>
+    <p>Votes are used only to show the public thumbs up and thumbs down counts and the % liked on a video or channel, and to stop the same person voting twice on the same thing. Seen Shorts are used only to hide Shorts you have already watched from your Shorts feed. Messages are used only to review channel suggestions and fix problems. We don't sell, rent, or share any of this with anyone, and we don't use it for advertising.</p>
 
     <h2>Cookies</h2>
-    <p>The site sets one cookie of its own: <code>st_voter</code>, a random ID that lets the site recognise your browser so your votes count once and your seen Shorts stay hidden. It lasts one year, is only sent to SmallTube, and cannot be used to identify you by name. If you clear your browser's cookies, the site simply treats you as a new visitor — your old votes stay counted, but the site no longer knows they were yours. The YouTube player and, once enabled, ads may set their own cookies; those are covered under Third-Party Services below.</p>
+    <p>The site sets one cookie of its own: <code>st_voter</code>, a random ID that lets the site recognise your browser so your votes count once and your seen Shorts stay hidden. It lasts one year, is only sent to SmallTube, and cannot be used to identify you by name. If you clear your browser's cookies, the site simply treats you as a new visitor. Your old votes stay counted, but the site no longer knows they were yours. The YouTube player and, once ads are switched on, ads may set their own cookies. Those are covered under Third Party Services below.</p>
 
-    <h2>Third-Party Services</h2>
-    <p><strong>YouTube.</strong> Videos play in YouTube's official embedded player. When a video loads or plays, YouTube and Google may collect information about your visit through that player — for example, your IP address and what you watch — under <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's Privacy Policy</a>. SmallTube does not receive or store any of that. If you are signed in to YouTube, watching here may be linked to your Google account by Google, not by us.</p>
-    <p><strong>Hosting and storage.</strong> The site is hosted on <a href="https://render.com" target="_blank" rel="noopener">Render</a>, and its data (votes, seen Shorts, messages) is stored in a Postgres database on <a href="https://neon.tech" target="_blank" rel="noopener">Neon</a> when the database is connected; without it, the same information is kept in files on the server instead. Both providers handle data under their own privacy policies and only as needed to run the service.</p>
-    <p><strong>Ads.</strong> The ad slots on the site are placeholders for now — no ads are actually served yet. When advertising is switched on (Google AdSense is planned), Google and its partners may use cookies to show ads and measure them, as described in <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener">How Google uses information from sites that use its services</a>. This page will be updated before any ads go live.</p>
+    <h2>Third Party Services</h2>
+    <p><strong>YouTube.</strong> Videos play in YouTube's official embedded player. When a video loads or plays, YouTube and Google may collect information about your visit through that player, for example your IP address and what you watch, under <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's Privacy Policy</a>. SmallTube doesn't receive or store any of that. If you are signed in to YouTube, watching here may be linked to your Google account by Google, not by us.</p>
+    <p><strong>Hosting and storage.</strong> The site is hosted on <a href="https://render.com" target="_blank" rel="noopener">Render</a>, and its data (votes, seen Shorts, messages) is stored in a Postgres database on <a href="https://neon.tech" target="_blank" rel="noopener">Neon</a> when the database is connected. Without it, the same information is kept in files on the server instead. Both providers handle data under their own privacy policies and only as needed to run the service.</p>
+    <p><strong>Ads.</strong> The ad slots on the site are placeholders for now. No ads are actually served yet. When advertising is switched on (Google AdSense is planned), Google and its partners may use cookies to show ads and measure them, as described in <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener">How Google uses information from sites that use its services</a>. This page will be updated before any ads go live.</p>
 
     <h2>Children's Privacy</h2>
-    <p>SmallTube is a general-audience site. Some of the creators listed make family-friendly videos for kids, but the site itself does not collect information from children on purpose: there are no accounts, no sign-ups, and nothing asks for an age. The Contact us form does not ask for any personal details, and any name or email a visitor chooses to type there is treated the same as any other message. If you are a parent and you think your child has sent us personal information, use the Contact us button and we will remove it.</p>
+    <p>SmallTube is a general audience site. Some of the creators listed make family friendly videos for kids, but the site itself doesn't collect information from children on purpose. There are no accounts, no sign ups, and nothing asks for an age. The Contact form doesn't ask for any personal details, and any name or email a visitor chooses to type there is treated the same as any other message. If you are a parent and you think your child has sent us personal information, use the Contact button and we will remove it.</p>
 
     <h2>Your Choices</h2>
-    <p>You can use the whole site without sending us anything: browsing, watching, and filtering need no information from you at all. If you do not want your votes or seen Shorts remembered, clear your browser's cookies for this site, or browse in a private window. You can also block third-party cookies in your browser settings, which limits what the YouTube player can store — videos will still play. If you sent us a message and want it removed, tell us through the Contact us form and we will delete it. There is no account to delete, because there is nothing to sign up for.</p>
+    <p>You can use the whole site without sending us anything: browsing, watching, and filtering need no information from you at all. If you don't want your votes or seen Shorts remembered, clear your browser's cookies for this site, or browse in a private window. You can also block third party cookies in your browser settings, which limits what the YouTube player can store. Videos will still play. If you sent us a message and want it removed, tell us through the Contact form and we will delete it. There is no account to delete, because there is nothing to sign up for.</p>
 
     <h2>Changes</h2>
-    <p>If this policy changes — for example, when ads are switched on or a new feature stores something different — we will update this page and change the "Last updated" date at the top. Big changes will also be noted on the site. Continuing to use the site after a change means you accept the updated policy.</p>
+    <p>If this policy changes, for example when ads are switched on or a new feature stores something different, we will update this page and change the "Last updated" date at the top. Big changes will also be noted on the site. Continuing to use the site after a change means you accept the updated policy.</p>
 
     <h2>Contact</h2>
-    <p>Questions about this policy, or about anything the site stores about you, can be sent through the <strong>Contact us</strong> button in the header at the top of every page. That is the fastest way to reach the site owner, and it is also how to ask for a message you sent to be removed.</p>
+    <p>Questions about this policy, or about anything the site stores about you, can be sent through the <strong>Contact</strong> button in the header at the top of every page. That is the fastest way to reach the site owner, and it is also how to ask for a message you sent to be removed.</p>
   </section>
 
   <!-- SEARCH RESULTS PAGE: /search?q=... — matching channels first, then videos.
        Update 78: same filter toolbar as the homepage (Categories multi-select
        with the same tree, Filters with subscriber tiers incl. under-1K and
        length ranges, Sort) — filters apply to BOTH sections and combine
-       with the query; results always show BOTH sections (Channels, then
-       Videos) — the old header type selector was removed in Update 82.
+       with the query. Update 108: the result-type selector is back (All /
+       Channels / Videos, in the toolbar) — default All shows BOTH sections
+       (Channels, then Videos); the old header type selector was removed in
+       Update 82 and the choice lived only in ?type= until this build.
        The search box itself is the header search input, always visible. -->
   <section id="searchView" class="hidden">
     <h1 id="searchTitle"></h1>
@@ -361,6 +390,16 @@
             <option value="top">Top rated</option>
           </select>
         </label>
+        <!-- Result-type selector (Update 108, Justin): All / Channels /
+             Videos — same chip styling as the length chips. Switching
+             re-runs the current search with the new type immediately and
+             persists it in the URL (?type=) so shared links keep
+             working. Default All, channels section first then videos. -->
+        <div class="search-type" role="group" aria-label="Result type">
+          <button type="button" class="chip search-type-btn active" data-type="both">All</button>
+          <button type="button" class="chip search-type-btn" data-type="channels">Channels</button>
+          <button type="button" class="chip search-type-btn" data-type="videos">Videos</button>
+        </div>
       </div>
       <div id="searchGenresPanel" class="filter-panel hidden" role="dialog" aria-label="Categories">
         <div class="panel-head">
@@ -368,8 +407,8 @@
           <button id="searchGenresClearBtn" class="chip" title="Clear category selection">Clear</button>
           <button class="chip panel-done" data-panel="searchGenresPanel">Done</button>
         </div>
-        <p class="meta genre-no-match hidden">No categories match — <button id="searchGenreSearchClearBtn" class="chip">Clear search</button></p>
-        <p class="meta panel-hint">Categories are grouped — expand a category to see its subcategories. Pick a whole category, a subcategory, or both.</p>
+        <p class="meta genre-no-match hidden">No categories match. <button id="searchGenreSearchClearBtn" class="chip">Clear search</button></p>
+        <p class="meta panel-hint">Categories are grouped. Expand a category to see its subcategories. Pick a whole category, a subcategory, or both.</p>
         <div id="searchGenresList" class="panel-list"></div>
       </div>
       <div id="searchFiltersPanel" class="filter-panel hidden" role="dialog" aria-label="Filters">
@@ -380,12 +419,12 @@
         <div class="panel-section">
           <h3>Graduated</h3>
           <label class="panel-row"><input type="checkbox" id="searchGraduatedChk"> <span>Include graduated videos</span> <span class="meta">🎓</span></label>
-          <p class="meta">Off by default: videos from channels that joined under 500K and have since grown past it. Tick this to include them — they appear at the very end of the video results.</p>
+          <p class="meta">Off by default: videos from channels that joined under 500K and have since grown past it. Tick this to include them. They appear at the very end of the video results.</p>
         </div>
         <div class="panel-section">
           <h3>Length</h3>
-          <span class="length-wrap" title="Video length — pick one or more ranges; videos with unknown duration are hidden when a length is selected (picking all ranges shows everything)">
-            <span id="searchLengthChips" class="length-chips" role="group" aria-label="Video length — pick one or more ranges">
+          <span class="length-wrap" title="Video length: pick one or more ranges. Videos with unknown duration are hidden when a length is selected. Picking all ranges shows everything.">
+            <span id="searchLengthChips" class="length-chips" role="group" aria-label="Video length: pick one or more ranges">
               <button type="button" class="chip search-length-chip" data-range="0-120">Under 2 min</button>
               <button type="button" class="chip search-length-chip" data-range="120-300">2 to 5 min</button>
               <button type="button" class="chip search-length-chip" data-range="300-600">5 to 10 min</button>
@@ -409,7 +448,7 @@
     <h2 id="searchVideosTitle" class="hidden">Videos</h2>
     <div id="searchVideoGrid" class="grid"></div>
     <div id="searchLoading" class="feed-loading hidden"><span class="spinner" aria-hidden="true"></span> Loading more results…</div>
-    <p id="searchEnd" class="feed-end hidden">You're caught up — no more results.</p>
+    <p id="searchEnd" class="feed-end hidden">You're caught up. No more results.</p>
     <div id="searchSentinel" class="feed-sentinel" aria-hidden="true"></div>
   </section>
 
@@ -423,7 +462,7 @@
   <section id="shortsView" class="hidden">
     <div class="shorts-head">
       <h1>Shorts</h1>
-      <p class="meta">Best-effort Shorts detection: videos ≤ 2 minutes, or tagged #shorts, or linked as /shorts/. RSS has no isShort field, so some true Shorts will be missed and some short horizontal clips may appear. Shorts you have already watched are hidden here (not on the main feed or channel pages).</p>
+      <p class="meta">Shorts detection is best effort: videos 2 minutes or under, or tagged #shorts, or linked as /shorts/. RSS has no isShort field, so some real Shorts will be missed and some short horizontal clips may show up. Shorts you have already watched are hidden here, but not on the main feed or channel pages.</p>
       <!-- Same clean pattern as the main feed (Update 53): Categories + Filters
            buttons with dropdown panels, counts on the buttons only. Category
            filter state lives in the URL (?genre=a,b&subs=...) so a filtered
@@ -443,8 +482,8 @@
             <button id="shortsGenresClearBtn" class="chip" title="Clear category selection">Clear</button>
             <button class="chip panel-done" data-panel="shortsGenresPanel">Done</button>
           </div>
-          <p class="meta genre-no-match hidden">No categories match — <button id="shortsGenreSearchClearBtn" class="chip">Clear search</button></p>
-          <p class="meta panel-hint">Categories are grouped — expand a category to see its subcategories. Pick a whole category, a subcategory, or both.</p>
+          <p class="meta genre-no-match hidden">No categories match. <button id="shortsGenreSearchClearBtn" class="chip">Clear search</button></p>
+          <p class="meta panel-hint">Categories are grouped. Expand a category to see its subcategories. Pick a whole category, a subcategory, or both.</p>
           <div id="shortsGenresList" class="panel-list"></div>
         </div>
         <div id="shortsFiltersPanel" class="filter-panel hidden" role="dialog" aria-label="Filters">
@@ -455,7 +494,7 @@
           <div class="panel-section">
             <h3>Graduated</h3>
             <label class="panel-row"><input type="checkbox" id="shortsGraduatedChk"> <span>Include graduated Shorts</span> <span class="meta">🎓</span></label>
-            <p class="meta">Off by default: Shorts from channels that joined under 500K and have since grown past it. Tick this to include them — they appear at the very end of the Shorts feed.</p>
+            <p class="meta">Off by default: Shorts from channels that joined under 500K and have since grown past it. Tick this to include them. They appear at the very end of the Shorts feed.</p>
           </div>
           <div class="panel-foot">
             <button id="shortsFiltersClearBtn" class="chip" title="Clear subscriber filter">Clear filters</button>
@@ -465,7 +504,7 @@
       </div>
       <div class="toolbar-row2">
         <span id="shortsSeenLine" class="meta"></span>
-        <button id="shortsResetSeenBtn" class="chip" title="Clear your seen-Shorts list">Reset seen list</button>
+        <button id="shortsResetSeenBtn" class="chip" title="Clear your seen Shorts list">Reset seen list</button>
       </div>
       <p id="shortsReplayNote" class="meta hidden">Replaying seen Shorts. <button id="shortsBackBtn" class="chip">Back to unseen →</button></p>
     </div>
@@ -493,13 +532,26 @@
            #shortsWrap since Update 95, .shorts-full fallback where
            the API is unavailable) as the round button does (label
            flips to "✕ Exit fullscreen" while active). -->
-      <button id="shortsSoundBtn" class="shorts-sound-top" aria-label="Unmute Shorts sound" title="Muted — tap for sound on all Shorts">🔇 Muted</button>
-      <button id="shortsFullscreenTopBtn" class="shorts-fullscreen-top" aria-label="Fullscreen Shorts player" title="Fullscreen">⛶ Fullscreen</button>
+      <!-- Update 108 (Justin, 2026-12-07): ONE slim bar at the top of the
+           Shorts player holding Sound, Rate and Exit fullscreen side by
+           side — the old stacked pills (Sound on top, Exit underneath)
+           were too intrusive. The Rate button opens the description +
+           rating panel in fullscreen (where the info is hidden by
+           default — clean video only). The edge strip below is the
+           swipe target: touches starting on the YouTube iframe never
+           reach the page, so a rightward swipe that starts in this
+           left-edge strip opens the same panel (see app.js). -->
+      <div class="shorts-top-bar">
+        <button id="shortsSoundBtn" class="shorts-sound-top" aria-label="Unmute Shorts sound" title="Muted. Tap for sound on all Shorts">🔇 Sound</button>
+        <button id="shortsRateBtn" class="shorts-rate-top" aria-label="Show description and rating" title="Rate this Short">★ Rate</button>
+        <button id="shortsFullscreenTopBtn" class="shorts-fullscreen-top" aria-label="Fullscreen Shorts player" title="Fullscreen">⛶ Fullscreen</button>
+      </div>
+      <div id="shortsEdgeSwipe" class="shorts-edge-swipe" aria-hidden="true"></div>
       <div id="shortsFeed" class="shorts-feed"></div>
     </div>
     <p id="shortsEmpty" class="empty hidden"></p>
     <div id="shortsEnd" class="shorts-end hidden">
-      <h2>🎉 <span id="shortsEndText">You've seen all the Shorts for now — new ones will show up as creators upload.</span></h2>
+      <h2>🎉 <span id="shortsEndText">You've seen all the Shorts for now. New ones will show up as creators upload.</span></h2>
       <p>
         <button id="shortsReplayBtn" class="chip">Replay seen Shorts</button>
         <button id="shortsResetBtn" class="chip">Reset seen list</button>
@@ -532,8 +584,8 @@
           <button id="genresClearBtn" class="chip" title="Clear category selection">Clear</button>
           <button class="chip panel-done" data-panel="genresPanel">Done</button>
         </div>
-        <p class="meta genre-no-match hidden">No categories match — <button id="genreSearchClearBtn" class="chip">Clear search</button></p>
-        <p class="meta panel-hint">Categories are grouped — expand a category to see its subcategories. Pick a whole category, a subcategory, or both.</p>
+        <p class="meta genre-no-match hidden">No categories match. <button id="genreSearchClearBtn" class="chip">Clear search</button></p>
+        <p class="meta panel-hint">Categories are grouped. Expand a category to see its subcategories. Pick a whole category, a subcategory, or both.</p>
         <div id="genresList" class="panel-list"></div>
       </div>
       <div id="filtersPanel" class="filter-panel hidden" role="dialog" aria-label="Filters">
@@ -543,8 +595,8 @@
         </div>
         <div class="panel-section">
           <h3>Length</h3>
-          <span class="length-wrap" title="Video length — pick one or more ranges; videos with unknown duration are hidden when a length is selected (picking all ranges shows everything)">
-            <span id="lengthChips" class="length-chips" role="group" aria-label="Video length — pick one or more ranges">
+          <span class="length-wrap" title="Video length: pick one or more ranges. Videos with unknown duration are hidden when a length is selected. Picking all ranges shows everything.">
+            <span id="lengthChips" class="length-chips" role="group" aria-label="Video length: pick one or more ranges">
               <button type="button" class="chip length-chip" data-range="0-120">Under 2 min</button>
               <button type="button" class="chip length-chip" data-range="120-300">2 to 5 min</button>
               <button type="button" class="chip length-chip" data-range="300-600">5 to 10 min</button>
@@ -559,12 +611,12 @@
         <div class="panel-section">
           <h3>Shorts</h3>
           <label class="panel-row"><input type="checkbox" id="showShortsChk"> <span>Show Shorts</span> <span class="meta">⚡</span></label>
-          <p class="meta">Off by default: the main feed shows long-form videos only (over 2 minutes). Tick this to include Shorts here too — or use the separate <a href="/shorts">Shorts</a> page, which always shows them. Picking the "Under 2 min" length range also brings Shorts back automatically, since that range means short videos.</p>
+          <p class="meta">Off by default: the main feed shows long form videos only (over 2 minutes). Tick this to include Shorts here too, or use the separate <a href="/shorts">Shorts</a> page, which always shows them. Picking the "Under 2 min" length range also brings Shorts back automatically, since that range means short videos.</p>
         </div>
         <div class="panel-section">
           <h3>Graduated</h3>
           <label class="panel-row"><input type="checkbox" id="graduatedOnly"> <span>Graduated channels only</span> <span class="meta">🎓</span></label>
-          <p class="meta">Channels that joined under 500K and have since grown past it. Their videos normally sit at the very end of the feed — tick this to see only them.</p>
+          <p class="meta">Channels that joined under 500K and have since grown past it. Their videos normally sit at the very end of the feed. Tick this to see only them.</p>
         </div>
         <div class="panel-foot">
           <button id="filtersClearBtn" class="chip" title="Clear subscriber + length + graduated filters">Clear filters</button>
@@ -573,12 +625,9 @@
       </div>
     </div>
     <div class="toolbar-row2">
-      <label class="tab-label"><input type="radio" name="tab" value="videos" checked> Videos</label>
-      <label class="tab-label"><input type="radio" name="tab" value="channels"> Channels</label>
       <button id="refreshBtn" class="refresh">↻ Refresh feed</button>
-      <button id="newVideosBtn" class="chip hidden" title="New videos have arrived in the background — reload the feed to see them">↑ New videos — refresh feed</button>
+      <button id="newVideosBtn" class="chip hidden" title="New videos have arrived in the background. Reload the feed to see them">↑ New videos, refresh the feed</button>
       <span id="statusLine" class="status"></span>
-      <button id="clearFiltersBtn" class="chip hidden" title="Clear all filters">Clear all ✕</button>
     </div>
 
     <!-- Static feed layout (Update 106, 2026-12-06, Justin): the sidebar
@@ -587,7 +636,6 @@
          is 4 videos across. No scroll-triggered layout switching. -->
     <div class="feed-layout">
       <div id="videoGrid" class="grid"></div>
-      <div id="channelGrid" class="grid hidden"></div>
       <aside class="sidebar">
         <!-- Featured pick (Update 80): moved here from the top of the main
              feed at Justin's request — it now lives in the right sidebar,
@@ -598,12 +646,12 @@
              the feed (≤900px media query), so the pick appears below the
              feed there instead of beside it. -->
         <section id="featured" class="featured featured-sidebar hidden" aria-label="Featured pick">
-          <h2>⭐ Featured pick — why this channel</h2>
+          <h2>⭐ Featured pick: why this channel</h2>
           <div id="featuredBody"></div>
         </section>
         <div class="side-box">
           <h3>About SmallTube</h3>
-          <p>Hand-picked small creators, under 500K subscribers. Each channel is matched to the big creators in its exact category — so you instantly know what you are about to watch.</p>
+          <p>Handpicked small creators, under 500K subscribers. Each channel is matched to the big creators in its exact category, so you instantly know what you are about to watch.</p>
           <!-- Update 79: the list keeps growing — new small channels are
                found, checked and added all the time. The live count is filled
                in by JS from /api/health (renderAboutChannelCount); the span
@@ -611,7 +659,7 @@
                The Suggest a channel link opens the Contact us modal straight
                on the suggest-a-channel option. Plain <a>, same blue as the
                Privacy Policy link below. -->
-          <p>The list keeps growing — new small channels are found, checked and added all the time.<span id="aboutChannelCount"></span> <a href="#" id="aboutSuggestLink">Suggest a channel</a></p>
+          <p>The list keeps growing. New small channels are found, checked and added all the time.<span id="aboutChannelCount"></span> <a href="#" id="aboutSuggestLink">Suggest a channel</a></p>
           <button id="aboutBtn2" class="chip">Read more about the curation →</button>
           <!-- Update 78: the Privacy Policy link lives HERE (desktop sidebar
                About area) — not in the Contact Us menu, and not in the footer
@@ -624,20 +672,18 @@
              Lives inside the feed layout (Update 106 static layout), so it shows
              on the main feed only — watch / channel / search pages are full-width.
              Never over the player. -->
-        <div class="ad-slot ad-sidebar" data-ad-slot="global-sidebar" role="complementary" aria-label="Advertisement placeholder">Advertisement — AdSense placeholder (no live ads yet)</div>
+        <div class="ad-slot ad-sidebar" data-ad-slot="global-sidebar" role="complementary" aria-label="Advertisement placeholder">Advertisement: AdSense placeholder (no live ads yet)</div>
         <div class="side-box">
           <h3>New here?</h3>
-          <p>Filter by subscriber size — the tiniest channels are under 10,000 subscribers.</p>
+          <p>Filter by subscriber size. The tiniest channels are under 10,000 subscribers.</p>
         </div>
       </aside>
     </div>
     <div id="feedLoading" class="feed-loading hidden"><span class="spinner" aria-hidden="true"></span> Loading more videos…</div>
     <div class="load-more-wrap"><button id="loadMoreBtn" class="chip hidden">Load more videos ↓</button></div>
-    <p id="feedEnd" class="feed-end hidden">You're caught up — that's everything for these filters.</p>
-    <p id="channelsEnd" class="feed-end hidden">You're caught up — that's all the channels for these filters.</p>
+    <p id="feedEnd" class="feed-end hidden">You're caught up. That's everything for these filters.</p>
     <div id="feedSentinel" class="feed-sentinel" aria-hidden="true"></div>
-    <div id="channelsSentinel" class="feed-sentinel hidden" aria-hidden="true"></div>
-    <p id="emptyMsg" class="empty hidden">No videos match those filters yet — try widening the subscriber filter or a different category.</p>
+    <p id="emptyMsg" class="empty hidden">No videos match those filters yet. Try widening the subscriber filter or a different category.</p>
   </section>
 
 </main>
@@ -660,10 +706,10 @@
       <rect x="14" y="52" width="8" height="4" rx="2" fill="#1a1a1a" />
       <rect x="42" y="52" width="8" height="4" rx="2" fill="#1a1a1a" />
     </svg>
-    <strong>SmallTube</strong> — small creators, big finds
+    <strong>SmallTube</strong> · small creators, big finds
   </p>
   <p><a href="/about" id="aboutLink">About</a> · <a href="/about" id="contactLink">Contact</a> · <a href="/admin/suggestions" title="Private admin list for the site owner">Admin</a></p>
-  <p>SmallTube lists videos from YouTube channels via their public RSS feeds. Videos play in YouTube's official embedded player — any ads in an embedded video pay YouTube and the video owner, not SmallTube. <a href="/api/health" target="_blank" rel="noopener">Site health</a></p>
+  <p>SmallTube lists videos from YouTube channels via their public RSS feeds. Videos play in YouTube's official embedded player. Any ads in an embedded video pay YouTube and the video owner, not SmallTube. <a href="/api/health" target="_blank" rel="noopener">Site health</a></p>
 </footer>
 <!-- Contact us modal (Update 47, reworked + renamed Update 70) — opened
      by the header Contact us button. Three options (radio tabs): suggest
@@ -689,10 +735,10 @@
       <div id="suggestChannelFields">
         <label class="form-label">YouTube URL
           <input id="suggestChannelUrl" type="text" maxlength="200" placeholder="@crimecure or youtube.com/@crimecure" required>
-          <span class="form-hint">Required. A handle like @name, or a channel URL (youtube.com/@handle or youtube.com/channel/UC…). No channel name needed — it is looked up from the URL.</span>
+          <span class="form-hint">Required. A handle like @name, or a channel URL (youtube.com/@handle or youtube.com/channel/UC…). No channel name needed. It is looked up from the URL.</span>
         </label>
         <label class="form-label">Category
-          <select id="suggestGenre"><option value="">— pick a category (optional) —</option></select>
+          <select id="suggestGenre"><option value="">Pick a category (optional)</option></select>
         </label>
         <label class="form-label">Why it fits SmallTube <span class="form-hint">(optional)</span>
           <textarea id="suggestWhy" maxlength="1000" rows="3" placeholder="What makes this channel a hidden gem?"></textarea>
@@ -711,10 +757,10 @@
       </div>
       <div id="suggestBugFields" class="hidden">
         <label class="form-label">What happened?
-          <textarea id="suggestBugMessage" maxlength="2000" rows="4" placeholder="Describe the issue or bug — what did you expect, and what happened instead?"></textarea>
+          <textarea id="suggestBugMessage" maxlength="2000" rows="4" placeholder="Describe the issue or bug. What did you expect, and what happened instead?"></textarea>
         </label>
         <label class="form-label">Where it happened <span class="form-hint">(optional)</span>
-          <input id="suggestBugWhere" type="text" maxlength="200" placeholder="e.g. homepage, /shorts, a video page — or paste the link">
+          <input id="suggestBugWhere" type="text" maxlength="200" placeholder="e.g. homepage, /shorts, a video page, or paste the link">
         </label>
         <label class="form-label">Name <span class="form-hint">(optional)</span>
           <input id="suggestBugName" type="text" maxlength="100">
@@ -726,32 +772,16 @@
       <input type="text" id="suggestWebsite" name="website" autocomplete="off" tabindex="-1" class="honeypot" aria-hidden="true">
       <p id="suggestError" class="form-error hidden"></p>
       <button type="submit" class="btn-primary">Send message</button>
-      <p class="form-note">Messages are reviewed by hand — channels are never added automatically. Max 5 messages per hour per address, to keep spam down. Nothing you write here is published publicly.</p>
+      <p class="form-note">Messages are reviewed by hand. Channels are never added automatically. Max 5 messages per hour per address, to keep spam down. Nothing you write here is published publicly.</p>
     </form>
     <div id="suggestThanks" class="hidden">
-      <p class="thanks">✓ Thanks — message received.</p>
-      <p>If you suggested a channel, it will be checked by hand (including that it is under 500,000 subscribers) before it is added.</p>
+      <p class="thanks">✓ Thanks, message received.</p>
+      <p>If you suggested a channel, it will be checked by hand to make sure it is under 500,000 subscribers before it is added.</p>
       <button id="suggestDone" class="btn-primary">Done</button>
     </div>
   </div>
 </div>
 
-<!-- Age gate (2026-12-06, Justin): picking the Adult parent category
-     (or any Adult lane) pops this up — "Are you 18 or older?" Yes / No.
-     Yes remembers the choice for this browser session only; No leaves
-     Adult unselected and shows nothing adult. Every other category
-     applies with no popup. -->
-<div id="ageGateModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ageGateTitle">
-  <div class="modal-backdrop" id="ageGateBackdrop"></div>
-  <div class="modal-box">
-    <h2 id="ageGateTitle">Are you 18 or older?</h2>
-    <p>This category contains adult content. You must be 18 or older to view it.</p>
-    <div class="age-gate-actions">
-      <button id="ageGateYes" class="btn-primary" type="button">Yes, I'm 18 or older</button>
-      <button id="ageGateNo" class="btn-secondary" type="button">No</button>
-    </div>
-  </div>
-</div>
 
 <script src="/app.js"></script>
 </body>
