@@ -517,16 +517,23 @@ function storeDuration(videoId, seconds, source) {
   durations.durations[videoId] = d;
   const v = videos.get(videoId);
   if (v) {
+    const wasUnknown = v.durationSeconds == null;
+    const flipsToShort = seconds <= SHORTS_MAX_SECONDS && !v.isShort;
     v.durationSeconds = seconds; v.durationSource = source;
     // Update 111: keep the stamped isShort current — a duration learned
     // after ingest can newly qualify a video as a Short, and the
     // /api/videos + /api/shorts filters trust the stamped flag (they
     // only fall back to isShortVideo() when isShort is undefined).
-    // Bumping videosVersion on the flip keeps the version-keyed Shorts
-    // / feed caches honest; it fires at most once per video.
     // Update 112: the cutoff is SHORTS_MAX_SECONDS (180s), not a
     // hardcoded 120 — a 2–3 min Short learned late must flip too.
-    if (seconds <= SHORTS_MAX_SECONDS && !v.isShort) { v.isShort = true; videosVersion++; }
+    if (flipsToShort) v.isShort = true;
+    // Update 114: a newly learned duration changes main-feed
+    // eligibility either way — unknown-duration videos are hidden
+    // there, so a long video must APPEAR once its duration is known
+    // and a Short must drop out. Bump the version-keyed feed caches
+    // on the first stamp (at most once per video: durationDue is
+    // false once seconds exist) or on the Short flip.
+    if (wasUnknown || flipsToShort) videosVersion++;
   }
   return true;
 }
@@ -660,11 +667,17 @@ function attachCachedDurations() {
     const v = videos.get(id);
     if (!v || !d) continue;
     if (d.seconds && d.seconds > 0) {
+      const wasUnknown = v.durationSeconds == null;
+      const flipsToShort = d.seconds <= SHORTS_MAX_SECONDS && !v.isShort;
       v.durationSeconds = d.seconds; v.durationSource = d.source;
       // Update 111: a cached duration <= SHORTS_MAX_SECONDS qualifies
       // the video as a Short — keep the stamped flag current (see
       // storeDuration). Update 112: 180s, not a hardcoded 120.
-      if (d.seconds <= SHORTS_MAX_SECONDS && !v.isShort) { v.isShort = true; videosVersion++; }
+      // Update 114: same as storeDuration — a re-attached duration
+      // can newly qualify a video for the main feed (or flip it to a
+      // Short); bump so the version-keyed caches rebuild.
+      if (flipsToShort) v.isShort = true;
+      if (wasUnknown || flipsToShort) videosVersion++;
     }
     if (d.views != null && d.views >= 0) { v.viewCount = d.views; v.viewCountSource = d.viewsSource; }
     if (d.language === 'en' || d.language === 'non-en') { v.language = d.language; v.languageSource = d.languageSource || 'api'; }
@@ -1190,7 +1203,12 @@ app.disable('x-powered-by');
 // (helmet is NOT a dependency). CSP still allows YouTube embeds,
 // AdSense placeholders, and the site's own scripts/styles; nothing else
 // external is loaded (all client fetches are same-origin /api/*, all
-// thumbnails come from i.ytimg.com). No upgrade-insecure-requests —
+// thumbnails come from i.ytimg.com). Update 114: script-src also
+// allows https://www.youtube.com — the Shorts IFrame API script
+// (iframe_api, loaded by loadShortsYTAPI) is a script, not an embed,
+// and without it the API players behind the wider preload window can
+// never be created (verified in headless testing: window.YT stayed
+// undefined until this was added). No upgrade-insecure-requests —
 // it would break local/scratch http testing. X-Frame-Options +
 // frame-ancestors 'self' so the site itself can't be framed by others.
 // Permissions-Policy disables the sensors/APIs the site never uses;
@@ -1203,7 +1221,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'",
-    "script-src 'self' https://pagead2.googlesyndication.com https://*.googlesyndication.com",
+    "script-src 'self' https://www.youtube.com https://pagead2.googlesyndication.com https://*.googlesyndication.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com https://*.googleusercontent.com https://www.youtube.com",
     "media-src 'self' https://*.youtube.com https://*.googlevideo.com",
@@ -1269,7 +1287,7 @@ function sortedVideos() {
 }
 
 // Default main-feed list, cached (Update 110, 2026-12-08, feed-speed
-// fix): the plain homepage load runs the SAME three filters on every
+// fix): the plain homepage load runs the SAME filters on every
 // request — adult out, non-English out, Shorts out — each a full pass
 // over ~36k videos. Cache that filtered list and rebuild it only when
 // videosVersion changes (same invalidation as sortedVideos, which it
@@ -1279,11 +1297,16 @@ function sortedVideos() {
 // per-request filtering below, unchanged, so no filter semantics move.
 // Update 112: kids videos are out of the plain main feed too (same
 // four-filter shape) — kids content lives behind the Kids button.
+// Update 114 (Justin, 2026-12-08): videos whose duration is still
+// UNKNOWN are out too — RSS carries no duration, so a fresh Short
+// would otherwise pop up in the feed until the duration sweeper
+// learns it is <=180s and flips it to a Short. Once a duration is
+// learned and it is over 180s the video appears as normal.
 let defaultFeedCache = null;
 let defaultFeedCacheVersion = -1;
 function defaultFeedList() {
   if (defaultFeedCache && defaultFeedCacheVersion === videosVersion) return defaultFeedCache;
-  const list = sortedVideos().filter((v) => !isVideoAdult(v) && isVideoEnglish(v) && !isVideoShort(v) && !isVideoKids(v));
+  const list = sortedVideos().filter((v) => !isVideoAdult(v) && isVideoEnglish(v) && !isVideoShort(v) && !isVideoKids(v) && v.durationSeconds != null);
   defaultFeedCache = list;
   defaultFeedCacheVersion = videosVersion;
   return list;
@@ -1361,15 +1384,18 @@ function lengthMatchesServer(seconds, selected) {
   });
 }
 
-// Multi-category (Update 79): a channel's lanes = primary sub_genre +
-// secondary_sub_genre (the existing convention, e.g. True Crime with
-// the Sarge) + additional_sub_genres (array, for a possible third
-// lane). A channel is listed under a second/third lane ONLY when it is
-// geared mostly toward that lane too — a passing mention does not
-// qualify (Justin's rule). ONE helper everywhere, so a multi-listed
-// channel matches a filter on ANY of its lanes and never appears twice
-// (every filter below is a predicate over videos/channels, and a
-// video belongs to exactly one channel).
+// Multi-tag (Update 79, reworded Update 114, Justin 2026-12-08): a channel's
+// tags = primary sub_genre + secondary_sub_genre (the existing
+// convention, e.g. True Crime with the Sarge) + additional_sub_genres
+// (array, for a possible third tag). A channel carries a second or
+// third tag ONLY when that tag fits the majority of the channel's
+// content — a passing mention does not qualify (Justin's rule). ONE
+// helper everywhere, so a multi-listed channel matches a filter on ANY
+// of its tags and never appears twice (every filter below is a
+// predicate over videos/channels, and a video belongs to exactly one
+// channel). A video tag applies to that specific video: a video shows
+// under its own classified tag, never under its channel's tag unless
+// that is also the video's tag (see videoMatchesGenreSet).
 function channelSubGenres(c) {
   if (!c) return [];
   const out = [];
@@ -1549,8 +1575,15 @@ function filterVideosOnce(opts) {
     // text searches.
     if (!channel && !q && !isVideoEnglish(v)) continue;
     // Shorts: excluded from the plain main feed unless opted in
-    // (?shorts=1 or the 0-180 length range).
-    if (!channel && !q && !wantsShorts && isVideoShort(v)) continue;
+    // (?shorts=1 or the 0-180 length range). Update 114 (Justin,
+    // 2026-12-08): videos whose duration is still UNKNOWN are
+    // excluded too — RSS carries no duration, so a fresh Short would
+    // otherwise pop up in the feed until the duration sweeper learns
+    // it is <=180s. Once a duration is learned and it is over 180s
+    // the video appears as normal. Same scope as the Shorts
+    // exclusion: plain main feed only, not channel pages (?channel=)
+    // or text searches (?q=).
+    if (!channel && !q && !wantsShorts && (isVideoShort(v) || v.durationSeconds == null)) continue;
     // Kids (Update 112): excluded from the plain main feed unless the
     // visitor explicitly selected kids lanes (Kids mode / ?genres=...).
     // Same carve-outs as Shorts: channel pages and text searches keep
@@ -1588,7 +1621,11 @@ app.get('/api/videos', limitVideos, (req, res) => {
   //  (the "Show Shorts" toggle in the Filters panel) OR selecting the
   //  "Under 3 min" length range (?length= includes 0-180 — picking
   //  that range obviously means the visitor wants short videos, so
-  //  it opts Shorts back in too). The
+  //  it opts Shorts back in too). Update 114 (Justin 2026-12-08):
+  //  videos whose duration is still UNKNOWN are excluded too — RSS
+  //  carries no duration, so a fresh Short would otherwise pop up in
+  //  the feed until the sweeper learns it is <=180s. Once a duration
+  //  is learned and it is over 180s the video appears as normal. The
   //  exclusion applies ONLY to the plain main-feed listing — NOT to a
   //  channel page (?channel=, which must still show that channel's
   //  Shorts) and NOT to a text search (?q=). Detection is the existing
@@ -2274,7 +2311,7 @@ app.post('/api/suggest', async (req, res) => {
         for (const g of channelSubGenres(c)) known.add(g);
         for (const g of c.genres || []) known.add(g);
       }
-      if (!known.has(genre)) return res.status(400).json({ error: 'unknown category — pick one from the list' });
+      if (!known.has(genre)) return res.status(400).json({ error: 'unknown tag — pick one from the list' });
     }
   } else if (type === 'bug') {
     if (!message) return res.status(400).json({ error: 'describe the issue or bug first' });
@@ -2396,21 +2433,6 @@ app.post('/api/admin/suggestions/:id/status', async (req, res) => {
   const row = await store.setSuggestionStatus(req.params.id, body.status);
   if (!row) return res.status(404).json({ error: 'suggestion not found (or invalid status — use pending, approved, rejected or reviewed)' });
   res.json({ ok: true, suggestion: row });
-});
-
-app.post('/api/refresh', async (req, res) => {
-  // Manual backstop trigger (used by the "Refresh" button / a cron ping).
-  // Also re-checks subscriber counts for graduation (Update 63).
-  // Durations and graduation both run after the poll — but in
-  // PARALLEL, not chained: the duration fallback can grind through
-  // videos 2s apart for minutes, and the graduation check must not
-  // wait behind it.
-  pollAll('manual refresh').then(() => {
-    fetchDurations('manual refresh').catch((e) => console.warn('[duration]', e.message));
-    checkGraduation('manual refresh').catch((e) => console.warn('[graduated]', e.message));
-    refreshAvatars('manual refresh').catch((e) => console.warn('[avatar]', e.message));
-  }).catch((e) => console.warn(e));
-  res.json({ ok: true, message: 'Refresh started in the background' });
 });
 
 // WebSub callback: GET = verification handshake, POST = notification.

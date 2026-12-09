@@ -1,4 +1,4 @@
-:root{--bg:#f9f9f9;--surface:#fff;--text:#0f0f0f;--muted:#606060;--border:#e5e5e5;--accent:#c00;--chip:#f0f0f0}
+:root{--bg:#f9f9f9;--surface:#fff;--text:#0f0f0f;--muted:#606060;--border:#e5e5e5;--accent:#c00;--chip:#f0f0f0;--gold:#f5b301}
 html[data-theme="dark"]{--bg:#0f0f0f;--surface:#212121;--text:#f1f1f1;--muted:#aaa;--border:#3d3d3d;--chip:#272727}
 *{box-sizing:border-box}
 body{margin:0;font-family:Roboto,Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
@@ -11,7 +11,15 @@ body{margin:0;font-family:Roboto,Arial,Helvetica,sans-serif;background:var(--bg)
 .wordmark{color:var(--text)}
 .wordmark-tube{color:var(--accent)}
 .search{flex:1;display:flex}.search input{flex:1;max-width:560px;margin:0 auto;padding:9px 14px;border:1px solid var(--border);border-radius:20px;background:var(--bg);color:var(--text);font-size:15px}
-.theme-btn{background:var(--chip);border:1px solid var(--border);border-radius:50%;width:36px;height:36px;cursor:pointer;font-size:16px}
+.theme-btn{background:var(--chip);border:1px solid var(--border);border-radius:50%;width:36px;height:36px;cursor:pointer;font-size:16px;display:inline-flex;align-items:center;justify-content:center;color:var(--text)}
+/* Update 114 (Justin, 2026-12-08): theme toggle is a drawn inline SVG,
+   not an emoji — crescent moon on light, sun on dark. The icon shows the
+   theme you would switch TO. CSS swaps them from data-theme, so the icon
+   can never disagree with the page. */
+.theme-btn svg{width:18px;height:18px;display:block}
+.theme-btn .theme-icon-sun{display:none}
+html[data-theme="dark"] .theme-btn .theme-icon-moon{display:none}
+html[data-theme="dark"] .theme-btn .theme-icon-sun{display:block}
 /* Mobile search icon (Update 79): hidden on desktop — only shown at
    <=640px, where the full search bar cannot fit the one-line header. */
 .search-icon-btn{display:none}
@@ -27,6 +35,10 @@ main{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
 .ad-sidebar{margin:0 0 16px}
 .featured{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:12px;padding:14px 16px;margin-bottom:16px}
 .featured h2{margin:0 0 8px;font-size:18px}
+/* Update 114 (Justin, 2026-12-08): featured star is a drawn filled SVG,
+   not the ⭐ emoji — gold so it pops on light and dark. Sized in em so
+   it tracks the heading (18px feed, 16px sidebar). */
+.featured-star{width:1em;height:1em;vertical-align:-0.15em;fill:var(--gold)}
 .featured h3{margin:0 0 6px}
 .featured p{margin:6px 0;line-height:1.55}
 /* Featured pick in the sidebar (Update 80): same card as the old
@@ -38,6 +50,21 @@ main{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
 .featured-sidebar h2{font-size:16px}
 .featured-sidebar h3{font-size:15px}
 .featured-sidebar .chip{margin:2px 4px 2px 0}
+/* Update 114 (Justin, 2026-12-08): the Featured blurb is clamped to 4
+   lines, so the whole collapsed box is about as tall as one video card
+   (thumbnail + title + meta, ~290px — measured; see the smoke test).
+   A line clamp, not a fixed pixel height, so it holds at other font
+   sizes. Read more expands it in place; ONLY the blurb is clamped —
+   name/subs, the Similar line and both buttons stay visible in the
+   collapsed view. The two buttons sit side by side in a row instead
+   of stacking, to save vertical space; they wrap cleanly on narrow
+   widths instead of overlapping. */
+.featured-blurb{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.featured.expanded .featured-blurb{display:block;-webkit-line-clamp:unset}
+.featured-more{background:none;border:0;color:var(--accent);cursor:pointer;font-size:14px;font-weight:600;padding:2px 0;margin:0 0 2px}
+.featured-more:hover{text-decoration:underline}
+.featured-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.featured-actions .chip{margin:0}
 .channel-header{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
 .channel-header h1{margin:0 0 6px}
 /* Channel pictures (Update 96, YouTube Data API): round, floated left of the name. */
@@ -46,8 +73,7 @@ main{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
 /* Update 106: letter avatar fallback — shown when a channel has no
    avatar URL (no YouTube API key, so no avatar exists anywhere). Same
    size, shape and float as the photo avatar, so desktop and mobile
-   layouts are unchanged; white initial on the red accent, like the
-   NEW badge. */
+   layouts are unchanged; white initial on the red accent. */
 .channel-avatar-fallback{display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-size:22px;font-weight:700}
 .channel-avatar-fallback.channel-avatar-lg{font-size:28px}
 @media(max-width:900px){.layout{flex-direction:column}.sidebar{width:100%;padding:0 20px 20px}}
@@ -61,7 +87,6 @@ main{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
    rule above, so no extra state styling is needed here. */
 .search-type{display:inline-flex;gap:4px;align-items:center}
 select{padding:7px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
-.refresh{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 12px;cursor:pointer}
 .status{color:var(--muted);font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 /* Static feed layout (Update 106, 2026-12-06, Justin): NO scroll-triggered
@@ -129,17 +154,26 @@ footer a{color:var(--muted)}
      there). Nothing is dropped or hidden at 390px. The search keeps
      its own full-width row below only when opened (absolute overlay).
      Measured live (headless Chromium, 2026-12-07, after this fix):
-     390px fits on one line — re-measure after any header change. */
-  .topbar{flex-wrap:nowrap;gap:2px;padding:8px 4px}
-  .logo{font-size:13px;gap:2px;flex-shrink:0}
+     390px fits on one line — re-measure after any header change.
+     Update 114 (2026-12-08): re-measured — the graduation-cap
+     button (item 10, 26px + gap) pushed the row ~24px over at 390px
+     again (content ran to 414px, expanding the layout viewport, so
+     the theme toggle sat past the right edge). Re-tightened instead
+     of dropping anything: bar gap 2px -> 0, bar padding 4px -> 2px,
+     nav/search padding 2px -> 1px, cap padding 4px -> 2px, wordmark
+     13px -> 12px. Measured live again after the change (see below):
+     390px fits on one line with the cap in the row. */
+  .topbar{flex-wrap:nowrap;gap:0;padding:8px 2px}
+  .logo{font-size:12px;gap:2px;flex-shrink:0}
   .logo-tv{height:14px}
-  .nav-link{padding:8px 2px;font-size:13px;flex-shrink:0}
+  .nav-link{padding:8px 1px;font-size:13px;flex-shrink:0}
   /* .suggest-btn sets font:inherit in the base rules (later in the
      file), which beats .nav-link at the same specificity — target it
      directly so Contact actually shrinks on mobile. */
   .nav-link.suggest-btn{font-size:13px}
   .nav-link.suggest-btn .suggest-icon{width:13px;height:13px}
   .theme-btn{width:22px;height:22px;font-size:12px;flex-shrink:0}
+  .theme-btn svg{width:12px;height:12px}
   /* Update 108 (Justin): the mobile search control is the magnifier
      icon + the word "Search", styled like the Contact button, sitting
      in the one-line header between Kids and Contact — not the old
@@ -148,7 +182,7 @@ footer a{color:var(--muted)}
      the bar (same input, suggestions and handlers — no second
      input). The overlay is absolute, so the header stays one line
      tall while it is open. */
-  .search-icon-btn{display:inline-flex;align-items:center;gap:2px;background:none;border:none;font:inherit;font-size:13px;font-weight:600;color:var(--text);padding:8px 2px;border-radius:8px;cursor:pointer;flex-shrink:0;white-space:nowrap}
+  .search-icon-btn{display:inline-flex;align-items:center;gap:2px;background:none;border:none;font:inherit;font-size:13px;font-weight:600;color:var(--text);padding:8px 1px;border-radius:8px;cursor:pointer;flex-shrink:0;white-space:nowrap}
   .search-icon-btn:hover{background:var(--chip)}
   .search-icon-btn .search-icon{width:13px;height:13px;flex-shrink:0}
   .topbar.search-open .search-icon-btn{background:var(--chip)}
@@ -163,21 +197,29 @@ footer a{color:var(--muted)}
      only (the wordmark is display:none here; the icon is still the
      SmallTube mark, and the full wordmark is back at 361px+). The
      Search and Contact words stay — Justin wants those labels. */
-  .topbar{gap:1px;padding:8px 3px}
+  .topbar{gap:0;padding:8px 2px}
   .logo{gap:0}
   .logo .wordmark{display:none}
   .logo-tv{height:14px}
-  .nav-link{padding:8px 2px;font-size:13px}
+  .nav-link{padding:8px 1px;font-size:13px}
   .nav-link.suggest-btn{font-size:13px}
   .theme-btn{width:22px;height:22px;font-size:12px}
-  .search-icon-btn{font-size:13px;padding:8px 2px}
+  .theme-btn svg{width:12px;height:12px}
+  .search-icon-btn{font-size:13px;padding:8px 1px}
   .search-icon-btn .search-icon{width:13px;height:13px}
 }
 .rating{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
 .rating-label{font-weight:600}
-.rate-btn{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 14px;font-size:15px;cursor:pointer}
+.rate-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:999px;padding:6px 14px;font-size:15px;cursor:pointer}
 .rate-btn:hover{border-color:var(--accent)}
 .rate-btn.active{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+/* Update 114: drawn thumb icons (Material thumb_up / thumb_down paths,
+   fill currentColor so the active-vote colour change still works).
+   1em so they track the button / text size: 15px on watch + channel
+   pages, 13px in the Shorts panel, 14px in the counts line and the
+   About-page example. */
+.rate-icon{width:1em;height:1em;fill:currentColor;flex:none}
+.rating-text .rate-icon{vertical-align:-0.12em}
 .rating-text{color:var(--muted);font-size:14px}
 .rating-note{font-size:13px;color:var(--muted);line-height:1.5}
 .rating-line:empty{display:none}
@@ -199,12 +241,13 @@ footer a{color:var(--muted)}
    glance on the main feed / channel / search cards. Never on the /shorts
    page itself (redundant there). Best-effort hint, not a guarantee. */
 .short-badge{position:absolute;top:6px;left:6px;background:#e62117;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;letter-spacing:.02em;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-/* "NEW" badge (Update 96): small red pill BESIDE the card title, main
-   feed only, and only for the batch that just arrived when the user
-   pressed Refresh Feed in this session. Same red family as the Short
+/* "NEW" badge (Update 96, restored Update 114): small red pill BESIDE
+   the card title, main feed only, for videos the server first cached
+   after this page loaded (isSessionNew). Same red family as the Short
    pill, but inline in the title line (not on the thumbnail) so the two
-   can never be confused. Session-only in-memory — a fresh page load
-   never renders it. */
+   can never be confused. Update 114: the baseline is kept in
+   sessionStorage, so the badge survives the plain page reload the "N
+   new videos" notification does — a fresh tab starts a new baseline. */
 .new-badge{display:inline-block;background:var(--accent);color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;letter-spacing:.04em;vertical-align:2px;margin-left:6px;white-space:nowrap}
 /* Length filter — multi-select chips (Update 51). */
 .length-wrap{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -230,6 +273,20 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 /* Kids nav (2026-12-06, Justin): the Kids shortcut reads as "on" while
    the feed is filtered to kids-only material. */
 .nav-link.active{background:var(--chip);color:#e62117}
+/* Graduated shortcut (Update 114, Justin 2026-12-08): cap button beside
+   Kids — a <button>, so reset the button defaults to match the links,
+   like .suggest-btn above. Icon-only: the drawn cap at 22px, same
+   presence as the theme toggle's icon. The .active state matches the
+   Kids link (chip background, red cap), so "on" reads the same way in
+   light mode, dark mode and Kids mode. */
+.grad-nav{background:none;border:none;font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.grad-nav .grad-icon{width:22px;height:22px;display:block}
+@media(max-width:640px){
+  /* Update 114: cap padding 4px -> 2px (see the 390px re-measure
+     note in the tier above — the row only just fits with the cap). */
+  .grad-nav{padding:8px 2px}
+  .grad-nav .grad-icon{width:18px;height:18px}
+}
 /* Contact button (Update 47, renamed Update 70): same look as the
    Shorts nav link, plus a small inline lightbulb SVG icon. It is a
    <button>, so reset the button defaults to match the link. Update
@@ -306,13 +363,34 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 .shorts-feed{height:calc(100dvh - 150px);min-height:620px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;border-radius:12px;background:#000}
 .shorts-feed::-webkit-scrollbar{display:none}
 .short-item{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;gap:12px;align-items:center;justify-content:center;padding:8px;box-sizing:border-box}
+/* Update 114 (Justin, 2026-12-08): the VIDEO itself is centred, on wide
+   screens, in the normal view and in fullscreen. The old flex row
+   centred the player + the 260px info panel as a PAIR, so the video
+   sat ~136px left of the viewport centre on desktop. A 3-column grid
+   fixes it: the two 1fr side columns are always equal, so the middle
+   (player) column is truly centred, and the info panel lives in the
+   right-hand column without shifting the video. Same total width as
+   the old row (player + panel + gap), so nothing new can overflow.
+   Narrow screens (<=900px) keep the flex column + bottom overlay
+   below — untouched. */
+@media (min-width:901px){
+  .short-item{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;justify-content:normal}
+  .short-player{grid-column:2}
+  .short-info{grid-column:3;justify-self:start;width:260px;max-width:100%}
+}
 .short-player{height:100%;aspect-ratio:9/16;max-width:100%;background:#000;border-radius:12px;overflow:hidden}
 .short-player iframe{width:100%;height:100%;border:0;display:block}
 .short-info{width:260px;flex-shrink:0;color:#f1f1f1}
 .short-info h3{margin:0 0 6px;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .short-info .meta{color:#aaa;font-size:12px}
 .short-info a{color:#fff}
-.short-info .short-rating{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);padding:8px 10px;margin:8px 0;font-size:13px}
+/* Update 114 (Justin, 2026-12-08): the Shorts rating is two bare thumb
+   buttons only — no box, no "Rate:" label, no counts, no "% liked",
+   no "No votes yet" text. The thumbs keep the shared .rate-btn look
+   and active-state highlight; the vote itself is unchanged (same
+   /api/ratings/vote call). Watch/channel pages keep the full rating
+   box (see .rating above) — untouched. */
+.short-info .short-rating{background:none;border:0;padding:0;margin:8px 0;font-size:13px}
 .short-info .short-rating .rate-btn{padding:4px 10px;font-size:13px}
 /* Shorts near-fullscreen (Update 77) — OUR OWN fullscreen, NOT the
    browser / YouTube native fullscreen. Root cause of the live bug:
@@ -343,7 +421,7 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 .shorts-wrap.shorts-full{position:fixed;inset:6px;z-index:100;background:#000;border:1px solid #444;border-radius:12px;padding:6px;box-sizing:border-box;display:flex;flex-direction:column}
 .shorts-wrap.shorts-full .shorts-feed{flex:1;height:auto;min-height:0;border-radius:8px}
 .shorts-wrap.shorts-full .short-item{padding:0}
-.shorts-wrap.shorts-full .short-player{border-radius:8px}
+.shorts-wrap.shorts-full .short-player{border-radius:8px;max-width:100vw} /* Update 114: fullscreen cap — no main/item padding here, so the mobile 100vw-56px cap must not apply */
 /* Update 95: native fullscreen on #shortsWrap — edge-to-edge, no inset,
    no border, no radius, so the player genuinely fills the screen and
    the browser chrome is hidden. Same flex-column layout as the fallback
@@ -352,8 +430,8 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
 #shortsWrap:fullscreen,#shortsWrap:-webkit-full-screen{position:fixed;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:0;background:#000;z-index:100;display:flex;flex-direction:column;box-sizing:border-box}
 #shortsWrap:fullscreen .shorts-feed,#shortsWrap:-webkit-full-screen .shorts-feed{flex:1;height:auto;min-height:0;border-radius:0}
 #shortsWrap:fullscreen .short-item,#shortsWrap:-webkit-full-screen .short-item{padding:0}
-#shortsWrap:fullscreen .short-player,#shortsWrap:-webkit-full-screen .short-player{border-radius:0}
-/* Update 108: the top bar (Sound / Rate / Exit fullscreen) rides into
+#shortsWrap:fullscreen .short-player,#shortsWrap:-webkit-full-screen .short-player{border-radius:0;max-width:100vw} /* Update 114: fullscreen cap — see the mobile cap note */
+/* Update 108: the top bar (Sound / Exit fullscreen) rides into
    fullscreen with #shortsWrap — the bar carries the positioning now,
    so there are no per-pill top/left rules here any more. */
 #shortsWrap:fullscreen .shorts-top-bar,#shortsWrap:-webkit-full-screen .shorts-top-bar{top:16px;left:16px}
@@ -362,14 +440,15 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
    min(520px,56.25dvh)) was cramped and cut off on phones — "kind of
    broken off". In fullscreen the info is now hidden until summoned:
    swipe right (edge strip / wrapper touch handlers in app.js) or the
-   ★ Rate button in the top bar slides it in as a panel from the right;
-   Rate again, swipe left, or the ✕ in the panel closes it.
+   panel's ✕ closes it.
    Narrow (<=900px): an absolute slide-in panel over the video's right
    side — transform slide, visibility-gated so it leaves the tab order
    while shut. Wide (>=901px): the 320px side panel beside the video
-   (see the min-width:901px block below) — also gated on
-   .shorts-info-open, opened by default when entering fullscreen on a
-   wide screen, so desktop fullscreen behaves exactly as before. */
+   (see the min-width:901px block below) — Update 114: it is ALWAYS
+   visible there now, in normal AND fullscreen views, so entering
+   fullscreen no longer toggles anything and there is no ★ Rate button
+   to open it. The .shorts-info-open class is now a narrow-screen-only
+   mechanism (slide-over + ✕). */
 #shortsWrap:fullscreen .short-info,
 #shortsWrap:-webkit-full-screen .short-info,
 .shorts-wrap.shorts-full .short-info{display:none}
@@ -382,7 +461,7 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
   .shorts-wrap.shorts-full.shorts-info-open .short-info{transform:translateX(0);visibility:visible;pointer-events:auto}
 }
 /* Update 84 + Update 94 + Update 108: ONE slim bar at the top of the
-   Shorts player — Sound, Rate, Exit fullscreen, side by side. The bar
+   Shorts player — Sound, Exit fullscreen, side by side. The bar
    is absolutely positioned inside #shortsWrap (position:relative), so
    it rides along into fullscreen too (native since Update 95,
    .shorts-full fallback before that). The pills are static inside
@@ -391,21 +470,19 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
    Solid surface background with a border and shadow so the bar reads
    on the black feed and on the pale page background alike. The word
    "Fullscreen" is the point — the bare ⛶ symbol in the side column
-   was being missed entirely (Update 84). The Rate button only shows
-   in fullscreen (see below): outside fullscreen the rating already
-   sits in the side panel / bottom overlay, so there is nothing for
-   it to open. The Sound label stays "Sound" in both states (Update
-   108) — only the speaker icon changes (muted 🔇 / unmuted 🔊). */
+   was being missed entirely (Update 84). Update 114: the ★ Rate pill
+   is gone — the info panel is always visible beside the video on wide
+   screens, so there is nothing for it to open. The Sound label stays
+   "Sound" in both states (Update 108) — only the speaker icon changes
+   (muted 🔇 / unmuted 🔊). */
 .shorts-top-bar{position:absolute;top:10px;left:10px;z-index:35;display:flex;gap:8px;align-items:center}
 .shorts-wrap.shorts-full .shorts-top-bar{top:16px;left:16px}
-.shorts-sound-top,.shorts-fullscreen-top,.shorts-rate-top{position:static;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);white-space:nowrap}
-.shorts-sound-top:hover,.shorts-fullscreen-top:hover,.shorts-rate-top:hover{border-color:var(--accent)}
-#shortsRateBtn{display:none}
-#shortsWrap:fullscreen #shortsRateBtn,#shortsWrap:-webkit-full-screen #shortsRateBtn,.shorts-wrap.shorts-full #shortsRateBtn{display:inline-flex}
+.shorts-sound-top,.shorts-fullscreen-top{position:static;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);white-space:nowrap}
+.shorts-sound-top:hover,.shorts-fullscreen-top:hover{border-color:var(--accent)}
 @media(max-width:400px){
-  /* Narrowest phones: the three pills must still fit on one bar. */
+  /* Narrowest phones: the two pills must still fit on one bar. */
   .shorts-top-bar{gap:6px}
-  .shorts-sound-top,.shorts-fullscreen-top,.shorts-rate-top{padding:6px 10px;font-size:12px}
+  .shorts-sound-top,.shorts-fullscreen-top{padding:6px 10px;font-size:12px}
 }
 /* Update 108: left-edge swipe strip for fullscreen Shorts. Touches
    starting on the YouTube iframe never reach the page, so the
@@ -436,18 +513,17 @@ html[data-theme="dark"] .db-banner{background:#3a2f10;color:#ffe082;border-color
    there is no room for a side panel, and the max-width:900px block
    below is unchanged. The panel is full-height and scrolls if the text
    is long; the whole panel (not just links/buttons) takes pointer
-   events, so the rating stars stay clickable.
-   Update 108: the wide-screen panel is now ALSO gated on
-   .shorts-info-open (it is display:none in fullscreen until the class
-   is set), and entering fullscreen on a wide screen sets the class by
-   default in app.js — so desktop fullscreen behaves exactly as it did
-   before, while the Rate button / ✕ can still hide it. position is
-   relative (not static) so the panel's ✕ close button has a positioning
-   context; layout is identical, it is still an in-flow flex child. */
+   events, so the rating stays clickable.
+   Update 114: the wide-screen panel is NO LONGER gated on
+   .shorts-info-open — it is always visible beside the video, in normal
+   AND fullscreen views, and the grid centring above keeps the video
+   itself centred regardless. position is relative (not static) so the
+   panel's ✕ close button has a positioning context; layout is
+   identical, it is still an in-flow grid item. */
 @media (min-width:901px){
-  #shortsWrap:fullscreen.shorts-info-open .short-info,
-  #shortsWrap:-webkit-full-screen.shorts-info-open .short-info,
-  .shorts-wrap.shorts-full.shorts-info-open .short-info{display:block;position:relative;left:auto;transform:none;bottom:auto;width:320px;flex-shrink:0;align-self:stretch;max-height:100%;overflow-y:auto;pointer-events:auto;background:rgba(255,255,255,.06);padding:16px;border-radius:12px;text-shadow:none}
+  #shortsWrap:fullscreen .short-info,
+  #shortsWrap:-webkit-full-screen .short-info,
+  .shorts-wrap.shorts-full .short-info{display:block;position:relative;left:auto;transform:none;bottom:auto;width:320px;flex-shrink:0;align-self:stretch;max-height:100%;overflow-y:auto;pointer-events:auto;background:rgba(255,255,255,.06);padding:16px;border-radius:12px;text-shadow:none}
 }
 body.shorts-full-active{overflow:hidden}
 .shorts-end{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;text-align:center;margin-top:16px}
@@ -468,7 +544,16 @@ body.shorts-full-active{overflow:hidden}
      the YouTube controls underneath); its links and rating buttons
      re-enable them so they stay clickable. Desktop is unchanged
      (info stays beside the player). */
-  .short-player{height:100%;width:auto;max-width:100%}
+  .short-player{height:100%;width:auto;max-width:calc(100vw - 56px)}
+  /* Update 114: the width cap above. The player's width comes from
+     its height via aspect-ratio 9/16, so on a TALL narrow screen the
+     height-derived width can exceed the viewport (at 390px wide with
+     an 873px-tall viewport the player wanted 347px in a 334px slot,
+     pushing main 13px over and the video 7px right of centre — found
+     in headless testing). 56px = main's 20px side padding x2 + the
+     item's 8px side padding x2, so the player can never outgrow the
+     slot it sits in, however tall the viewport is. Fullscreen sets
+     its own cap (100vw) below, since there the paddings are 0. */
   /* Update 108 (Justin, 2026-12-07): the info used to stretch across
      the whole bottom of the video (left:12px right:12px), covering
      the middle of the Short. Now it hugs the RIGHT side instead —
@@ -510,6 +595,11 @@ body.shorts-immersive .shorts-feed{height:75dvh;min-height:480px}
 .toolbar-btn[aria-expanded="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
 .sort-wrap{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-left:auto}
 .toolbar-row2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+/* "N new videos" notification (Update 114): a small quiet line in the
+   toolbar row — plain text, no badge styling, no red. Tapping it does
+   a plain page reload. Hidden until new videos have actually arrived. */
+.new-videos-note{border:0;background:none;color:var(--muted);font-size:14px;cursor:pointer;padding:7px 4px;text-align:left}
+.new-videos-note:hover{color:var(--accent);text-decoration:underline}
 .filter-panel{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:60;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.25);padding:12px 14px;max-height:min(70vh,560px);overflow:auto}
 .panel-head{position:sticky;top:-12px;z-index:1;display:flex;gap:8px;padding:10px 0 8px;background:var(--surface)}
 .panel-head input[type=search]{flex:1;min-width:0;padding:9px 12px;border:1px solid var(--border);border-radius:20px;background:var(--bg);color:var(--text);font-size:15px}

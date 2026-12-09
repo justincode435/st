@@ -1,6 +1,6 @@
 {
   "generatedFrom": "src/public/app.js (CATEGORIES_TREE, CATEGORY_ALIASES, KIDS_LANES) + src/channels.json (unlisted lanes)",
-  "generatedAt": "2026-12-08T04:04:31.081Z",
+  "generatedAt": "2026-12-09T03:11:53.721Z",
   "parents": {
     "art-comics": [
       "art-design",
@@ -161,7 +161,8 @@
     ],
     "learning": [
       "language-learning",
-      "study-productivity"
+      "study-productivity",
+      "education"
     ],
     "music": [
       "music-celtic-relaxation",
@@ -328,8 +329,26 @@
       "police-bodycam",
       "podcast-true-crime"
     ],
-    "other": [
-      "other"
+    "film-tv": [
+      "film-tv-animation",
+      "documentary",
+      "drama",
+      "video-essay"
+    ],
+    "lifestyle": [
+      "beauty-fashion",
+      "minimalist-living",
+      "parenting-family-life",
+      "vlog"
+    ],
+    "entertainment": [
+      "challenges-entertainment"
+    ],
+    "news": [
+      "news"
+    ],
+    "paranormal": [
+      "paranormal-ghost-hunting"
     ]
   },
   "treeOrder": [
@@ -468,6 +487,7 @@
     "storytelling",
     "language-learning",
     "study-productivity",
+    "education",
     "music-celtic-relaxation",
     "music-chill-curation",
     "music-indie-artist",
@@ -584,19 +604,17 @@
     "true-crime-missing-persons",
     "police-bodycam",
     "podcast-true-crime",
-    "other",
-    "beauty-fashion",
-    "challenges-entertainment",
+    "film-tv-animation",
     "documentary",
     "drama",
-    "education",
-    "film-tv-animation",
+    "video-essay",
+    "beauty-fashion",
     "minimalist-living",
+    "parenting-family-life",
+    "vlog",
+    "challenges-entertainment",
     "news",
     "paranormal-ghost-hunting",
-    "parenting-family-life",
-    "video-essay",
-    "vlog",
     "cannabis",
     "smoking-vaping",
     "gambling-casino",
@@ -2278,6 +2296,15 @@
         "studying"
       ]
     },
+    "education": {
+      "slugWords": [
+        "education"
+      ],
+      "aliasWords": [
+        "learning",
+        "school"
+      ]
+    },
     "music-celtic-relaxation": {
       "slugWords": [
         "music",
@@ -3688,30 +3715,17 @@
         "crime"
       ]
     },
-    "other": {
+    "film-tv-animation": {
       "slugWords": [
-        "other"
-      ],
-      "aliasWords": []
-    },
-    "beauty-fashion": {
-      "slugWords": [
-        "beauty",
-        "fashion"
+        "film",
+        "tv",
+        "animation"
       ],
       "aliasWords": [
-        "makeup",
-        "skincare",
-        "style"
-      ]
-    },
-    "challenges-entertainment": {
-      "slugWords": [
-        "challenges",
-        "entertainment"
-      ],
-      "aliasWords": [
-        "challenge"
+        "movies",
+        "tv",
+        "shows",
+        "television"
       ]
     },
     "documentary": {
@@ -3731,26 +3745,26 @@
         "series"
       ]
     },
-    "education": {
+    "video-essay": {
       "slugWords": [
-        "education"
+        "video",
+        "essay"
       ],
       "aliasWords": [
-        "learning",
-        "school"
+        "video",
+        "essay",
+        "essays"
       ]
     },
-    "film-tv-animation": {
+    "beauty-fashion": {
       "slugWords": [
-        "film",
-        "tv",
-        "animation"
+        "beauty",
+        "fashion"
       ],
       "aliasWords": [
-        "movies",
-        "tv",
-        "shows",
-        "television"
+        "makeup",
+        "skincare",
+        "style"
       ]
     },
     "minimalist-living": {
@@ -3762,6 +3776,40 @@
         "minimalism",
         "simple",
         "living"
+      ]
+    },
+    "parenting-family-life": {
+      "slugWords": [
+        "parenting",
+        "family",
+        "life"
+      ],
+      "aliasWords": [
+        "parenting",
+        "family",
+        "mum",
+        "mom",
+        "dad",
+        "kids",
+        "babies"
+      ]
+    },
+    "vlog": {
+      "slugWords": [
+        "vlog"
+      ],
+      "aliasWords": [
+        "daily",
+        "life"
+      ]
+    },
+    "challenges-entertainment": {
+      "slugWords": [
+        "challenges",
+        "entertainment"
+      ],
+      "aliasWords": [
+        "challenge"
       ]
     },
     "news": {
@@ -3784,42 +3832,6 @@
         "haunted",
         "paranormal",
         "spirits"
-      ]
-    },
-    "parenting-family-life": {
-      "slugWords": [
-        "parenting",
-        "family",
-        "life"
-      ],
-      "aliasWords": [
-        "parenting",
-        "family",
-        "mum",
-        "mom",
-        "dad",
-        "kids",
-        "babies"
-      ]
-    },
-    "video-essay": {
-      "slugWords": [
-        "video",
-        "essay"
-      ],
-      "aliasWords": [
-        "video",
-        "essay",
-        "essays"
-      ]
-    },
-    "vlog": {
-      "slugWords": [
-        "vlog"
-      ],
-      "aliasWords": [
-        "daily",
-        "life"
       ]
     },
     "cannabis": {
